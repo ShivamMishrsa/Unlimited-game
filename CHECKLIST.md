@@ -8,7 +8,7 @@
 | 1. Core ride | 🔨 Built, needs friends test |
 | 2. All 3 rides | 🔨 Built, controls being tuned from phone test |
 | 3. Snow Mountain, finished | 🔨 Built, needs phone test |
-| 4. Other 8 worlds | ⬜ |
+| 4. Other 8 worlds | 🔨 Built, needs phone test |
 | 5. Progress | ⬜ |
 | 6. Money and privacy | ⬜ |
 | 7. Android release | ⬜ |
@@ -83,17 +83,17 @@
 
 ## Stage 4: Other 8 worlds
 
-For each world: art, danger, obstacles, special feature, sound, gentle opening, phone test.
+For each world: art, danger, obstacles, special feature, sound, gentle opening. The phone test of each world is part of the gate below.
 
-- [ ] Desert Dunes (sled, sandstorm)
-- [ ] Volcano (sled, lava flow)
-- [ ] Rainy Town (tube, flood wave)
-- [ ] Jungle River (tube, stampeding elephants)
-- [ ] Ice Cave (tube, collapsing cave)
-- [ ] Canyon Cliffs (kite, dark storm)
-- [ ] Sky Islands (kite, thunder cloud)
-- [ ] Neon City Night (kite, giant drone)
-- [ ] Random first world and random order, never the same twice in a row
+- [x] Desert Dunes (sled, sandstorm)
+- [x] Volcano (sled, lava flow)
+- [x] Rainy Town (tube, flood wave)
+- [x] Jungle River (tube, stampeding elephants)
+- [x] Ice Cave (tube, collapsing cave)
+- [x] Canyon Cliffs (kite, dark storm)
+- [x] Sky Islands (kite, thunder cloud)
+- [x] Neon City Night (kite, giant drone)
+- [x] Random first world and random order, never the same twice in a row
 - [ ] **Gate: every world looks good and runs smoothly on a cheap phone**
 
 ## Stage 5: Progress
