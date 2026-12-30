@@ -26,6 +26,7 @@ namespace Slidventure.EditorTools
         public static void Run()
         {
             SetUpPlayer();
+            SetUpIcons();
             SetUpRendering();
             SetUpMaterials();
             SetUpScene();
@@ -37,7 +38,7 @@ namespace Slidventure.EditorTools
         {
             PlayerSettings.companyName = "Slidventure";
             PlayerSettings.productName = GameName;
-            PlayerSettings.bundleVersion = "0.6.0";
+            PlayerSettings.bundleVersion = "0.9.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SplashScreen.showUnityLogo = false;
@@ -56,6 +57,32 @@ namespace Slidventure.EditorTools
             var so = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/ProjectSettings.asset")[0]);
             so.FindProperty("activeInputHandler").intValue = 1;
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        const string Icons = "Assets/_Project/Icon/";
+
+        static Texture2D Icon(string name)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(Icons + name);
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.mipmapEnabled = false;
+            importer.npotScale = TextureImporterNPOTScale.None;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(Icons + name);
+        }
+
+        /// <summary>One picture for everything; Android also gets a wider one, because every phone cuts its own shape out of it.</summary>
+        static void SetUpIcons()
+        {
+            Texture2D icon = Icon("icon.png"), back = Icon("icon-back.png"), front = Icon("icon-front.png");
+            PlayerSettings.SetIcons(NamedBuildTarget.Unknown, new[] { icon }, IconKind.Any);
+            foreach (var kind in PlayerSettings.GetSupportedIconKinds(NamedBuildTarget.Android))
+            {
+                var icons = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, kind);
+                foreach (var i in icons)
+                    if (i.minLayerCount >= 2) i.SetTextures(back, front); else i.SetTextures(icon);
+                PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, kind, icons);
+            }
         }
 
         static void SetUpRendering()
