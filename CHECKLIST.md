@@ -5,7 +5,7 @@
 | Stage | Done |
 |---|---|
 | 0. Before we start | ✅ |
-| 1. Core ride | ⬜ |
+| 1. Core ride | 🔨 Built, needs phone and friends test |
 | 2. All 3 rides | ⬜ |
 | 3. Snow Mountain, finished | ⬜ |
 | 4. Other 8 worlds | ⬜ |
@@ -28,23 +28,23 @@
 
 ## Stage 1: Core ride (grey shapes)
 
-- [ ] Unity project created and pushed
-- [ ] Endless slope built from reusable pieces
-- [ ] Sled moves downhill, and speed rises to a limit
-- [ ] Drag to steer
-- [ ] Swipe up to jump
-- [ ] Swipe down to tuck
-- [ ] Tap in the air for a trick
-- [ ] Camera follows, and pulls back when danger is close
-- [ ] Obstacles: small bump, big block, low bar, gap, moving
-- [ ] Always at least one safe path
-- [ ] Danger chases: small hits bring it closer, clean riding pushes it back
-- [ ] Boost orb pushes the danger back
-- [ ] Big hit or being caught ends the run
-- [ ] Coins
-- [ ] Score, multiplier and saved best score
-- [ ] Best-distance flag on the slope
-- [ ] Game over screen and one-tap restart in under a second
+- [x] Unity project created and pushed
+- [x] Endless slope built from reusable pieces
+- [x] Sled moves downhill, and speed rises to a limit
+- [x] Drag to steer
+- [x] Swipe up to jump
+- [x] Swipe down to tuck
+- [x] Tap in the air for a trick
+- [x] Camera follows, and pulls back when danger is close
+- [x] Obstacles: small bump, big block, low bar, gap, moving
+- [x] Always at least one safe path
+- [x] Danger chases: small hits bring it closer, clean riding pushes it back
+- [x] Boost orb pushes the danger back
+- [x] Big hit or being caught ends the run
+- [x] Coins
+- [x] Score, multiplier and saved best score
+- [x] Best-distance flag on the slope
+- [x] Game over screen and one-tap restart in under a second
 - [ ] Runs on the Android test phone
 - [ ] **Gate: 5-10 friends replay without being asked**
 
