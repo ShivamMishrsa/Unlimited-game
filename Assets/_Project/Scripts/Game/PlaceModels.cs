@@ -349,26 +349,26 @@ namespace Slidventure.Game
 
         // ---- Rides ----
 
-        public static LowPolyMesh Tube()
+        public static LowPolyMesh Tube(Color32[] colors)
         {
             var m = new LowPolyMesh();
-            m.Ring(new Vector3(0, 0.24f, 0), 0.56f, 0.25f, 16, 7, Models.Red, Models.White, Models.Yellow, Models.White, Models.Red, Models.White, Models.Yellow, Models.White);
+            m.Ring(new Vector3(0, 0.24f, 0), 0.56f, 0.25f, 16, 7, colors.Length == 8 ? colors : new[] { colors[0], colors[1], colors[2], colors[3], colors[0], colors[1], colors[2], colors[3] });
             m.Cone(new Vector3(0, 0.1f, 0), 0.42f, 0.42f, 0.08f, 10, Models.Navy);
             return m;
         }
 
         /// <summary>A hang glider. The origin is the rider's feet and the bar is at hand height.</summary>
-        public static LowPolyMesh Glider()
+        public static LowPolyMesh Glider(Color32[] colors)
         {
             var m = new LowPolyMesh();
             Vector3 nose = new Vector3(0, 2.05f, 1.15f), tail = new Vector3(0, 2.16f, -0.62f);
             for (int k = -1; k <= 1; k += 2)
             {
                 Vector3 tip = new Vector3(1.75f * k, 1.86f, -0.78f), mid = new Vector3(0.9f * k, 2.2f, 0.12f), back = new Vector3(0.9f * k, 2.02f, -0.62f);
-                m.Sheet(nose, mid, new Vector3(0, 2.3f, 0.1f), Models.Orange);
-                m.Sheet(new Vector3(0, 2.3f, 0.1f), mid, back, Models.Yellow);
-                m.Sheet(new Vector3(0, 2.3f, 0.1f), back, tail, Models.Yellow);
-                m.Sheet(mid, tip, back, Models.Red);
+                m.Sheet(nose, mid, new Vector3(0, 2.3f, 0.1f), colors[0]);
+                m.Sheet(new Vector3(0, 2.3f, 0.1f), mid, back, colors[1]);
+                m.Sheet(new Vector3(0, 2.3f, 0.1f), back, tail, colors[2]);
+                m.Sheet(mid, tip, back, colors[3]);
                 Bar(m, new Vector3(0.34f * k, 1.12f, 0.42f), new Vector3(0.05f * k, 2.2f, 0.1f));
             }
             Bar(m, new Vector3(-0.36f, 1.12f, 0.42f), new Vector3(0.36f, 1.12f, 0.42f));

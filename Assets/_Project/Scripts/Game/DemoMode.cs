@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Slidventure.Game
 {
     /// <summary>
-    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|extras|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
+    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|extras|riders|skins|menus|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
     /// The parts do not depend on each other, so they can run at the same time.
     /// </summary>
     public sealed class DemoMode : MonoBehaviour
@@ -34,12 +34,18 @@ namespace Slidventure.Game
             _part = args[i + 1];
             _folder = args[i + 2];
             Directory.CreateDirectory(_folder);
-            SaveData.ReadOnly = true;
+            SaveData.UseTest();
+            _game.PlainKit = true;
             _game.FixedSeed = 5;
             // The title screen was already prepared with a random place; the first run replaces it.
             _game.FixedPlace = Enum.TryParse(_part.Substring(_part.IndexOf('-') + 1), true, out PlaceKind named) ? named : PlaceKind.Snow;
             if (_part.StartsWith("hints")) _game.FixedSeed = SeedWithEverything(_game.FixedPlace.Value);
+            if (_part.StartsWith("save")) SaveData.UseTest(Path.Combine(_folder, "save-test"));
             _game.Prepare();
+            if (_part == "riders") { StartCoroutine(Riders()); return; }
+            if (_part == "skins") { StartCoroutine(SkinTour()); return; }
+            if (_part == "menus") { StartCoroutine(Menus()); return; }
+            if (_part.StartsWith("save")) { StartCoroutine(Saving()); return; }
             if (_part == "touch") { StartCoroutine(Touch()); return; }
             if (_part == "powers") { StartCoroutine(AllPowers()); return; }
             if (_part == "extras") { StartCoroutine(Extras()); return; }
@@ -120,7 +126,7 @@ namespace Slidventure.Game
             Time.timeScale = 3f;
             Span span = null;
             string places = "";
-            float next = 600f, flag = SaveData.BestDistance - 16f;
+            float next = 600f, flag = SaveData.Now.BestDistance - 16f;
             while (!_sim.Over && _sim.S < 3700f)
             {
                 if (flag > 0f && _sim.S > flag) { flag = -1f; yield return Shot("21-best-flag"); }
@@ -480,6 +486,183 @@ namespace Slidventure.Game
             }
             Log($"saw {string.Join(", ", seen)}; end {_sim.End}, hits {_sim.SmallHits}, coins {_sim.Coins}, {_sim.S:0} m");
             Application.Quit();
+        }
+
+        // ---- Progress ----
+
+        void UseTouch()
+        {
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            _screen = InputSystem.AddDevice<Touchscreen>();
+        }
+
+        /// <summary>Every rider in the shop from the front and from behind, and on the slope.</summary>
+        IEnumerator Riders()
+        {
+            UseTouch();
+            var me = SaveData.Now;
+            _game.PlainKit = false;
+            yield return TapOn("Shop");
+            foreach (CharacterKind who in Enum.GetValues(typeof(CharacterKind)))
+            {
+                yield return new WaitForSeconds(0.9f);
+                yield return Shot($"60-{(int)who}-{who}-a-front");
+                yield return new WaitForSeconds(3.4f);
+                yield return Shot($"60-{(int)who}-{who}-b-back");
+                yield return TapOn("right");
+            }
+            yield return TapOn("back");
+            foreach (CharacterKind who in Enum.GetValues(typeof(CharacterKind)))
+            {
+                me.Owned |= 1 << (int)who;
+                me.Choose(who);
+                _game.FixedPlace = (PlaceKind)((int)who % Places.Count);
+                _game.Bot = new AutoRider();
+                if (who == CharacterKind.Kai) _game.Prepare();
+                _game.StartRun();
+                yield return new WaitForSeconds(2.6f);
+                yield return Shot($"60-{(int)who}-{who}-c-ride");
+            }
+            Log($"riders done, runs counted {me.Runs}, end {_sim.End}");
+            Application.Quit();
+        }
+
+        /// <summary>Every skin of every ride in the shop.</summary>
+        IEnumerator SkinTour()
+        {
+            UseTouch();
+            yield return TapOn("Shop");
+            yield return TapOn("Rides");
+            foreach (RideKind ride in Enum.GetValues(typeof(RideKind)))
+            {
+                yield return TapOn(ride.ToString());
+                for (int i = 0; i < Skins.Count; i++)
+                {
+                    yield return new WaitForSeconds(1.1f);
+                    yield return Shot($"61-{ride}-{i}");
+                    yield return TapOn("right");
+                }
+            }
+            Log("skins done");
+            Application.Quit();
+        }
+
+        /// <summary>Uses every page with a finger, like a player would.</summary>
+        IEnumerator Menus()
+        {
+            UseTouch();
+            var me = SaveData.Now;
+            var beside = new Vector2(0.5f, 0.75f);
+            me.Coins = 1300;
+            yield return new WaitForSeconds(0.6f);
+            yield return TapOn("Shop");
+            yield return Shot("62-shop-riders");
+            Log("shop opens: " + (_game.StateName == "Title"));
+            yield return Stroke(beside, beside, 0.05f);
+            Log("a tap beside the buttons does not start a run: " + (_game.StateName == "Title" && _sim.S == 0f));
+            yield return TapOn("right");
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("62-shop-luna");
+            yield return TapOn("Choose");
+            Log($"buying Luna: {me.Who == CharacterKind.Luna && me.Coins == 300} ({me.Coins} coins left)");
+            yield return TapOn("right");
+            yield return TapOn("Choose");
+            Log($"Max is too expensive: {me.Who == CharacterKind.Luna && me.Coins == 300}");
+            yield return TapOn("Powers");
+            yield return TapOn("Up Magnet");
+            yield return TapOn("Up Rocket");
+            yield return Shot("62-shop-powers");
+            Log($"one upgrade bought, one too expensive: {me.Levels[0] == 1 && me.Levels[2] == 0 && me.Coins == 50}");
+            yield return TapOn("back");
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("62-title");
+            yield return TapOn("Daily");
+            yield return Shot("62-daily-before");
+            yield return TapOn("Take gift");
+            yield return Shot("62-daily-after");
+            Log($"gift: {me.Coins == 150}, a second one is refused: {me.TakeGift(Profile.DayOf(DateTime.Now)) == 0}");
+            _game.PlainKit = false;
+            _game.Bot = new AutoRider { DoTricks = true };
+            yield return TapOn("Ride it");
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("62-daily-ride");
+            Log($"daily challenge starts: {_game.StateName == "Riding" && _sim.Kit == Kit.Plain}");
+            var place = _sim.Span.Place;
+            Time.timeScale = 3f;
+            while (!_sim.Over && _sim.S < 830f) yield return null;
+            Time.timeScale = 1f;
+            _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Block, S = _sim.S + 4f, HalfWidth = 9f, HalfLength = 0.5f, Bottom = -99f, Top = 99f });
+            while (!_game.IsOver) yield return null;
+            yield return new WaitForSeconds(0.6f);
+            yield return Shot("62-over-news-a");
+            yield return new WaitForSeconds(1.8f);
+            yield return Shot("62-over-news-b");
+            Log($"daily goal paid {me.DailyPaid}, best {me.DailyScore == _sim.Score}, coins right {me.Coins == 150 + 250 + _sim.Coins}, set {me.Set}, stamps {me.StampCount}");
+            yield return TapOn("home");
+            yield return new WaitForSeconds(0.3f);
+            yield return TapOn("Missions");
+            yield return Shot("62-missions");
+            yield return TapOn("back");
+            yield return TapOn("Daily");
+            yield return Shot("62-daily-done");
+            yield return TapOn("back");
+            // The same challenge again has the same slope; a normal run has the chosen rider.
+            var first = _sim.Kit;
+            yield return Stroke(new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.6f), 0.05f);
+            yield return new WaitForSeconds(0.3f);
+            Log($"a normal run follows with Luna and x{_sim.Kit.ScoreScale:0.0}: {_game.StateName == "Riding" && _sim.Kit.TrickScale > 1f && _sim.Kit.ScoreScale == me.ScoreScale}, best flag of all runs");
+            float before = me.Coins;
+            while (_sim.Coins < 5 && !_sim.Over) yield return null;
+            int run = _sim.Coins;
+            _game.Pause();
+            run = _sim.Coins;
+            yield return TapOn("Home");
+            Log($"leaving in the middle keeps the coins: {run > 0 && me.Coins == before + run} (+{run})");
+            Application.Quit();
+        }
+
+        /// <summary>
+        /// Three separate starts of the game with the same save file. 1: ends in the middle of a run, as when a phone
+        /// closes the game. 2: finishes a run and is then killed without warning. 3: checks that all is there.
+        /// </summary>
+        IEnumerator Saving()
+        {
+            var me = SaveData.Now;
+            _game.PlainKit = false;
+            Log("LOADED " + JsonUtility.ToJson(me));
+            if (_part == "save3") { yield return new WaitForSeconds(0.3f); yield return Shot("63-after-restarts"); Application.Quit(); yield break; }
+            UseTouch();
+            if (_part == "save1")
+            {
+                me.Coins += 5000;
+                yield return TapOn("Shop");
+                yield return TapOn("right");
+                yield return TapOn("Choose");
+                yield return TapOn("Powers");
+                yield return TapOn("Up Ghost");
+                yield return TapOn("back");
+                yield return TapOn("Daily");
+                yield return TapOn("Take gift");
+                yield return TapOn("back");
+            }
+            _game.Bot = new AutoRider();
+            _game.StartRun();
+            while (_sim.S < 160f) yield return null;
+            if (_part == "save1")
+            {
+                var copy = JsonUtility.FromJson<Profile>(JsonUtility.ToJson(me));
+                copy.AddRun(_sim);
+                _game.Pause();
+                Log("EXPECT " + JsonUtility.ToJson(copy));
+                Application.Quit();
+                yield break;
+            }
+            _game.Bot = new Ram();
+            while (!_sim.Over) yield return null;
+            yield return null;
+            Log("EXPECT " + JsonUtility.ToJson(me));
+            yield return new WaitForSeconds(0.2f);
+            System.Diagnostics.Process.GetCurrentProcess().Kill();
         }
 
         void PutBump() => _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Bump, S = _sim.S + 3f, X = _sim.X, HalfWidth = 2f, HalfLength = 0.5f, Bottom = -9f, Top = 9f });

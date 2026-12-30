@@ -6,7 +6,7 @@ using UnityEngine.UI;
 namespace Slidventure.Game
 {
     /// <summary>Score, danger meter, pop-up messages, title and game over screen.</summary>
-    public sealed class Hud : MonoBehaviour
+    public sealed partial class Hud : MonoBehaviour
     {
         sealed class Popup { public Text Text; public float Age = 9f, Lift; public Color Color; }
 
@@ -31,9 +31,9 @@ namespace Slidventure.Game
 
         // ---- Buttons ----
 
-        public enum Tap { None, Pause, Settings, Close, Resume, Restart, Home, Changed }
+        public enum Tap { None, Pause, Settings, Close, Resume, Restart, Home, Changed, Back, Bought, Refused, RideDaily }
 
-        sealed class Button { public RectTransform R; public Tap Does; public System.Action Go; public float Press; }
+        sealed class Button { public RectTransform R; public Tap Does; public System.Action Go; public System.Func<bool> Try; public float Press; }
 
         sealed class Timer { public GameObject Go; public Image Ring, Icon; public RectTransform R; public PowerKind Kind; public float Out; }
 
@@ -65,6 +65,7 @@ namespace Slidventure.Game
             BuildHint();
             BuildTitle();
             BuildOver();
+            BuildPages();
             BuildMenu();
             _count = Label("Count", _safe, 300, Color.white, new Vector2(0.5f, 0.55f), Vector2.zero, new Vector2(500, 340));
             _count.enabled = false;
@@ -201,22 +202,25 @@ namespace Slidventure.Game
         /// <summary>What was pressed. While the menu is open nothing behind it can be pressed.</summary>
         public Tap Press(Vector2 screen, out bool caught)
         {
-            caught = _menu.activeSelf;
+            bool menu = _menu.activeSelf;
+            caught = menu || PageOpen;
             for (int i = _buttons.Count - 1; i >= 0; i--)
             {
                 var b = _buttons[i];
-                if (!b.R.gameObject.activeInHierarchy || (caught && !b.R.IsChildOf(_menu.transform))) continue;
+                if (!b.R.gameObject.activeInHierarchy || (menu && !b.R.IsChildOf(_menu.transform))) continue;
                 Vector2 at;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(b.R, screen, null, out at);
                 // A little bigger than it looks, so it is easy to hit.
                 var r = b.R.rect;
-                float extra = b.R.IsChildOf(_menu.transform) ? 6f : 26f;
+                float extra = caught ? 6f : 26f;
                 if (at.x < r.xMin - extra || at.x > r.xMax + extra || at.y < r.yMin - extra || at.y > r.yMax + extra) continue;
                 b.Press = 1f;
                 b.Go?.Invoke();
+                bool worked = b.Try == null || b.Try();
                 foreach (var f in _refresh) f();
+                if (_purse.activeSelf) RefreshPage();
                 caught = true;
-                return b.Does;
+                return worked ? b.Does : Tap.Refused;
             }
             return Tap.None;
         }
@@ -391,15 +395,10 @@ namespace Slidventure.Game
             var name = Label("Name", _title.transform, 168, Color.white, new Vector2(0.5f, 0.86f), Vector2.zero, new Vector2(1000, 190));
             name.text = Application.productName;
             name.transform.localRotation = Quaternion.Euler(0, 0, 3f);
-            _start = Label("Start", _title.transform, 86, Sun, new Vector2(0.5f, 0.2f), Vector2.zero, new Vector2(900, 110));
+            _start = Label("Start", _title.transform, 86, Sun, new Vector2(0.5f, 0.24f), Vector2.zero, new Vector2(900, 110));
             _start.text = "Tap to ride";
-            Vector2 tr = Vector2.one;
             IconButton("gear", _title.transform, new Vector2(0, 1), new Vector2(44, -44), 124, Tap.Settings);
-            var purse = Box("Purse", _title.transform, _round, Panel, tr, tr, new Vector2(-44, -54), new Vector2(330, 104));
-            var coin = Box("Coin", purse.transform, _dot, new Color(0.93f, 0.58f, 0f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-20, 0), new Vector2(68, 68));
-            Box("Shine", coin.transform, _dot, Sun, Vector2.one * 0.5f, Vector2.one * 0.5f, Vector2.zero, new Vector2(50, 50));
-            _titleCoins = Label("Coins", purse.transform, 62, Color.white, new Vector2(1, 0.5f), new Vector2(-104, 0), new Vector2(210, 84), TextAnchor.MiddleRight, false);
-            _titleBest = Label("Best", _title.transform, 62, Color.white, new Vector2(0.5f, 0.125f), Vector2.zero, new Vector2(900, 80));
+            _titleBest = Label("Best", _title.transform, 62, Color.white, new Vector2(0.5f, 0.175f), Vector2.zero, new Vector2(900, 80));
         }
 
         void BuildOver()
@@ -417,7 +416,7 @@ namespace Slidventure.Game
             _overNote = Label("Text", strip.transform, 58, new Color(0.91f, 0.33f, 0.16f), Vector2.one * 0.5f, Vector2.zero, new Vector2(700, 100), TextAnchor.MiddleCenter, false);
             _overStats = Label("Stats", card.transform, 48, Ink, top, new Vector2(0, -540), new Vector2(760, 150), TextAnchor.MiddleCenter, false);
             _overStats.lineSpacing = 1.25f;
-            _again = Label("Again", _over.transform, 88, Color.white, new Vector2(0.5f, 0.17f), Vector2.zero, new Vector2(900, 110));
+            _again = Label("Again", _over.transform, 88, Color.white, new Vector2(0.5f, 0.1f), Vector2.zero, new Vector2(900, 110));
             _again.text = "Tap to ride again";
             IconButton("home", _over.transform, new Vector2(0, 1), new Vector2(44, -44), 124, Tap.Home);
         }
@@ -426,21 +425,24 @@ namespace Slidventure.Game
 
         public void ShowTitle()
         {
-            _title.SetActive(true); _play.SetActive(false); _over.SetActive(false);
-            _titleCoins.text = SaveData.Coins.ToString("N0");
-            _titleBest.text = SaveData.BestScore > 0 ? "Best " + SaveData.BestScore.ToString("N0") : "";
+            _play.SetActive(false); _over.SetActive(false);
+            _titleBest.text = SaveData.Now.BestScore > 0 ? "Best " + SaveData.Now.BestScore.ToString("N0") : "";
+            OpenPage(Page.None);
         }
 
         public void ShowPlay()
         {
             _title.SetActive(false); _play.SetActive(true); _over.SetActive(false);
+            _pages.SetActive(false); _purse.SetActive(false);
+            Page = Page.None;
             foreach (var p in _popups) { p.Age = 9f; p.Text.enabled = false; }
             _frostFlash = 0f;
             _hintShown = Hint.Tap;
             ShowHint(Hint.None, RideKind.Sled);
         }
 
-        public void ShowOver(RunSimulation sim, int oldBestScore, float oldBestDistance)
+        /// <param name="daily">In the daily challenge the bests are those of today.</param>
+        public void ShowOver(RunSimulation sim, int oldBestScore, float oldBestDistance, bool daily)
         {
             _over.SetActive(true);
             _play.SetActive(false);
@@ -448,9 +450,9 @@ namespace Slidventure.Game
             _overHead.text = EndText(sim);
             _overScore.text = sim.Score.ToString("N0");
             bool best = sim.Score > oldBestScore;
-            _overBest.text = best ? "New best score!" : "Best " + oldBestScore.ToString("N0");
+            _overBest.text = best ? (daily ? "Best of today!" : "New best score!") : (daily ? "Today's best " : "Best ") + oldBestScore.ToString("N0");
             float missing = oldBestDistance - sim.S;
-            if (oldBestDistance < 1f) _overNote.text = "First run done!";
+            if (oldBestDistance < 1f) _overNote.text = daily ? "First ride today!" : "First run done!";
             else if (missing <= 0f) _overNote.text = "Your longest ride yet!";
             else _overNote.text = $"Only {Mathf.CeilToInt(missing):N0} m short!";
             if (missing > 600f) _overNote.text = $"Longest ride: {oldBestDistance:N0} m";
@@ -538,6 +540,7 @@ namespace Slidventure.Game
                 _overAge += Time.deltaTime;
                 float k = Mathf.Clamp01(_overAge / 0.28f), back = 1f + 1.7f * Mathf.Pow(k - 1f, 3) + 0.7f * Mathf.Pow(k - 1f, 2);
                 _overCard.localScale = Vector3.one * Mathf.Max(0.01f, back);
+                CycleNews();
             }
             AnimateHint();
             for (int i = 0; i < _popups.Length; i++)

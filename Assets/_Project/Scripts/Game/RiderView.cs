@@ -3,15 +3,20 @@ using UnityEngine;
 
 namespace Slidventure.Game
 {
-    /// <summary>Kai on the sled: leaning, tucking, jumping, tricks and the tumble at the end.</summary>
+    /// <summary>The chosen rider on the chosen ride: leaning, tucking, jumping, tricks and the tumble at the end.</summary>
     public sealed class RiderView : MonoBehaviour
     {
         Transform _lean, _body, _head, _armL, _armR, _sled, _tube, _glider, _goggles, _eyes, _stars, _shield, _magnet, _rocket;
         Material _material;
         float _size, _shieldOut, _magnetOut, _rocketOut, _cheer, _push, _goggleDown;
         bool _ghost;
-        /// <summary>On the title screen Kai looks at the player and waves.</summary>
+        /// <summary>On the title screen the rider looks at the player and waves.</summary>
         public bool Waiting;
+        /// <summary>Set by the shop: this ride is shown instead of the one of the run, and the rider turns around slowly.</summary>
+        public RideKind? Preview;
+        float _turn;
+        int _who = -1;
+        readonly int[] _skin = { -1, -1, -1 };
         readonly Transform[] _scarf = new Transform[4];
         TrailRenderer[] _tracks;
         float _roll, _pitch, _tuck, _squash, _yaw, _endTime, _h, _sledOut, _tubeOut, _kiteOut, _tubeSpin;
@@ -27,14 +32,15 @@ namespace Slidventure.Game
         {
             var material = _material = new Material(shared);
             _lean = Pivot("Lean", transform, Vector3.zero);
-            _sled = Part("Sled", _lean, Vector3.zero, Sled(), material);
-            _tube = Part("Tube", _lean, Vector3.zero, PlaceModels.Tube(), material);
-            _glider = Part("Glider", _lean, Vector3.zero, PlaceModels.Glider(), material);
-            _body = Part("Body", _lean, new Vector3(0, 0.34f, -0.18f), Body(), material);
-            _head = Part("Head", _body, new Vector3(0, 0.66f, 0.02f), Head(), material);
-            _armL = Part("Arm L", _body, new Vector3(-0.27f, 0.5f, 0.02f), Arm(), material);
-            _armR = Part("Arm R", _body, new Vector3(0.27f, 0.5f, 0.02f), Arm(), material);
-            _goggles = Part("Goggles", _head, Vector3.zero, Goggles(), material);
+            // The models of these are set by Wear.
+            _sled = Part("Sled", _lean, Vector3.zero, null, material);
+            _tube = Part("Tube", _lean, Vector3.zero, null, material);
+            _glider = Part("Glider", _lean, Vector3.zero, null, material);
+            _body = Part("Body", _lean, new Vector3(0, 0.34f, -0.18f), null, material);
+            _head = Part("Head", _body, new Vector3(0, 0.66f, 0.02f), null, material);
+            _armL = Part("Arm L", _body, new Vector3(-0.27f, 0.5f, 0.02f), null, material);
+            _armR = Part("Arm R", _body, new Vector3(0.27f, 0.5f, 0.02f), null, material);
+            _goggles = Part("Goggles", _head, Vector3.zero, null, material);
             _eyes = Part("Eyes", _head, new Vector3(0, 0.22f, 0), Eyes(), material);
             _stars = Part("Stars", _head, new Vector3(0, 0.75f, 0), Stars(), material);
             var plates = new LowPolyMesh();
@@ -45,8 +51,7 @@ namespace Slidventure.Game
             Transform parent = _body;
             for (int i = 0; i < _scarf.Length; i++)
             {
-                var m = new LowPolyMesh().Box(new Vector3(0, 0, -0.11f), new Vector3(0.17f - i * 0.02f, 0.05f, 0.24f), i % 2 == 0 ? Models.Yellow : Models.Orange);
-                parent = _scarf[i] = Part("Scarf", parent, i == 0 ? new Vector3(0.13f, 0.55f, -0.17f) : new Vector3(0, 0, -0.21f), m, material);
+                parent = _scarf[i] = Part("Scarf", parent, i == 0 ? new Vector3(0.13f, 0.55f, -0.17f) : new Vector3(0, 0, -0.21f), null, material);
             }
 
             _tracks = new TrailRenderer[2];
@@ -78,75 +83,53 @@ namespace Slidventure.Game
         static Transform Part(string label, Transform parent, Vector3 pos, LowPolyMesh mesh, Material material)
         {
             var t = Pivot(label, parent, pos);
-            t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh.ToMesh(label);
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh?.ToMesh(label);
             t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = material;
             return t;
         }
 
-        static LowPolyMesh Sled()
+        static void SetModel(Transform part, LowPolyMesh model)
         {
-            var m = new LowPolyMesh();
-            for (int i = 0; i < 4; i++)
-                m.Box(new Vector3(-0.27f + i * 0.18f, 0.27f, -0.02f), new Vector3(0.16f, 0.06f, 1.3f), i % 2 == 0 ? Models.Red : Models.C(0xF45B4E));
-            for (int k = -1; k <= 1; k += 2)
-            {
-                m.Box(new Vector3(0.28f * k, 0.06f, -0.08f), new Vector3(0.07f, 0.08f, 1.3f), Models.WoodLight);
-                // Runners that curl up at the front.
-                m.Place(new Vector3(0.28f * k, 0.15f, 0.64f), new Vector3(-45, 0, 0)).Box(Vector3.zero, new Vector3(0.07f, 0.08f, 0.32f), Models.WoodLight);
-                m.Place(new Vector3(0.28f * k, 0.36f, 0.74f), new Vector3(-85, 0, 0)).Box(Vector3.zero, new Vector3(0.07f, 0.08f, 0.24f), Models.WoodLight);
-                m.Place(Vector3.zero);
-                m.Box(new Vector3(0.28f * k, 0.17f, 0.35f), new Vector3(0.06f, 0.18f, 0.08f), Models.Wood);
-                m.Box(new Vector3(0.28f * k, 0.17f, -0.45f), new Vector3(0.06f, 0.18f, 0.08f), Models.Wood);
-            }
-            m.Box(new Vector3(0, 0.46f, 0.75f), new Vector3(0.66f, 0.06f, 0.06f), Models.Wood);
-            return m;
+            var filter = part.GetComponent<MeshFilter>();
+            if (filter.sharedMesh != null) Destroy(filter.sharedMesh);
+            filter.sharedMesh = model.ToMesh(part.name);
         }
 
-        static LowPolyMesh Body()
+        /// <summary>Dresses the rider. Does nothing if nothing changed, so it can be called every frame.</summary>
+        public void Wear(CharacterKind who, int sled, int tube, int kite)
         {
-            var m = new LowPolyMesh();
-            // Kneeling legs, jacket and a small backpack.
-            for (int k = -1; k <= 1; k += 2)
+            if (_who != (int)who)
             {
-                m.Box(new Vector3(0.15f * k, 0.04f, 0.12f), new Vector3(0.21f, 0.2f, 0.6f), Models.Navy, 0.85f);
-                m.Box(new Vector3(0.15f * k, 0.02f, -0.27f), new Vector3(0.19f, 0.16f, 0.26f), Models.WoodDark, 0.85f);
+                _who = (int)who;
+                var look = CharacterModels.Of(who);
+                SetModel(_body, look.Body);
+                SetModel(_head, look.Head);
+                SetModel(_armL, look.Arm);
+                SetModel(_armR, look.Arm);
+                SetModel(_goggles, Goggles(look.GoggleFrame, look.GoggleGlass));
+                for (int i = 0; i < _scarf.Length; i++)
+                    SetModel(_scarf[i], new LowPolyMesh().Box(new Vector3(0, 0, -0.11f), new Vector3(0.17f - i * 0.02f, 0.05f, 0.24f), i % 2 == 0 ? look.ScarfA : look.ScarfB));
+                _scarf[0].gameObject.SetActive(look.Scarf);
+                _eyes.localPosition = new Vector3(0, 0.22f, look.EyeZ);
+                _turn = -55f;       // the face comes into view first
             }
-            m.Cone(new Vector3(0, 0.08f, 0), 0.31f, 0.21f, 0.5f, 8, Models.Teal);
-            m.Cone(new Vector3(0, 0.08f, 0), 0.325f, 0.315f, 0.09f, 8, Models.White);
-            m.Cone(new Vector3(0, 0.55f, 0), 0.23f, 0.23f, 0.12f, 8, Models.Yellow);
-            m.Box(new Vector3(0, 0.34f, -0.29f), new Vector3(0.32f, 0.36f, 0.17f), Models.Orange, 0.85f);
-            m.Box(new Vector3(0, 0.29f, -0.385f), new Vector3(0.2f, 0.14f, 0.05f), Models.Yellow);
-            return m;
+            Paint(_sled, RideKind.Sled, sled); Paint(_tube, RideKind.Tube, tube); Paint(_glider, RideKind.Kite, kite);
         }
 
-        static LowPolyMesh Head()
+        void Paint(Transform part, RideKind ride, int skin)
         {
-            var m = new LowPolyMesh();
-            m.Ball(new Vector3(0, 0.2f, 0), new Vector3(0.25f, 0.24f, 0.25f), 1, Models.C(0xF2B58A, 150));
-            m.Ball(new Vector3(0, 0.17f, -0.05f), new Vector3(0.262f, 0.235f, 0.235f), 1, Models.C(0x5A3320));
-            m.Cone(new Vector3(0, 0.23f, -0.01f), 0.285f, 0.275f, 0.1f, 9, Models.White);
-            m.Cone(new Vector3(0, 0.32f, -0.01f), 0.265f, 0.15f, 0.16f, 9, Models.Orange);
-            m.Cone(new Vector3(0, 0.48f, -0.01f), 0.15f, 0.03f, 0.07f, 9, Models.Orange);
-            m.Ball(new Vector3(0, 0.6f, -0.01f), Vector3.one * 0.1f, 1, Models.White);
-            // Nose, rosy cheeks and a smile.
-            m.Ball(new Vector3(0, 0.155f, 0.25f), Vector3.one * 0.042f, 1, Models.C(0xE59A70));
-            for (int k = -1; k <= 1; k += 2)
-            {
-                m.Box(new Vector3(0.145f * k, 0.125f, 0.19f), new Vector3(0.07f, 0.045f, 0.03f), Models.C(0xF08A7A));
-                m.Box(new Vector3(0.064f * k, 0.098f, 0.225f), new Vector3(0.026f, 0.034f, 0.04f), Models.C(0x8E2F2A));
-                m.Ball(new Vector3(0.25f * k, 0.18f, 0.02f), new Vector3(0.04f, 0.06f, 0.045f), 1, Models.Skin);
-            }
-            m.Box(new Vector3(0, 0.082f, 0.225f), new Vector3(0.13f, 0.024f, 0.05f), Models.C(0x8E2F2A));
-            return m;
+            if (_skin[(int)ride] == skin) return;
+            _skin[(int)ride] = skin;
+            SetModel(part, CharacterModels.RideOf(ride, skin));
         }
 
-        static LowPolyMesh Goggles()
+        static LowPolyMesh Goggles(Color32 frame, Color32 glass)
         {
             var m = new LowPolyMesh();
-            m.Box(new Vector3(0, 0, 0.2f), new Vector3(0.38f, 0.15f, 0.13f), Models.Navy);
-            m.Box(new Vector3(0, 0, 0.262f), new Vector3(0.31f, 0.1f, 0.04f), Models.C(0x6FE3F5, 90));
+            m.Box(new Vector3(0, 0, 0.2f), new Vector3(0.38f, 0.15f, 0.13f), frame);
+            m.Box(new Vector3(0, 0, 0.262f), new Vector3(0.31f, 0.1f, 0.04f), glass);
             m.Box(new Vector3(-0.08f, 0.018f, 0.285f), new Vector3(0.07f, 0.03f, 0.01f), Models.C(0xFFFFFF, 40));
-            m.Cone(new Vector3(0, -0.03f, -0.01f), 0.29f, 0.29f, 0.06f, 9, Models.Navy);
+            m.Cone(new Vector3(0, -0.03f, -0.01f), 0.29f, 0.29f, 0.06f, 9, frame);
             return m;
         }
 
@@ -206,14 +189,6 @@ namespace Slidventure.Game
                 m.Cone(new Vector3(0, -0.01f, 0), 0.06f, 0f, 0.32f, 6, Models.C(0xFFF3B0, 0));
             }
             return m.Place(Vector3.zero);
-        }
-
-        static LowPolyMesh Arm()
-        {
-            var m = new LowPolyMesh();
-            m.Box(new Vector3(0, -0.02f, 0.21f), new Vector3(0.14f, 0.15f, 0.44f), Models.Teal);
-            m.Ball(new Vector3(0, -0.02f, 0.47f), Vector3.one * 0.105f, 1, Models.Red);
-            return m;
         }
 
         /// <summary>Tracks in the snow, foam on the water, dust in the canyon, or wind at the tips of the kite.</summary>
@@ -375,6 +350,11 @@ namespace Slidventure.Game
                 _armR.localRotation = Quaternion.Slerp(right, Quaternion.Euler(-58f, 82f + Mathf.Sin(Time.time * 11f) * 24f, 0), up);
                 _head.localRotation = Quaternion.Euler(-12f + Mathf.Sin(Time.time * 1.7f) * 3f, 24f + Mathf.Sin(Time.time * 0.8f) * 9f, Mathf.Sin(Time.time * 1.1f) * 4f);
                 _body.localRotation = Quaternion.Euler(8f + Mathf.Sin(Time.time * 2.4f) * 1.6f, 10f, 0);
+                if (Preview == RideKind.Kite) _armL.localRotation = _armR.localRotation = Quaternion.Euler(-88f, 0, 0);
+                // Once around, so the back can be seen too.
+                _turn = Preview.HasValue ? _turn + dt * 40f : -55f;
+                if (Preview.HasValue) _lean.localRotation = Quaternion.Euler(0, _turn, 0) * _lean.localRotation;
+                _lean.localPosition = Vector3.zero;
             }
             else if (_push > 0f && sim.Grounded)
             {
@@ -396,9 +376,10 @@ namespace Slidventure.Game
         void ShowRide(RunSimulation sim, float dt)
         {
             float k = dt * 5f;
-            _sledOut = Mathf.MoveTowards(_sledOut, sim.Ride == RideKind.Sled ? 1f : 0f, k);
-            _tubeOut = Mathf.MoveTowards(_tubeOut, sim.Ride == RideKind.Tube ? 1f : 0f, k);
-            _kiteOut = Mathf.MoveTowards(_kiteOut, sim.Ride == RideKind.Kite ? 1f : 0f, k);
+            var ride = Preview ?? sim.Ride;
+            _sledOut = Mathf.MoveTowards(_sledOut, ride == RideKind.Sled ? 1f : 0f, k);
+            _tubeOut = Mathf.MoveTowards(_tubeOut, ride == RideKind.Tube ? 1f : 0f, k);
+            _kiteOut = Mathf.MoveTowards(_kiteOut, ride == RideKind.Kite ? 1f : 0f, k);
             Scale(_sled, _sledOut);
             Scale(_tube, _tubeOut);
             Scale(_glider, _kiteOut);

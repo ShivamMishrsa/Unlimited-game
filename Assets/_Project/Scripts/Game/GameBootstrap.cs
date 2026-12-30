@@ -47,6 +47,12 @@ namespace Slidventure.Game
         bool _overShown;
         int _oldBestScore;
         float _oldBestDistance;
+        /// <summary>The self-playing tests of the ride use no rider powers.</summary>
+        public bool PlainKit;
+        int _seed, _daily = -1;               // _daily is the day of the challenge, or -1 in a normal run
+        bool _counts;                         // this run has not been added to the progress yet
+        int _told;                            // missions and stamps already announced in this run
+        RunReport _report;
 
         void Awake()
         {
@@ -110,13 +116,20 @@ namespace Slidventure.Game
         }
 
         /// <summary>Puts a fresh slope in place. No scene is loaded, so a restart is instant.</summary>
-        public void Prepare()
+        public void Prepare() => Prepare(_daily >= 0 ? Profile.DailySeed(_daily) : FixedSeed ?? Random.Range(1, int.MaxValue));
+
+        void Prepare(int seed)
         {
             float began = Time.realtimeSinceStartup;
-            int seed = FixedSeed ?? Random.Range(1, int.MaxValue);
-            _oldBestScore = SaveData.BestScore;
-            _oldBestDistance = SaveData.BestDistance;
-            Sim.Reset(seed, _oldBestScore, FixedPlace);
+            var me = SaveData.Now;
+            bool daily = _daily >= 0;
+            if (daily) me.OpenDaily(_daily);
+            _seed = seed;
+            _oldBestScore = daily ? me.DailyScore : me.BestScore;
+            _oldBestDistance = daily ? me.DailyDistance : me.BestDistance;
+            Sim.Reset(seed, _oldBestScore, daily ? null : FixedPlace, daily || PlainKit ? Kit.Plain : me.MakeKit());
+            _counts = true;
+            _told = 0;
             _place = Sim.Span.Place;
             _mood.Set(_place);
             _effects.SetPlace(_place);
@@ -137,19 +150,69 @@ namespace Slidventure.Game
 
         public void StartRun()
         {
+            Bank();
             if (_state != State.Title) { Prepare(); _camera.Restart(false); }
             _state = State.Riding;
             _stateTime = 0f;
             _hud.ShowPlay();
             _rider.Push();
             _audio.Play("ride", 0.8f);
+            if (_daily >= 0) _hud.Say("Daily challenge", new Color(1f, 0.82f, 0.2f));
+        }
+
+        void StartDaily()
+        {
+            _daily = Hud.ChallengeDay;
+            Prepare();
+            StartRun();
+            _camera.Restart(false);
+        }
+
+        /// <summary>Adds the run to the progress, once: after a crash, and also when the player leaves in the middle.</summary>
+        void Bank()
+        {
+            if (!_counts || Sim.S < 1f) return;
+            _counts = false;
+            _report = SaveData.Now.AddRun(Sim, _daily);
+            SaveData.Save();
+        }
+
+        /// <summary>Leaves the shop. A new rider has other powers, so the same slope is prepared again.</summary>
+        void ClosePage()
+        {
+            _hud.OpenPage(Page.None);
+            Prepare(_seed);
+        }
+
+        /// <summary>Tells about finished missions and new stamps at the moment they happen.</summary>
+        void Announce()
+        {
+            var me = SaveData.Now;
+            for (int i = 0; i < Missions.PerSet; i++)
+            {
+                int target = Missions.Target(me.Set, i);
+                if ((_told & 1 << i) != 0 || me.MissionProgress[i] >= target || Missions.Progress(me.Set, i, me.MissionProgress[i], Sim.Stats) < target) continue;
+                Tell(i, "Mission done!", new Color(0.55f, 1f, 0.65f));
+            }
+            int place = (int)Sim.Span.Place;
+            if ((_told & 8 << place) == 0 && !me.HasStamp((PlaceKind)place) && Sim.Stats.PlaceMetres[place] >= Profile.StampMetres)
+                Tell(3 + place, "New world stamp!", new Color(1f, 0.82f, 0.2f));
+
+            void Tell(int bit, string text, Color color)
+            {
+                _told |= 1 << bit;
+                _hud.Say(text, color);
+                _audio.Play("multiplier", 0.8f, 1.2f);
+            }
         }
 
         /// <summary>A finger or mouse press; true when a button used it.</summary>
         bool OnPress(Vector2 at)
         {
             var tap = _hud.Press(at, out bool caught);
-            if (tap != Hud.Tap.None) { _audio.Play("button"); Buzz.Play(10, 60); }
+            if (tap == Hud.Tap.Bought) { _audio.Play("rescue", 0.8f); Buzz.Play(25, 110); }
+            else if (tap == Hud.Tap.Refused) _audio.Play("powerend", 0.6f, 0.8f);
+            else if (tap != Hud.Tap.None) { _audio.Play("button"); Buzz.Play(10, 60); }
             switch (tap)
             {
                 case Hud.Tap.Pause: Pause(); break;
@@ -158,6 +221,12 @@ namespace Slidventure.Game
                 case Hud.Tap.Resume: Resume(); break;
                 case Hud.Tap.Restart: _hud.ShowMenu(false); StartRun(); break;
                 case Hud.Tap.Home: GoHome(); break;
+                case Hud.Tap.Back: ClosePage(); break;
+                case Hud.Tap.RideDaily: StartDaily(); break;
+                case Hud.Tap.Bought:
+                    SaveData.Save();
+                    _effects.Sparkle(_rider.Feet + Vector3.up * 0.9f, Vector3.up * 2f, 30, new Color(1f, 0.85f, 0.25f));
+                    break;
             }
             return caught;
         }
@@ -173,6 +242,8 @@ namespace Slidventure.Game
         void GoHome()
         {
             _hud.ShowMenu(false);
+            Bank();
+            _daily = -1;
             Prepare();
             _camera.Restart(true);
             _state = State.Title;
@@ -188,8 +259,8 @@ namespace Slidventure.Game
             switch (_state)
             {
                 case State.Title:
-                    if (_input.Back) { if (_hud.MenuOpen) _hud.ShowMenu(false); else Application.Quit(); }
-                    else if (_input.Pressed && !_hud.MenuOpen) StartRun();
+                    if (_input.Back) { if (_hud.MenuOpen) _hud.ShowMenu(false); else if (_hud.PageOpen) ClosePage(); else Application.Quit(); }
+                    else if (_input.Pressed && !_hud.MenuOpen && !_hud.PageOpen) StartRun();
                     break;
                 case State.Riding:
                     if (_input.Back) { Pause(); return; }
@@ -200,11 +271,12 @@ namespace Slidventure.Game
                     dt *= Coach.TimeScale;
                     Sim.Step(dt);
                     HandleEvents();
+                    Announce();
                     if (Sim.Over)
                     {
                         _state = State.Over;
                         _stateTime = 0f;
-                        SaveData.AddRun(Sim.Score, Sim.S, Sim.Coins);
+                        Bank();
                     }
                     break;
                 case State.Paused:
@@ -222,7 +294,7 @@ namespace Slidventure.Game
                     _state = State.Riding;
                     break;
                 case State.Over:
-                    if (!_overShown && _stateTime > OverDelay) { _overShown = true; _hud.ShowOver(Sim, _oldBestScore, _oldBestDistance); }
+                    if (!_overShown && _stateTime > OverDelay) { _overShown = true; _hud.ShowOver(Sim, _oldBestScore, _oldBestDistance, _daily >= 0); _hud.ShowReport(_report); }
                     if (_overShown && _input.Back) { GoHome(); break; }
                     if (_overShown && _stateTime > OverDelay + TapDelay && _input.Pressed) StartRun();
                     break;
@@ -231,7 +303,15 @@ namespace Slidventure.Game
         }
 
         /// <summary>A phone call or another app must not cost the player a run.</summary>
-        void OnApplicationPause(bool paused) { if (paused) Pause(); }
+        void OnApplicationPause(bool paused) { if (paused) Leave(); }
+
+        void OnApplicationQuit() => Leave();
+
+        void Leave()
+        {
+            Pause();
+            if (_state == State.Paused && _counts) SaveData.SaveWith(Sim, _daily);
+        }
 
         public void Pause()
         {
@@ -251,6 +331,7 @@ namespace Slidventure.Game
             _mood.Follow(Sim.Span.Place, dt);
             _items.Follow(s, _state == State.Title ? Time.time : Sim.Time);
             _rider.Waiting = _state == State.Title;
+            Dress();
             _rider.Follow(Sim, _path, dt);
             _audio.Follow(Sim, _state == State.Riding, false, dt);
             _danger.Follow(Sim, _path, dt);
@@ -266,6 +347,18 @@ namespace Slidventure.Game
                 if (Sim.Flying) _effects.Sparkle(_rider.Feet + f.Up * 0.7f - f.Fwd * 0.5f, f.Fwd * (Sim.Speed * 0.3f) - f.Up * 3f, 2, new Color(1f, 0.62f, 0.15f));
                 if (Sim.DangerCloseness > 0.02f) _effects.SnowballSpray(_danger.Contact + f.Fwd * _danger.Radius * 0.7f, f.Fwd, f.Right, _danger.Radius, Sim.Speed, dt);
             }
+        }
+
+        /// <summary>The chosen rider and rides, or what the shop is showing.</summary>
+        void Dress()
+        {
+            var me = SaveData.Now;
+            bool riders = _hud.Page == Page.Riders, rides = _hud.Page == Page.Rides;
+            _rider.Preview = rides ? _hud.ShownRide : riders ? RideKind.Sled : (RideKind?)null;
+            _rider.Wear(riders ? _hud.ShownRider : me.Who,
+                rides ? _hud.ShownSkin(RideKind.Sled) : me.Skin[0], rides ? _hud.ShownSkin(RideKind.Tube) : me.Skin[1], rides ? _hud.ShownSkin(RideKind.Kite) : me.Skin[2]);
+            if (_danger.gameObject.activeSelf == _hud.PageOpen) _danger.gameObject.SetActive(!_hud.PageOpen);     // not behind the shop
+            _camera.Stage = rides && _hud.ShownRide == RideKind.Kite ? 2f : _hud.PageOpen ? 1f : 0f;
         }
 
         void OnRockLanded(Vector3 at)

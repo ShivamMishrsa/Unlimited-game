@@ -44,6 +44,10 @@ namespace Slidventure.Game
 
         public void Shake(float amount) => _shake = Mathf.Max(_shake, amount);
 
+        /// <summary>1 while the shop is open: the rider is shown in the upper half of the screen. 2 leaves room for the kite.</summary>
+        public float Stage;
+        float _stage;
+
         /// <param name="waiting">True on the title screen: the camera looks at the rider from the front.</param>
         public void Follow(RunSimulation sim, TrackPath path, Vector3 riderFeet, float dt, bool waiting)
         {
@@ -74,6 +78,10 @@ namespace Slidventure.Game
             {
                 float k = Mathf.SmoothStep(0f, 1f, _intro), sway = Mathf.Sin(Time.time * 0.45f) * 0.5f;
                 Vector3 frontPos = f.Point(2.3f + sway, 1.25f) + f.Fwd * 4.3f, frontLook = f.Point(0.15f, 1.35f);
+                _stage = Mathf.Lerp(_stage, Stage, 1f - Mathf.Exp(-9f * dt));
+                float one = Mathf.Min(1f, _stage), two = Mathf.Max(0f, _stage - 1f);
+                frontPos = Vector3.Lerp(frontPos, f.Point(0.9f + two * 0.6f, 1.15f + two * 0.5f) + f.Fwd * (4.4f + two * 4.4f), one);
+                frontLook = Vector3.Lerp(frontLook, f.Point(0f, -0.45f - two * 0.65f), one);
                 float ang = k * Mathf.PI;
                 // Swing around the side of the rider rather than through the rider.
                 pos = Vector3.Lerp(pos, frontPos, k) + f.Right * (Mathf.Sin(ang) * 5f);

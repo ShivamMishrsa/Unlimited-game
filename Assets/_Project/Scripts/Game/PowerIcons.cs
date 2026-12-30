@@ -132,6 +132,37 @@ namespace Slidventure.Game
                     l.Add(Box(White, -0.58f, -0.7f, 0.58f, 0.04f));
                     l.Add(Box(Dark, -0.17f, -0.7f, 0.17f, -0.16f));
                     break;
+                case "back":
+                    l.Add(S(White, -0.85f, 0f, -0.1f, 0.68f, -0.1f, -0.68f));
+                    l.Add(Box(White, -0.12f, -0.24f, 0.8f, 0.24f));
+                    break;
+                case "left": l.Add(S(White, -0.6f, 0f, 0.42f, 0.78f, 0.42f, -0.78f)); break;
+                case "right": l.Add(S(White, 0.6f, 0f, -0.42f, 0.78f, -0.42f, -0.78f)); break;
+                case "tick":
+                    l.Add(Bar(White, new Vector2(-0.72f, 0.02f), new Vector2(-0.12f, -0.56f), 0.17f));
+                    l.Add(Bar(White, new Vector2(-0.24f, -0.56f), new Vector2(0.74f, 0.56f), 0.17f));
+                    break;
+                case "shop":
+                    // A bag with a handle.
+                    for (int i = 0; i < 6; i++) l.Add(Bar(White, new Vector2(0, 0.3f) + Polar(i * 30f, 0.38f), new Vector2(0, 0.3f) + Polar((i + 1) * 30f, 0.38f), 0.08f));
+                    l.Add(S(White, -0.68f, 0.34f, 0.68f, 0.34f, 0.8f, -0.8f, -0.8f, -0.8f));
+                    l.Add(Disc(Hot, 0f, -0.24f, 0.3f));
+                    break;
+                case "list":
+                    l.Add(Box(White, -0.68f, -0.85f, 0.68f, 0.85f));
+                    for (int i = 0; i < 3; i++)
+                    {
+                        l.Add(Disc(i < 2 ? Models.C(0x2FAE55) : Hot, -0.4f, 0.5f - i * 0.5f, 0.15f, 10));
+                        l.Add(Box(Dark, -0.12f, 0.43f - i * 0.5f, 0.5f, 0.57f - i * 0.5f));
+                    }
+                    break;
+                case "gift":
+                    l.Add(Box(White, -0.7f, -0.82f, 0.7f, 0.1f));
+                    l.Add(Box(White, -0.84f, 0.16f, 0.84f, 0.46f));
+                    l.Add(Box(Red, -0.14f, -0.82f, 0.14f, 0.46f));
+                    l.Add(S(Red, 0f, 0.46f, -0.5f, 0.9f, -0.62f, 0.56f));
+                    l.Add(S(Red, 0f, 0.46f, 0.62f, 0.56f, 0.5f, 0.9f));
+                    break;
             }
             return l;
         }
