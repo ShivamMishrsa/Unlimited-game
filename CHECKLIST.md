@@ -7,7 +7,7 @@
 | 0. Before we start | ✅ |
 | 1. Core ride | 🔨 Built, needs friends test |
 | 2. All 3 rides | 🔨 Built, controls being tuned from phone test |
-| 3. Snow Mountain, finished | ⬜ |
+| 3. Snow Mountain, finished | 🔨 Built, needs phone test |
 | 4. Other 8 worlds | ⬜ |
 | 5. Progress | ⬜ |
 | 6. Money and privacy | ⬜ |
@@ -58,26 +58,26 @@
 
 ## Stage 3: Snow Mountain, finished
 
-- [ ] Art style and colours chosen
-- [ ] Snow models, sky, light and snow effects
-- [ ] Growing snowball
-- [ ] Ramps and frozen lakes
-- [ ] Risky shortcuts with more coins
-- [ ] Kai model and animations
-- [ ] Music and sound effects
-- [ ] Main menu, pause and settings (sound, vibration)
-- [ ] Licence list for every free pack used
+- [x] Art style and colours chosen
+- [x] Snow models, sky, light and snow effects
+- [x] Growing snowball
+- [x] Ramps and frozen lakes
+- [x] Risky shortcuts with more coins
+- [x] Kai model and animations
+- [x] Music and sound effects
+- [x] Main menu, pause and settings (sound, vibration)
+- [x] Licence list for every free pack used
 
 **Power-ups**
 
-- [ ] Magnet
-- [ ] Shield
-- [ ] Rocket
-- [ ] Double Score
-- [ ] Giant
-- [ ] Ghost
-- [ ] Slow Motion
-- [ ] Freeze
+- [x] Magnet
+- [x] Shield
+- [x] Rocket
+- [x] Double Score
+- [x] Giant
+- [x] Ghost
+- [x] Slow Motion
+- [x] Freeze
 
 - [ ] **Gate: looks good and runs smoothly on a cheap phone**
 

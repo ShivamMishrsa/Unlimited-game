@@ -2,10 +2,10 @@
 
 An endless 3D downhill game for Android and iPhone, made in Unity. "Slidventure" is a working name.
 
-**Status:** Stage 2, all three rides, is built. It has been played on a phone; the test with friends is still to do. See [CHECKLIST.md](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
+**Status:** Stage 3, Snow Mountain with sound, menus and power-ups, is built. It still needs a test on a cheap phone and with friends. See [CHECKLIST.md](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
 
 <p>
-<img src="Docs/Screenshots/title.png" width="180"> <img src="Docs/Screenshots/ride.png" width="180"> <img src="Docs/Screenshots/trick.png" width="180"> <img src="Docs/Screenshots/tube.png" width="180"> <img src="Docs/Screenshots/kite.png" width="180"> <img src="Docs/Screenshots/link.png" width="180"> <img src="Docs/Screenshots/hint.png" width="180"> <img src="Docs/Screenshots/snowball.png" width="180"> <img src="Docs/Screenshots/game-over.png" width="180">
+<img src="Docs/Screenshots/title.png" width="180"> <img src="Docs/Screenshots/ride.png" width="180"> <img src="Docs/Screenshots/trick.png" width="180"> <img src="Docs/Screenshots/rocket.png" width="180"> <img src="Docs/Screenshots/tunnel.png" width="180"> <img src="Docs/Screenshots/lake.png" width="180"> <img src="Docs/Screenshots/pause.png" width="180"> <img src="Docs/Screenshots/tube.png" width="180"> <img src="Docs/Screenshots/kite.png" width="180"> <img src="Docs/Screenshots/link.png" width="180"> <img src="Docs/Screenshots/hint.png" width="180"> <img src="Docs/Screenshots/snowball.png" width="180"> <img src="Docs/Screenshots/game-over.png" width="180">
 </p>
 
 ## Play
@@ -31,6 +31,21 @@ The first time a ride needs a gesture, the game slows down and shows a picture o
 
 Small bumps and side scrapes bring the danger closer. Hitting something big, falling into a gap or being caught ends the run. Orange orbs and clean riding push the danger back.
 
+### Power-ups
+
+| Power-up | What it does |
+|---|---|
+| Magnet | Pulls in all coins |
+| Shield | Saves you from one crash or fall |
+| Rocket | Fast, safe flying |
+| Double Score | Twice the points |
+| Giant | Smashes obstacles for points, but still falls into gaps |
+| Ghost | Passes through obstacles and over gaps |
+| Slow Motion | The slope slows down, your steering does not |
+| Freeze | Stops the danger |
+
+On Snow Mountain, frozen lakes are fast and slippery, and narrow ice tunnels hold gems worth 5 coins each.
+
 ## Build
 
 In Unity, use the **Slidventure** menu: *Build Android APK* or *Build Windows*. Files go to `Builds/`.
@@ -44,8 +59,10 @@ In Unity, use the **Slidventure** menu: *Build Android APK* or *Build Windows*. 
 | `Editor` | Project setup and builds |
 | `Tests` | Automatic tests. Run them in *Window > General > Test Runner*. |
 
-All models are made in code. The font is Lilita One, under the SIL Open Font License in `Assets/_Project/Licenses`.
+All models, music and sounds are made in code (`Tools/make_audio.py` makes the audio). See [LICENSES.md](LICENSES.md).
+
+If a phone cannot keep up, `Quality.cs` lowers the drawing sharpness and shadow distance by itself.
 
 ## Self-playing test
 
-The Windows build can play itself and save screenshots: `Slidventure.exe -demo snow C:\some\folder` (or `river`, `canyon`, `fail`, `danger`, `long`, `touch`, `hints-snow`, `hints-river`, `hints-canyon`).
+The Windows build can play itself and save screenshots: `Slidventure.exe -demo snow C:\some\folder` (or `river`, `canyon`, `fail`, `danger`, `long`, `touch`, `powers`, `hints-snow`, `hints-river`, `hints-canyon`).
