@@ -1,0 +1,79 @@
+using Slidventure.Core;
+using UnityEngine;
+
+namespace Slidventure.Game
+{
+    public sealed class ChaseCamera : MonoBehaviour
+    {
+        Camera _cam;
+        float _x, _h, _near, _shake, _intro, _fov = 60f;
+        Transform _mountains;
+
+        public Camera Camera => _cam;
+
+        public void Init(Material material)
+        {
+            _cam = gameObject.AddComponent<Camera>();
+            _cam.nearClipPlane = 0.2f;
+            _cam.farClipPlane = 900f;
+            _cam.clearFlags = CameraClearFlags.Skybox;
+            gameObject.AddComponent<AudioListener>();
+
+            var far = new Material(material);
+            far.SetFloat("_HazeAmount", 0.42f);
+            // Far mountains travel with the camera, so they are always on the horizon.
+            _mountains = new GameObject("Mountains").transform;
+            for (int i = 0; i < 16; i++)
+            {
+                var go = new GameObject("Mountain");
+                go.transform.SetParent(_mountains, false);
+                float a = i / 16f * Mathf.PI * 2f + 0.2f, r = 560f + (i % 3) * 60f, size = 120f + (i * 37 % 5) * 26f;
+                go.transform.localPosition = new Vector3(Mathf.Sin(a) * r, -175f, Mathf.Cos(a) * r);
+                go.transform.localRotation = Quaternion.Euler(0, i * 77f, 0);
+                go.transform.localScale = new Vector3(size * 1.3f, size * (1.15f + (i % 4) * 0.22f), size * 1.3f);
+                go.AddComponent<MeshFilter>().sharedMesh = Models.Mountain(i).ToMesh("Mountain");
+                var r2 = go.AddComponent<MeshRenderer>();
+                r2.sharedMaterial = far;
+                r2.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+        }
+
+        public void Restart(bool intro) { _x = _h = _near = _shake = 0f; _intro = intro ? 1f : 0f; }
+
+        public void Shake(float amount) => _shake = Mathf.Max(_shake, amount);
+
+        /// <param name="waiting">True on the title screen: the camera looks at the rider from the front.</param>
+        public void Follow(RunSimulation sim, TrackPath path, Vector3 riderFeet, float dt, bool waiting)
+        {
+            _intro = waiting ? 1f : Mathf.MoveTowards(_intro, 0f, dt / 0.9f);
+            _x = Mathf.Lerp(_x, sim.X * 0.9f, 1f - Mathf.Exp(-12f * dt));
+            _h = Mathf.Lerp(_h, Mathf.Max(0f, sim.H) * 0.45f, 1f - Mathf.Exp(-7f * dt));
+            _near = Mathf.Lerp(_near, sim.Over ? 0.85f : Mathf.SmoothStep(0f, 1f, sim.DangerCloseness * 1.7f), 1f - Mathf.Exp(-2.6f * dt));
+            _shake = Mathf.Max(0f, _shake - dt * 1.8f);
+            float fast = Mathf.InverseLerp(Tuning.StartSpeed, Tuning.TopSpeed, sim.Speed);
+
+            float back = Mathf.Lerp(6.4f, 11.6f, _near), up = Mathf.Lerp(3.5f, 9.2f, _near), ahead = Mathf.Lerp(9f, 5.5f, _near);
+            var f = path.At(sim.S);
+            var fb = path.At(sim.S - back * 0.5f);
+            // Half of the bend behind keeps the slope centred in curves.
+            Vector3 pos = f.Point(_x, up + _h) - Vector3.Slerp(f.Fwd, fb.Fwd, 0.5f) * back;
+            Vector3 look = path.At(sim.S + ahead).Point(_x * 0.88f, 0.9f + _h * 0.8f);
+
+            if (_intro > 0f)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, _intro), sway = Mathf.Sin(Time.time * 0.45f) * 0.5f;
+                Vector3 frontPos = f.Point(2.3f + sway, 1.25f) + f.Fwd * 4.3f, frontLook = f.Point(0.15f, 1.35f);
+                float ang = k * Mathf.PI;
+                // Swing around the side of the rider rather than through the rider.
+                pos = Vector3.Lerp(pos, frontPos, k) + f.Right * (Mathf.Sin(ang) * 5f);
+                look = Vector3.Lerp(look, frontLook, k);
+            }
+            var shake = _shake * _shake * 0.5f * new Vector3(Mathf.PerlinNoise(Time.time * 28f, 0f) - 0.5f, Mathf.PerlinNoise(0f, Time.time * 28f) - 0.5f, 0f);
+            transform.position = pos;
+            transform.rotation = Quaternion.LookRotation(look - pos, Vector3.up) * Quaternion.Euler(shake * 14f) * Quaternion.Euler(0, 0, -sim.SideSpeed * 0.22f * (1f - _intro));
+            _fov = Mathf.Lerp(_fov, Mathf.Lerp(60f, 72f, fast), 1f - Mathf.Exp(-3f * dt));
+            _cam.fieldOfView = _fov;
+            _mountains.position = pos;
+        }
+    }
+}
