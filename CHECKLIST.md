@@ -4,7 +4,7 @@
 
 | Stage | Done |
 |---|---|
-| 0. Before we start | ⬜ |
+| 0. Before we start | ✅ |
 | 1. Core ride | ⬜ |
 | 2. All 3 rides | ⬜ |
 | 3. Snow Mountain, finished | ⬜ |
@@ -19,12 +19,12 @@
 
 - [x] Game plan agreed and saved as PDF
 - [x] GitHub repo ready
-- [ ] Final plan checked by owner
-- [ ] "Slidventure" searched on Google Play and the App Store
-- [ ] Trademarks checked
-- [ ] Repo set to private, or decided to keep it public
-- [ ] Test phone models confirmed (Android and iPhone)
-- [ ] Owner says "start"
+- [x] Final plan checked by owner
+- [x] "Slidventure" searched on Google Play and the App Store
+- [x] Trademarks checked
+- [x] Repo decision: public for now, private before publishing
+- [x] Test phone models confirmed (Android and iPhone)
+- [x] Owner says "start"
 
 ## Stage 1: Core ride (grey shapes)
 
@@ -139,6 +139,7 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening, 
 
 ## Stage 7: Android release
 
+- [ ] GitHub repo made private
 - [ ] Google Play developer account (US$25) and identity check
 - [ ] AdMob account
 - [ ] Signing key made and backed up safely outside the repo
