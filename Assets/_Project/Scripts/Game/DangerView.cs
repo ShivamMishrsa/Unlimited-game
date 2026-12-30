@@ -3,11 +3,12 @@ using UnityEngine;
 
 namespace Slidventure.Game
 {
-    /// <summary>The growing snowball behind the rider.</summary>
+    /// <summary>What chases the rider: a growing snowball, a flood wave or a dark storm.</summary>
     public sealed class DangerView : MonoBehaviour
     {
-        Transform _ball;
-        float _x, _roll, _gap, _overTime;
+        Transform _ball, _wave, _storm;
+        readonly float[] _out = new float[3];
+        float _x, _roll, _gap, _overTime, _under;
         public float Radius { get; private set; }
         public Vector3 Contact { get; private set; }
 
@@ -29,9 +30,24 @@ namespace Slidventure.Game
             _ball.SetParent(transform, false);
             _ball.gameObject.AddComponent<MeshFilter>().sharedMesh = m.ToMesh("Snowball");
             _ball.gameObject.AddComponent<MeshRenderer>().sharedMaterial = material;
+            _wave = Part("Wave", PlaceModels.Wave(), material);
+            _storm = Part("Storm", PlaceModels.Storm(), material);
         }
 
-        public void Restart() { _x = 0f; _roll = 0f; _gap = Tuning.DangerStart; _overTime = 0f; }
+        Transform Part(string label, LowPolyMesh mesh, Material material)
+        {
+            var t = new GameObject(label).transform;
+            t.SetParent(transform, false);
+            t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh.ToMesh(label);
+            t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = material;
+            return t;
+        }
+
+        public void Restart(PlaceKind place)
+        {
+            for (int i = 0; i < 3; i++) _out[i] = i == (int)place ? 1f : 0f;
+            _x = 0f; _roll = 0f; _gap = Tuning.DangerStart; _overTime = 0f; _under = 0f;
+        }
 
         public void Follow(RunSimulation sim, TrackPath path, float dt)
         {
@@ -51,9 +67,31 @@ namespace Slidventure.Game
             var f = path.At(s);
             float bounce = Mathf.Abs(Mathf.Sin(s * 0.35f)) * 0.12f;
             _roll += speed * dt / Radius * Mathf.Rad2Deg;
+            float height = sim.Gliding ? Mathf.Max(0f, sim.H) : 0f;
+            for (int i = 0; i < 3; i++) _out[i] = Mathf.MoveTowards(_out[i], i == (int)sim.Span.Place ? 1f : 0f, dt * 1.6f);
+
+            Put(_ball, _out[0], Radius);
             _ball.SetPositionAndRotation(f.Point(_x, Radius * 0.94f + bounce), f.Rotation * Quaternion.Euler(_roll, 0, 0));
-            _ball.localScale = Vector3.one * Radius;
-            Contact = f.Point(_x, 0.2f);
+            Put(_wave, _out[1], Radius * 1.05f);
+            _wave.SetPositionAndRotation(f.Point(_x * 0.3f, -0.15f + Mathf.Sin(sim.Time * 5f) * 0.12f), f.Rotation * Quaternion.Euler(Mathf.Sin(sim.Time * 3f) * 4f, 0, 0));
+            Put(_storm, _out[2], Radius * 0.95f);
+            // Lightning flickers by flipping the bolts from side to side.
+            float flip = Mathf.PerlinNoise(sim.Time * 9f, 3f) > 0.5f ? 1f : -1f;
+            // Behind a glider it stays low, so it never hides the rider, and rises only for the final strike.
+            float low = sim.Gliding && !sim.Over ? Mathf.Clamp01((_gap - 0.3f) / 1.5f) : 0f;
+            _under = Mathf.Lerp(_under, low, 1f - Mathf.Exp(-7f * dt));
+            _storm.SetPositionAndRotation(f.Point(_x, height + Radius * Mathf.Lerp(1.25f, -1.5f, _under)), f.Rotation * Quaternion.Euler(0, Mathf.Sin(sim.Time * 2f) * 12f, Mathf.Sin(sim.Time * 3.1f) * 5f));
+            var size = _storm.localScale;
+            size.x *= flip;
+            _storm.localScale = size;
+            Contact = f.Point(_x, height + 0.2f);
+        }
+
+        static void Put(Transform t, float out01, float scale)
+        {
+            bool on = out01 > 0.01f;
+            if (t.gameObject.activeSelf != on) t.gameObject.SetActive(on);
+            t.localScale = Vector3.one * (scale * Mathf.Max(0.01f, Mathf.SmoothStep(0f, 1f, out01)));
         }
     }
 }
