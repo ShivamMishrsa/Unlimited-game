@@ -20,6 +20,9 @@ namespace Slidventure.Core
     {
         public readonly CourseGenerator Course = new CourseGenerator();
         public readonly List<RunEvent> Events = new List<RunEvent>();
+        public readonly RunStats Stats = new RunStats();
+        /// <summary>The powers and upgrades of this run.</summary>
+        public Kit Kit { get; private set; } = Kit.Plain;
 
         // Rider
         public float S { get; private set; }
@@ -43,7 +46,7 @@ namespace Slidventure.Core
         public bool HasShield { get; private set; }
         public bool Has(PowerKind kind) => kind == PowerKind.Shield ? HasShield : _power[(int)kind] > 0f;
         /// <summary>1 = just picked up, 0 = not active.</summary>
-        public float PowerLeft(PowerKind kind) => kind == PowerKind.Shield ? (HasShield ? 1f : 0f) : Mathf.Clamp01(_power[(int)kind] / Powers.SecondsOf(kind));
+        public float PowerLeft(PowerKind kind) => kind == PowerKind.Shield ? (HasShield ? 1f : 0f) : Mathf.Clamp01(_power[(int)kind] / Kit.SecondsOf(kind));
         public bool Flying => _power[(int)PowerKind.Rocket] > 0f;
         /// <summary>How fast time passes: below 1 while Slow Motion is active.</summary>
         public float TimeScale { get; private set; }
@@ -85,19 +88,23 @@ namespace Slidventure.Core
         float _targetH, _overGap;
         int _level;                 // 1 = high enough for a wall, -1 = low enough for an arch
         RideFeel _feel;
-        float _targetX, _jumpBuffer, _tuck, _trick, _stumble, _grace, _clean, _dangerGoal;
+        float _targetX, _jumpBuffer, _tuck, _trick, _stumble, _grace, _clean, _dangerGoal, _dangerMax;
         double _score;
         int _oldBest;
         bool _bestAnnounced, _tuckOnLand, _glideTrick;
 
-        public void Reset(int seed, int bestScore = 0, PlaceKind? firstPlace = null)
+        public void Reset(int seed, int bestScore = 0, PlaceKind? firstPlace = null, Kit kit = null)
         {
-            Course.Reset(seed, firstPlace);
+            Kit = kit ?? Kit.Plain;
+            _dangerMax = Tuning.DangerMax + Kit.DangerExtra;
+            Stats.Reset();
+            Course.Reset(seed, firstPlace, Kit.Treasure);
             Course.ExtendTo(Tuning.ViewAhead);
             Span = Course.SpanAt(0f);
             _feel = RideFeel.Of(Span.Ride);
             System.Array.Clear(_power, 0, _power.Length);
-            HasShield = OnIce = InWind = _hole = false;
+            OnIce = InWind = _hole = false;
+            HasShield = Kit.StartShield;
             _mud = _bank = _wind = BankTilt = 0f;
             _safe = 0f;
             _boost = TimeScale = 1f;
@@ -109,7 +116,7 @@ namespace Slidventure.Core
             S = X = H = SideSpeed = VerticalSpeed = Time = 0f;
             Speed = Tuning.StartSpeed;
             Grounded = true;
-            DangerDistance = _dangerGoal = Tuning.DangerStart;
+            DangerDistance = _dangerGoal = Tuning.DangerStart + Kit.DangerExtra;
             Coins = SmallHits = Tricks = NearMisses = 0;
             Multiplier = 1;
             End = RunEnd.None;
@@ -146,7 +153,7 @@ namespace Slidventure.Core
         {
             if (Over) return;
             if (kind == PowerKind.Shield) HasShield = true;
-            else _power[(int)kind] = Powers.SecondsOf(kind);
+            else _power[(int)kind] = Kit.SecondsOf(kind);
             if (kind == PowerKind.Rocket) { _tuck = 0f; _tuckOnLand = false; _trick = -1f; }
             Emit(RunEventKind.PowerUp, 0, null, kind);
         }
@@ -235,8 +242,10 @@ namespace Slidventure.Core
         void Steer(float dt)
         {
             float max = _feel.SteerSpeed * (Grounded ? 1f : _feel.AirSteer);
-            float want = Mathf.Clamp((_targetX - X) * (OnIce ? Tuning.IceGain : _feel.SteerGain), -max, max);
-            SideSpeed = Mathf.Lerp(SideSpeed, want, 1f - Mathf.Exp(-(OnIce ? Tuning.IceSmooth : _feel.SteerSmooth) * dt));
+            float gain = OnIce ? Tuning.IceGain : _feel.SteerGain, smooth = OnIce ? Tuning.IceSmooth : _feel.SteerSmooth;
+            if (Kit.Grip && (OnIce || Ride == RideKind.Tube)) { gain *= Tuning.GripGain; smooth *= Tuning.GripSmooth; }
+            float want = Mathf.Clamp((_targetX - X) * gain, -max, max);
+            SideSpeed = Mathf.Lerp(SideSpeed, want, 1f - Mathf.Exp(-smooth * dt));
             X += SideSpeed * dt;
             float limit = SideLimit, edge = Mathf.Abs(X);
             _targetX = Mathf.Clamp(_targetX, -limit, limit);
@@ -356,7 +365,7 @@ namespace Slidventure.Core
                 else { H = ground; return; }
             }
 
-            VerticalSpeed -= Tuning.Gravity * dt;
+            VerticalSpeed -= Tuning.Gravity * (VerticalSpeed < 0f && !_tuckOnLand ? Kit.FallScale : 1f) * dt;
             H += VerticalSpeed * dt;
             if (hole)
             {
@@ -394,7 +403,7 @@ namespace Slidventure.Core
             if (_safe > 0f) return true;
             if (!HasShield) return false;
             HasShield = false;
-            _safe = Tuning.SafeAfterPower;
+            _safe = Kit.SafeAfterRescue;
             Emit(RunEventKind.Rescue, 0, null, PowerKind.Shield);
             return true;
         }
@@ -412,7 +421,7 @@ namespace Slidventure.Core
             // Height above the ground right here, which is not flat inside the ice cave.
             float rise = H - CourseGenerator.Bank(X, _bank);
             bool giant = Has(PowerKind.Giant), pull = Has(PowerKind.Magnet) || Flying, untouchable = Flying || _safe > 0f || Has(PowerKind.Ghost);
-            float halfWidth = Tuning.RiderHalfWidth + (giant ? Tuning.GiantReach : 0f), pulling = pull ? 1f - Mathf.Exp(-9f * dt) : 0f;
+            float halfWidth = Tuning.RiderHalfWidth + (giant ? Tuning.GiantReach : 0f), pulling = 1f - Mathf.Exp(-9f * dt);
             for (int i = 0; i < items.Count; i++)
             {
                 var it = items[i];
@@ -421,7 +430,8 @@ namespace Slidventure.Core
 
                 float reach = it.HalfLength + Tuning.RiderHalfLength;
                 float ds = S - it.S;
-                if (pull && it.Kind == ItemKind.Coin && ds > -14f)
+                bool near = Kit.Reach && ds > -5f && Mathf.Abs(X - it.X) < Tuning.ReachWidth;
+                if ((pull || near) && it.Kind == ItemKind.Coin && ds > -14f)
                 {
                     it.X = Mathf.Lerp(it.X, X, pulling);
                     it.H = Mathf.Lerp(it.H, rise + 0.75f, pulling);
@@ -449,7 +459,7 @@ namespace Slidventure.Core
                     it.Used = true;
                     if (it.Kind == ItemKind.Coin) { Coins += it.Coins; Emit(RunEventKind.Coin, AddPoints(Tuning.CoinPoints * it.Coins), it); }
                     else if (it.Kind == ItemKind.Power) Give((PowerKind)it.Variant);
-                    else { _dangerGoal = Mathf.Min(Tuning.DangerMax, _dangerGoal + Tuning.DangerOrb); Emit(RunEventKind.Orb, 0, it); }
+                    else { _dangerGoal = Mathf.Min(_dangerMax, _dangerGoal + Tuning.DangerOrb); Emit(RunEventKind.Orb, 0, it); }
                     continue;
                 }
 
@@ -520,19 +530,20 @@ namespace Slidventure.Core
             if (_trick < Tuning.TrickTime) return;
             _trick = -1f;
             Tricks++;
-            Emit(RunEventKind.TrickDone, AddPoints(Tuning.TrickPoints));
+            Emit(RunEventKind.TrickDone, AddPoints(Mathf.RoundToInt(Tuning.TrickPoints * Kit.TrickScale)));
         }
 
         int AddPoints(int points)
         {
-            points *= Multiplier * (Has(PowerKind.DoubleScore) ? 2 : 1);
+            points = Mathf.RoundToInt(points * Multiplier * (Has(PowerKind.DoubleScore) ? 2 : 1) * Kit.ScoreScale);
             _score += points;
             return points;
         }
 
         void UpdateScore(float dt, float ds)
         {
-            _score += ds * Multiplier * (Has(PowerKind.DoubleScore) ? 2 : 1);
+            _score += ds * Multiplier * (Has(PowerKind.DoubleScore) ? 2 : 1) * Kit.ScoreScale;
+            Stats.Move(Span.Place, Gliding, ds, Score);
             _clean += dt;
             int m = Mathf.Min(Tuning.MultiplierMax, 1 + (int)(_clean / Tuning.MultiplierStep));
             if (m > Multiplier) { Multiplier = m; Emit(RunEventKind.MultiplierUp); }
@@ -542,11 +553,11 @@ namespace Slidventure.Core
         void UpdateDanger(float dt)
         {
             // Frozen or outrun, the danger falls far behind.
-            if (Has(PowerKind.Freeze) || Flying) _dangerGoal = Tuning.DangerMax;
+            if (Has(PowerKind.Freeze) || Flying) _dangerGoal = _dangerMax;
             if (_clean > Tuning.DangerCleanDelay)
             {
                 float rate = Mathf.Lerp(Tuning.DangerRecoverEasy, Tuning.DangerRecoverHard, Tuning.DifficultyAt(S));
-                _dangerGoal = Mathf.Min(Tuning.DangerMax, _dangerGoal + rate * dt);
+                _dangerGoal = Mathf.Min(_dangerMax, _dangerGoal + rate * dt);
             }
             // Heading a little past zero makes sure the danger really arrives.
             float goal = _dangerGoal <= 0f ? -2f : _dangerGoal;
@@ -560,7 +571,19 @@ namespace Slidventure.Core
             Emit(RunEventKind.Ended, 0, item);
         }
 
-        void Emit(RunEventKind kind, int points = 0, TrackItem item = null, PowerKind power = default) =>
+        void Emit(RunEventKind kind, int points = 0, TrackItem item = null, PowerKind power = default)
+        {
             Events.Add(new RunEvent { Kind = kind, Points = points, Item = item, Power = power });
+            switch (kind)
+            {
+                case RunEventKind.Coin: Stats.Add(StatKind.Coins, item.Coins); if (item.Coins > 1) Stats.Add(StatKind.Gems); break;
+                case RunEventKind.Jump: Stats.Add(StatKind.Jumps); break;
+                case RunEventKind.TrickDone: Stats.Add(StatKind.Tricks); break;
+                case RunEventKind.NearMiss: Stats.Add(StatKind.NearMisses); break;
+                case RunEventKind.Orb: Stats.Add(StatKind.Orbs); break;
+                case RunEventKind.PowerUp: Stats.Add(StatKind.Powers); break;
+                case RunEventKind.SmallHit: Stats.Hit(); break;
+            }
+        }
     }
 }

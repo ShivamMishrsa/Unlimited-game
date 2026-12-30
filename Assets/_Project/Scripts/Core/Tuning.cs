@@ -68,6 +68,10 @@ namespace Slidventure.Core
         public const float TunnelRail = 1.55f;        // from the middle of the tunnel to the middle of its wall
         public const int GemCoins = 5;
 
+        // Powers of the characters
+        public const float GripGain = 1.4f, GripSmooth = 1.8f;
+        public const float ReachWidth = 2.4f;         // coins this far to the side come by themselves
+
         // Special features of the other worlds
         public const float HillLength = 9f, HillHeight = 1.3f;      // dunes and waterfalls: a jump across the whole slope
         public const float DeckTop = 1.6f, DeckHalfWidth = 1.7f;    // rooftops

@@ -561,7 +561,7 @@ namespace Slidventure.Tests
         }
 
         /// <summary>Knows what to do, but aims badly, reacts early or late, and sometimes forgets.</summary>
-        sealed class SloppyRider
+        internal sealed class SloppyRider
         {
             readonly System.Random _rng;
             float _row = -1f, _aim, _late;

@@ -66,9 +66,13 @@ namespace Slidventure.Core
         int _rowsLeft, _rowsInSpan;
         RowKind _lastKind;
 
+        bool _treasure;
+
         /// <param name="first">Forces the first place. Players always get a random one.</param>
-        public void Reset(int seed, PlaceKind? first = null)
+        /// <param name="treasure">More shortcuts, and gems at the edges of calm parts.</param>
+        public void Reset(int seed, PlaceKind? first = null, bool treasure = false)
         {
+            _treasure = treasure;
             _rng = new System.Random(seed);
             Items.Clear();
             Rows.Clear();
@@ -321,7 +325,7 @@ namespace Slidventure.Core
             else if (_span.Place == PlaceKind.Town) own = RowKind.Deck;
             else if (_span.Place == PlaceKind.Dunes || _span.Place == PlaceKind.Jungle) own = RowKind.Hill;
             else if (_span.Place == PlaceKind.Sky && !kite) own = RowKind.RampGap;
-            if (own.HasValue && _rowsInSpan > (_span.Place == PlaceKind.Sky ? 1 : 2) && _lastKind != own.Value && Chance(_span.Place == PlaceKind.Sky ? 0.4f : 0.14f)) return own.Value;
+            if (own.HasValue && _rowsInSpan > (_span.Place == PlaceKind.Sky ? 1 : 2) && _lastKind != own.Value && Chance(_span.Place == PlaceKind.Sky ? 0.4f : _treasure && (own == RowKind.Tunnel || own == RowKind.Deck) ? 0.32f : 0.14f)) return own.Value;
             for (int attempt = 0; attempt < 8; attempt++)
             {
                 float r = (float)_rng.NextDouble();
@@ -469,6 +473,9 @@ namespace Slidventure.Core
                     Add(new TrackItem { Kind = ItemKind.Orb, S = start + i * 2.6f, X = x, H = CoinHeight + 0.2f, HalfWidth = 0.75f, HalfLength = 0.6f });
                 else if (i % 7 != 6) AddCoin(start + i * 2.6f, x, CoinHeight);
             }
+            if (_treasure && _span.Place != PlaceKind.IceCave)
+                for (int i = 0; i < 4; i++)
+                    Add(new TrackItem { Kind = ItemKind.Coin, Variant = 1, Coins = Tuning.GemCoins, S = start + length * (0.3f + 0.13f * i), X = _safeX >= 0f ? -4.3f : 4.3f, H = CoinHeight + 0.05f, HalfWidth = 0.55f, HalfLength = 0.5f });
             if (lake) AddLake(start, length);
             if (_span.Place == PlaceKind.Sky && _span.Ride == RideKind.Kite)
             {
