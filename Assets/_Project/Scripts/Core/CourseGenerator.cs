@@ -10,7 +10,7 @@ namespace Slidventure.Core
     /// </summary>
     public sealed class CourseGenerator
     {
-        public const float Corridor = 1.15f;          // clear space on each side of the safe line
+        public const float Corridor = 1.3f;           // clear space on each side of the safe line
         const float SafeLimit = 3.5f;
 
         public readonly List<TrackItem> Items = new List<TrackItem>(256);

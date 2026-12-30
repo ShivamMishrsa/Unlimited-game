@@ -20,8 +20,9 @@ namespace Slidventure.Core
         // Jump and tuck (steering and jumping per ride are in RideFeel)
         public const float Gravity = 26f;
         public const float DiveSpeed = 22f;
-        public const float JumpBuffer = 0.14f;
-        public const float TuckTime = 0.8f;
+        public const float JumpBuffer = 0.25f;          // a swipe this early still counts
+        public const float LateJump = 0.1f;            // a jump this late, already over the gap, still counts
+        public const float TuckTime = 1f;
         public const float StandHeight = 1.5f;
         public const float TuckHeight = 0.7f;
         public const float RampLength = 4.5f;
@@ -41,13 +42,12 @@ namespace Slidventure.Core
         public const float KiteCruise = 2.7f;
         public const float KiteHigh = 5.1f;
         public const float KiteLow = 0.6f;
-        public const float KiteHold = 0.95f;          // how long a rise or dive lasts
-        public const float KiteSpring = 9.5f;
-        public const float ArchBottom = 3.3f;        // dive under it
-        public const float WallTop = 3.9f;            // rise over it
+        public const float KiteSpring = 12f;
+        public const float ArchBottom = 3.6f;        // dive under it
+        public const float WallTop = 3.5f;            // rise over it
 
         // Rider hit box
-        public const float RiderHalfWidth = 0.38f;
+        public const float RiderHalfWidth = 0.32f;
         public const float RiderHalfLength = 0.5f;
 
         // Danger

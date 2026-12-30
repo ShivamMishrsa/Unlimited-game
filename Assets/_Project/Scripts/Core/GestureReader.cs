@@ -10,30 +10,37 @@ namespace Slidventure.Core
     /// </summary>
     public sealed class GestureReader
     {
-        const float SwipeDistance = 0.11f;     // of screen width
-        const float SwipeWindow = 0.16f;       // seconds
+        const float SwipeDistance = 0.08f;     // of screen width
+        const float ReturnDistance = 0.16f;    // straight after a swipe, the other way needs a clear new swipe
+        const float ReturnTime = 0.6f;
+        const float SwipeWindow = 0.2f;       // seconds
         const float TapDistance = 0.04f;
         const float TapTime = 0.22f;
 
         /// <summary>Sideways finger movement since the last frame, as a part of the screen width.</summary>
         public float Drag { get; private set; }
 
+        /// <summary>All finger movement since the last frame, for the kite, which follows the finger both ways.</summary>
+        public Vector2 Move { get; private set; }
+
         bool _down, _swiped, _moved;
         Vector2 _start, _last;
-        float _startTime;
+        float _startTime, _swipeTime = -9f, _swipeWay;
         readonly System.Collections.Generic.Queue<Vector3> _trail = new System.Collections.Generic.Queue<Vector3>();
 
-        public void Reset() { _down = false; Drag = 0f; }
+        public void Reset() { _down = false; Drag = 0f; Move = Vector2.zero; }
 
         public Gesture Update(bool pressed, Vector2 pos, float time, float screenWidth)
         {
             Drag = 0f;
+            Move = Vector2.zero;
             if (pressed && !_down)
             {
                 _down = true;
                 _swiped = _moved = false;
                 _start = _last = pos;
                 _startTime = time;
+                _swipeTime = -9f;      // lifting the finger makes the next swipe a new one
                 _trail.Clear();
                 _trail.Enqueue(new Vector3(pos.x, pos.y, time));
                 return Gesture.None;
@@ -47,6 +54,7 @@ namespace Slidventure.Core
 
             Vector2 step = (pos - _last) / screenWidth;
             _last = pos;
+            Move = step;
             if (((pos - _start) / screenWidth).magnitude > TapDistance) _moved = true;
 
             // Compare with where the finger was a moment ago; only quick movement is a swipe.
@@ -58,9 +66,11 @@ namespace Slidventure.Core
                 // The finger has to settle before a second swipe, so pulling it back does nothing.
                 if (Mathf.Abs(move.y) < SwipeDistance * 0.25f) _swiped = false;
             }
-            else if (Mathf.Abs(move.y) > SwipeDistance && Mathf.Abs(move.y) > Mathf.Abs(move.x) * 1.2f)
+            else if (Mathf.Abs(move.y) > (time - _swipeTime < ReturnTime && move.y * _swipeWay < 0f ? ReturnDistance : SwipeDistance) && Mathf.Abs(move.y) > Mathf.Abs(move.x) * 1.2f)
             {
                 _swiped = true;
+                _swipeTime = time;
+                _swipeWay = Mathf.Sign(move.y);
                 return move.y > 0f ? Gesture.SwipeUp : Gesture.SwipeDown;
             }
 

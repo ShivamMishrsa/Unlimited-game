@@ -1,4 +1,6 @@
+using System.Collections.Concurrent;
 using System.Linq;
+using System.Threading.Tasks;
 using NUnit.Framework;
 using Slidventure.Core;
 using UnityEngine;
@@ -8,6 +10,7 @@ namespace Slidventure.Tests
     public class RideTests
     {
         const float Dt = 1f / 60f;
+        static readonly ParallelOptions Cores = new ParallelOptions { MaxDegreeOfParallelism = 4 };
 
         static RunSimulation NewRun(int seed = 1, int best = 0)
         {
@@ -47,18 +50,21 @@ namespace Slidventure.Tests
         [Test]
         public void SafePathIsAlwaysRideable()
         {
-            for (int seed = 0; seed < 150; seed++)
+            // Runs do not share anything, so several can be checked at the same time.
+            var problems = new ConcurrentQueue<string>();
+            Parallel.For(0, 150, Cores, seed =>
             {
                 var sim = NewRun(seed);
                 var bot = new AutoRider();
-                while (!sim.Over && sim.S < 8000f)
+                while (!sim.Over && sim.SmallHits == 0 && sim.S < 8000f)
                 {
                     bot.Drive(sim);
                     sim.Step(Dt);
-                    Assert.AreEqual(0, sim.SmallHits, $"seed {seed}: small hit at {sim.S:0} m");
                 }
-                Assert.AreEqual(RunEnd.None, sim.End, $"seed {seed}: ended at {sim.S:0} m");
-            }
+                if (sim.SmallHits > 0) problems.Enqueue($"seed {seed}: small hit at {sim.S:0} m");
+                if (sim.Over) problems.Enqueue($"seed {seed}: {sim.End} at {sim.S:0} m");
+            });
+            Assert.IsEmpty(problems, string.Join("; ", problems));
         }
 
         [Test]
@@ -187,6 +193,28 @@ namespace Slidventure.Tests
             Ride(sim, 50f);
             Assert.IsFalse(sim.Over);
             Assert.AreEqual(1, Count(sim, RunEventKind.Land));
+        }
+
+        [Test]
+        public void AJumpALittleTooEarlyOrTooLateStillWorks()
+        {
+            // Too late: the front of the rider is already over the gap.
+            var sim = EmptyRun(Gap(25f));
+            var gap = sim.Course.Items[0];
+            Ride(sim, gap.S - gap.HalfLength + 0.8f);
+            Assert.IsTrue(sim.Grounded);
+            sim.Jump();
+            Ride(sim, 50f);
+            Assert.IsFalse(sim.Over);
+
+            // Too early: the swipe comes just before landing.
+            sim = EmptyRun();
+            sim.Jump();
+            sim.Step(Dt);
+            while (!(sim.VerticalSpeed < 0f && sim.H < 1.4f)) sim.Step(Dt);
+            sim.Jump();
+            for (int i = 0; i < 20; i++) sim.Step(Dt);
+            Assert.AreEqual(2, Count(sim, RunEventKind.Jump));
         }
 
         [Test]
@@ -431,14 +459,18 @@ namespace Slidventure.Tests
         }
 
         [Test]
-        public void KiteRisesDivesAndComesBack()
+        public void KiteStaysAtTheChosenHeight()
         {
             var sim = EmptyGlide(out _);
             sim.Jump();
             for (int i = 0; i < 40; i++) sim.Step(Dt);
             Assert.Greater(sim.H, Tuning.WallTop + 0.3f);
-            for (int i = 0; i < 70; i++) sim.Step(Dt);
-            Assert.AreEqual(Tuning.KiteCruise, sim.H, 0.3f);
+            for (int i = 0; i < 120; i++) sim.Step(Dt);
+            Assert.AreEqual(Tuning.KiteHigh, sim.H, 0.1f);
+            Assert.AreEqual(1, Count(sim, RunEventKind.Rise));
+            sim.TargetH = 2.4f;
+            for (int i = 0; i < 40; i++) sim.Step(Dt);
+            Assert.AreEqual(2.4f, sim.H, 0.1f);
             sim.Tuck();
             for (int i = 0; i < 40; i++) sim.Step(Dt);
             Assert.Less(sim.H + Tuning.StandHeight, Tuning.ArchBottom - 0.2f);
@@ -477,6 +509,8 @@ namespace Slidventure.Tests
         {
             var sim = EmptyGlide(out _);
             for (int i = 0; i < 90; i++) { sim.Trick(); sim.Step(Dt); }
+            Assert.AreEqual(1, sim.Tricks);
+            sim.TargetH = Tuning.KiteCruise;
             Assert.AreEqual(1, sim.Tricks);
             sim.Jump();
             sim.Step(Dt);
@@ -551,8 +585,10 @@ namespace Slidventure.Tests
             var ends = new int[3];
             var hits = new int[3];
             var lengths = new System.Collections.Generic.List<float>();
-            for (int seed = 0; seed < 600; seed++)
+            Parallel.For(0, 600, Cores, seed =>
             {
+                float[] mySeconds = new float[3];
+                int[] myEnds = new int[3], myHits = new int[3];
                 var sim = NewRunIn((PlaceKind)(seed % 3), seed);
                 var rider = new SloppyRider(seed);
                 while (!sim.Over && sim.S < 4000f)
@@ -560,12 +596,16 @@ namespace Slidventure.Tests
                     int ride = (int)sim.Ride, before = sim.SmallHits;
                     rider.Drive(sim);
                     sim.Step(Dt);
-                    seconds[ride] += Dt;
-                    hits[ride] += sim.SmallHits - before;
-                    if (sim.Over) ends[ride]++;
+                    mySeconds[ride] += Dt;
+                    myHits[ride] += sim.SmallHits - before;
+                    if (sim.Over) myEnds[ride]++;
                 }
-                lengths.Add(sim.Time);
-            }
+                lock (lengths)
+                {
+                    for (int i = 0; i < 3; i++) { seconds[i] += mySeconds[i]; hits[i] += myHits[i]; ends[i] += myEnds[i]; }
+                    lengths.Add(sim.Time);
+                }
+            });
             lengths.Sort();
             var perMinute = new float[3];
             string report = $"sloppy rider: median run {lengths[lengths.Count / 2]:0} s, best tenth {lengths[lengths.Count * 9 / 10]:0} s";
@@ -666,6 +706,28 @@ namespace Slidventure.Tests
             var g = new GestureReader();
             Move(g, new Vector2(300, 500), new Vector2(600, 500), 0.4f, ref t, out _);
             Assert.AreEqual(Gesture.SwipeUp, Move(g, new Vector2(600, 500), new Vector2(620, 740), 0.12f, ref t, out _));
+        }
+
+        [Test]
+        public void ARelaxedSwipeStillCounts()
+        {
+            float t = 0f;
+            var g = new GestureReader();
+            Assert.AreEqual(Gesture.SwipeUp, Move(g, new Vector2(500, 500), new Vector2(530, 620), 0.22f, ref t, out _));
+        }
+
+        [Test]
+        public void TheKiteFollowsTheFingerBothWaysAtOnce()
+        {
+            var g = new GestureReader();
+            Vector2 total = Vector2.zero;
+            for (int i = 0; i <= 30; i++)
+            {
+                g.Update(true, new Vector2(500 + i * 5, 500 + i * 8), i / 60f, W);
+                total += g.Move;
+            }
+            Assert.AreEqual(0.15f, total.x, 0.001f);
+            Assert.AreEqual(0.24f, total.y, 0.001f);
         }
 
         [Test]

@@ -22,6 +22,8 @@ namespace Slidventure.Core
                     if (row.Kind == RowKind.Wall && soon && !_done) { sim.Jump(); _done = true; }
                     if (row.Kind == RowKind.LowBar && soon && !_done) { sim.Tuck(); _done = true; }
                     if (!soon) _done = false;
+                    // Back to the coins after a wall or an arch.
+                    if (row.Kind != RowKind.Wall && row.Kind != RowKind.LowBar) sim.TargetH = Tuning.KiteCruise;
                 }
                 else if (row.Kind == RowKind.Gap && sim.Grounded)
                 {

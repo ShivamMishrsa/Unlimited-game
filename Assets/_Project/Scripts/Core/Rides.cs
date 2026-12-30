@@ -25,11 +25,11 @@ namespace Slidventure.Core
         }
 
         // Quick and sharp.
-        static readonly RideFeel Sled = new RideFeel(10f, 12f, 14f, 0.7f, 9.9f, 0.28f, false);
+        static readonly RideFeel Sled = new RideFeel(12f, 13f, 18f, 0.85f, 9.9f, 0.28f, false);
         // Slippery: slow to answer, slides a little too far, and bounces off things.
-        static readonly RideFeel Tube = new RideFeel(10.5f, 5f, 4.6f, 0.85f, 9.4f, 0.45f, true);
-        // Wide, soft turns.
-        static readonly RideFeel Kite = new RideFeel(9.5f, 6f, 8f, 1f, 0f, 0.28f, false);
+        static readonly RideFeel Tube = new RideFeel(12f, 7f, 7f, 0.9f, 9.4f, 0.45f, true);
+        // Follows the finger in both directions, a little softer than the sled.
+        static readonly RideFeel Kite = new RideFeel(12f, 9f, 14f, 1f, 0f, 0.28f, false);
 
         public static RideFeel Of(RideKind ride) => ride == RideKind.Tube ? Tube : ride == RideKind.Kite ? Kite : Sled;
 

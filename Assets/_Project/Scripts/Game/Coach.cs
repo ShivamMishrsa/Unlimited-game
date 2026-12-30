@@ -30,7 +30,7 @@ namespace Slidventure.Game
                     if (!SaveData.ReadOnly) PlayerPrefs.DeleteKey(Name(ride, hint));
         }
 
-        static string Name(RideKind ride, Hint hint) => "hint_" + ride + "_" + hint;
+        static string Name(RideKind ride, Hint hint) => (ride == RideKind.Kite ? "hint2_" : "hint_") + ride + "_" + hint;
 
         public bool Knows(RideKind ride, Hint hint)
         {

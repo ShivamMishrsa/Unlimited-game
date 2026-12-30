@@ -54,9 +54,13 @@ namespace Slidventure.Core
 
         public float TargetX { get => _targetX; set => _targetX = Mathf.Clamp(value, -Tuning.HalfWidth, Tuning.HalfWidth); }
 
+        /// <summary>The height the kite flies to. It stays there until it is told to go somewhere else.</summary>
+        public float TargetH { get => _targetH; set => SetHeight(value); }
+
         TrackItem _ramp;
+        float _targetH, _overGap;
+        int _level;                 // 1 = high enough for a wall, -1 = low enough for an arch
         RideFeel _feel;
-        float _rise, _dive;
         float _targetX, _jumpBuffer, _tuck, _trick, _stumble, _grace, _clean, _dangerGoal;
         double _score;
         int _oldBest;
@@ -68,7 +72,9 @@ namespace Slidventure.Core
             Course.ExtendTo(Tuning.ViewAhead);
             Span = Course.SpanAt(0f);
             _feel = RideFeel.Of(Span.Ride);
-            _rise = _dive = 0f;
+            _targetH = Tuning.KiteCruise;
+            _overGap = 0f;
+            _level = 0;
             _glideTrick = false;
             Events.Clear();
             S = X = H = SideSpeed = VerticalSpeed = Time = 0f;
@@ -89,12 +95,28 @@ namespace Slidventure.Core
 
         // ---- Controls ----
 
-        public void Jump() { if (!Over) _jumpBuffer = Tuning.JumpBuffer; }
+        public void Jump()
+        {
+            if (Over) return;
+            if (Gliding) TargetH = Tuning.KiteHigh;
+            else _jumpBuffer = Tuning.JumpBuffer;
+        }
+
+        void SetHeight(float h)
+        {
+            if (Over || !Gliding) return;
+            _targetH = Mathf.Clamp(h, Tuning.KiteLow, Tuning.KiteHigh);
+            int level = _targetH > Tuning.WallTop + 0.2f ? 1 : _targetH + Tuning.StandHeight < Tuning.ArchBottom - 0.2f ? -1 : 0;
+            if (level == _level) return;
+            _level = level;
+            if (level > 0) { _glideTrick = true; Emit(RunEventKind.Rise); }
+            else if (level < 0) Emit(RunEventKind.Dive);
+        }
 
         public void Tuck()
         {
             if (Over) return;
-            if (Gliding) { _dive = Tuning.KiteHold; _rise = 0f; _jumpBuffer = -1f; Emit(RunEventKind.Dive); }
+            if (Gliding) TargetH = Tuning.KiteLow;
             else if (Grounded) { _tuck = Tuning.TuckTime; Emit(RunEventKind.Tuck); }
             else { VerticalSpeed = Mathf.Min(VerticalSpeed, -Tuning.DiveSpeed); _tuckOnLand = true; Emit(RunEventKind.Dive); }
         }
@@ -168,7 +190,9 @@ namespace Slidventure.Core
             {
                 Grounded = false;
                 VerticalSpeed = Tuning.LaunchSpeed * 0.75f;
-                _rise = _dive = 0f;
+                _targetH = Tuning.KiteCruise;
+                _level = 0;
+                _jumpBuffer = -1f;
                 _glideTrick = true;
                 _tuckOnLand = false;
                 Emit(RunEventKind.RampLaunch);
@@ -177,22 +201,11 @@ namespace Slidventure.Core
             Emit(RunEventKind.RideChanged);
         }
 
-        /// <summary>The kite floats at one height; swipes push it up or down for a moment.</summary>
+        /// <summary>The kite flies to the chosen height and stays there.</summary>
         void Glide(float dt)
         {
-            if (_jumpBuffer > 0f)
-            {
-                _jumpBuffer = -1f;
-                _rise = Tuning.KiteHold;
-                _dive = 0f;
-                _glideTrick = true;
-                Emit(RunEventKind.Rise);
-            }
-            _rise -= dt;
-            _dive -= dt;
-            float goal = _rise > 0f ? Tuning.KiteHigh : _dive > 0f ? Tuning.KiteLow : Tuning.KiteCruise;
             const float w = Tuning.KiteSpring;
-            VerticalSpeed += ((goal - H) * w * w - 1.8f * w * VerticalSpeed) * dt;
+            VerticalSpeed += ((_targetH - H) * w * w - 1.8f * w * VerticalSpeed) * dt;
             H += VerticalSpeed * dt;
         }
 
@@ -227,7 +240,8 @@ namespace Slidventure.Core
 
             if (Grounded)
             {
-                if (_jumpBuffer > 0f && !hole)
+                _overGap = hole ? _overGap + dt : 0f;
+                if (_jumpBuffer > 0f)
                 {
                     _jumpBuffer = -1f;
                     _tuck = 0f;
@@ -246,6 +260,7 @@ namespace Slidventure.Core
                 }
                 else if (hole)
                 {
+                    if (_overGap < Tuning.LateJump) return;
                     Finish(RunEnd.Fell);
                     return;
                 }
@@ -305,7 +320,7 @@ namespace Slidventure.Core
 
                 if (it.Kind == ItemKind.Coin || it.Kind == ItemKind.Orb)
                 {
-                    float reachH = it.Kind == ItemKind.Orb ? 1.2f : 1f;
+                    float reachH = Gliding ? 1.5f : it.Kind == ItemKind.Orb ? 1.2f : 1f;
                     if (Mathf.Abs(H + height * 0.5f - it.H) > reachH) continue;
                     it.Used = true;
                     if (it.Kind == ItemKind.Coin) { Coins++; Emit(RunEventKind.Coin, AddPoints(Tuning.CoinPoints), it); }

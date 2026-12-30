@@ -8,7 +8,9 @@ namespace Slidventure.Game
     public sealed class PlayerInput
     {
         // Dragging across this part of the screen crosses the whole slope.
-        const float FullSlopeDrag = 0.62f;
+        const float FullSlopeDrag = 0.42f;
+        // Dragging this far up or down takes the kite from its lowest to its highest point.
+        const float FullHeightDrag = 0.32f;
 
         readonly GestureReader _gestures = new GestureReader();
 
@@ -46,9 +48,14 @@ namespace Slidventure.Game
             if (keys != null && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame)) Pressed = true;
             if (!riding) return;
 
-            if (_gestures.Drag != 0f) sim.TargetX += _gestures.Drag / FullSlopeDrag * Tuning.HalfWidth * 2f;
-            if (gesture == Gesture.SwipeUp) sim.Jump();
-            else if (gesture == Gesture.SwipeDown) sim.Tuck();
+            if (sim.Gliding)
+            {
+                sim.TargetX += _gestures.Move.x / FullSlopeDrag * Tuning.HalfWidth * 2f;
+                sim.TargetH += _gestures.Move.y / FullHeightDrag * (Tuning.KiteHigh - Tuning.KiteLow);
+            }
+            else if (_gestures.Drag != 0f) sim.TargetX += _gestures.Drag / FullSlopeDrag * Tuning.HalfWidth * 2f;
+            if (gesture == Gesture.SwipeUp && !sim.Gliding) sim.Jump();
+            else if (gesture == Gesture.SwipeDown && !sim.Gliding) sim.Tuck();
             else if (gesture == Gesture.Tap) sim.Trick();
 
             if (keys == null) return;

@@ -213,7 +213,11 @@ namespace Slidventure.Game
                         string name = $"30-hint-{_sim.Ride}-{hint}";
                         if (_game.Coach.Current != Hint.None && shots.Add(name)) { yield return new WaitForSeconds(0.12f); yield return Shot(name); }
                         if (hint == Hint.Steer) { yield return Stroke(low, low + new Vector2(0.18f, 0f), 0.25f); yield return Stroke(low, low - new Vector2(0.18f, 0f), 0.25f); }
-                        else if (hint == Hint.Up) yield return Stroke(low, low + new Vector2(0f, 0.2f), 0.09f);
+                        else if (hint == Hint.Up)
+                        {
+                            yield return Stroke(low, low + new Vector2(0f, 0.2f), 0.09f);
+                            if (_sim.Gliding) { yield return new WaitForSeconds(0.6f); Log($"kite height after dragging up and letting go: {_sim.H:0.0} (wall top {Tuning.WallTop})"); }
+                        }
                         else if (hint == Hint.Down) yield return Stroke(low, low - new Vector2(0f, 0.2f), 0.09f);
                         else yield return Stroke(low, low, 0.03f);
                     }
