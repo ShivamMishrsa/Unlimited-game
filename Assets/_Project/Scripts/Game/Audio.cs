@@ -86,6 +86,7 @@ namespace Slidventure.Game
                 case RunEventKind.PowerEnded: Play("powerend", 0.8f); break;
                 case RunEventKind.Mud: Play("mud", 0.7f); Buzz.Play(20, 90); break;
                 case RunEventKind.Smash: Play("smash", 0.9f, Random.Range(0.92f, 1.1f)); Buzz.Play(25, 140); break;
+                case RunEventKind.Revived: Play("rescue"); break;
                 case RunEventKind.Rescue: Play("rescue"); Buzz.Play(60, 200); break;
                 case RunEventKind.Ended: Play(sim.End == RunEnd.Fell || sim.Gliding ? "fall" : "crash"); Buzz.Play(120, 255); break;
             }

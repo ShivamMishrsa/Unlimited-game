@@ -5,7 +5,7 @@ using UnityEngine.Rendering;
 namespace Slidventure.Game
 {
     /// <summary>Builds the scene, then runs the loop: title, ride, game over, ride again.</summary>
-    public sealed class GameBootstrap : MonoBehaviour
+    public sealed partial class GameBootstrap : MonoBehaviour
     {
         enum State { Title, Riding, Paused, Counting, Over }
 
@@ -54,6 +54,14 @@ namespace Slidventure.Game
         int _told;                            // missions and stamps already announced in this run
         RunReport _report;
 
+        /// <summary>The self-playing tests of the ride have no ads, shop or age question.</summary>
+        public bool NoMoney;
+        public IAds Ads { get; private set; }
+        public readonly Shop Shop = new Shop();
+        readonly AdRules _adRules = new AdRules();
+        bool _asked, _adOpen, _revived, _offered, _adChecked;
+        AgeGroup Group => Ages.GroupOf(SaveData.Now.BirthYear, System.DateTime.Now.Year);
+
         void Awake()
         {
             float began = Time.realtimeSinceStartup;
@@ -79,6 +87,7 @@ namespace Slidventure.Game
             _audio = new GameObject("Audio").AddComponent<Audio>(); _audio.Init();
             _quality = new Quality();
             _input.Catch = OnPress;
+            SetUpMoney();
 
             Prepare();
             _camera.Restart(true);
@@ -142,7 +151,7 @@ namespace Slidventure.Game
             _danger.Restart(_place);
             _effects.ClearAll();
             _input.Reset();
-            _overShown = false;
+            _overShown = _offered = _adChecked = _revived = false;
             Show(0f);
             _rider.ClearTracks();
             LastRestartSeconds = Time.realtimeSinceStartup - began;
@@ -151,13 +160,19 @@ namespace Slidventure.Game
         public void StartRun()
         {
             Bank();
+            _hud.SetRunCoins(0);
             if (_state != State.Title) { Prepare(); _camera.Restart(false); }
             _state = State.Riding;
             _stateTime = 0f;
             _hud.ShowPlay();
             _rider.Push();
             _audio.Play("ride", 0.8f);
-            if (_daily >= 0) _hud.Say("Daily challenge", new Color(1f, 0.82f, 0.2f));
+            if (_daily >= 0) { _hud.Say("Daily challenge", new Color(1f, 0.82f, 0.2f)); return; }
+            if (PlainKit) return;
+            var power = SaveData.Now.UsePower();
+            if (!power.HasValue) return;
+            SaveData.Save();
+            Sim.Give(power.Value);
         }
 
         void StartDaily()
@@ -174,6 +189,7 @@ namespace Slidventure.Game
             if (!_counts || Sim.S < 1f) return;
             _counts = false;
             _report = SaveData.Now.AddRun(Sim, _daily);
+            SaveData.Now.Usage.CountRun(Today);
             SaveData.Save();
         }
 
@@ -223,6 +239,13 @@ namespace Slidventure.Game
                 case Hud.Tap.Home: GoHome(); break;
                 case Hud.Tap.Back: ClosePage(); break;
                 case Hud.Tap.RideDaily: StartDaily(); break;
+                case Hud.Tap.FreePower: GetPower(); break;
+                case Hud.Tap.Double: if (_hud.DoublesCoins) DoubleCoins(); else GetPower(); break;
+                case Hud.Tap.Extra: GetExtra(); break;
+                case Hud.Tap.BuyReal: BuyReal(_hud.WantedProduct); break;
+                case Hud.Tap.Restore: Restore(); break;
+                case Hud.Tap.Privacy: ShowPrivacy(true); break;
+                case Hud.Tap.Numbers: ShowNumbers(); break;
                 case Hud.Tap.Bought:
                     SaveData.Save();
                     _effects.Sparkle(_rider.Feet + Vector3.up * 0.9f, Vector3.up * 2f, 30, new Color(1f, 0.85f, 0.25f));
@@ -254,13 +277,14 @@ namespace Slidventure.Game
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             _stateTime += dt;
+            FollowMoney();
             _input.Update(Sim, _state == State.Riding && Bot == null, dt);
 
             switch (_state)
             {
                 case State.Title:
-                    if (_input.Back) { if (_hud.MenuOpen) _hud.ShowMenu(false); else if (_hud.PageOpen) ClosePage(); else Application.Quit(); }
-                    else if (_input.Pressed && !_hud.MenuOpen && !_hud.PageOpen) StartRun();
+                    if (_input.Back) { if (_hud.DialogBack()) { } else if (_hud.MenuOpen) _hud.ShowMenu(false); else if (_hud.PageOpen) ClosePage(); else { Debug.Log("Closed with the back button"); Application.Quit(); } }
+                    else if (_input.Pressed && !_hud.MenuOpen && !_hud.PageOpen && !_hud.DialogOpen && !_adOpen) StartRun();
                     break;
                 case State.Riding:
                     if (_input.Back) { Pause(); return; }
@@ -276,7 +300,9 @@ namespace Slidventure.Game
                     {
                         _state = State.Over;
                         _stateTime = 0f;
-                        Bank();
+                        // While the player decides, the run is only saved; it may go on.
+                        _offered = MayRevive;
+                        if (_offered) SaveNow(); else Bank();
                     }
                     break;
                 case State.Paused:
@@ -288,13 +314,27 @@ namespace Slidventure.Game
                     int n = 3 - (int)(_stateTime / CountStep);
                     if (n != _counted && n > 0) { _counted = n; _audio.Play("tick", 0.7f, n == 1 ? 1.3f : 1f); }
                     _hud.ShowCount(n, 1.25f - 0.35f * Mathf.Repeat(_stateTime / CountStep, 1f));
-                    _audio.Follow(Sim, false, true, dt);
-                    if (n > 0) return;
+                    if (n > 0)
+                    {
+                        // After a crash the rider gets back up and the camera swings round meanwhile.
+                        if (_revived) Show(dt); else _audio.Follow(Sim, false, true, dt);
+                        return;
+                    }
+                    _revived = false;
                     _input.Reset();
                     _state = State.Riding;
                     break;
                 case State.Over:
-                    if (!_overShown && _stateTime > OverDelay) { _overShown = true; _hud.ShowOver(Sim, _oldBestScore, _oldBestDistance, _daily >= 0); _hud.ShowReport(_report); }
+                    if (_hud.DialogOpen || _adOpen) { if (_input.Back) _hud.DialogBack(); break; }
+                    if (!_overShown && _stateTime > OverDelay)
+                    {
+                        if (_offered) { _offered = false; OfferRevive(); break; }
+                        if (!_adChecked) { _adChecked = true; if (ShowAdBetweenRuns()) break; }
+                        _overShown = true;
+                        _stateTime = OverDelay;
+                        _hud.ShowOver(Sim, _oldBestScore, _oldBestDistance, _daily >= 0); _hud.ShowReport(_report);
+                        _hud.RefreshMoney();
+                    }
                     if (_overShown && _input.Back) { GoHome(); break; }
                     if (_overShown && _stateTime > OverDelay + TapDelay && _input.Pressed) StartRun();
                     break;
@@ -418,6 +458,7 @@ namespace Slidventure.Game
                         _camera.Shake(0.8f);
                         _hud.Say("Saved!", new Color(0.6f, 0.85f, 1f));
                         break;
+                    case RunEventKind.Revived: _effects.Sparkle(body, fwd * 0.9f, 40, new Color(1f, 0.85f, 0.25f)); _hud.Say("Second chance!", new Color(1f, 0.82f, 0.2f)); break;
                     case RunEventKind.NearMiss: _hud.Say("Near miss +" + e.Points, new Color(0.55f, 0.93f, 1f)); break;
                     case RunEventKind.TrickDone: _hud.Say("Trick! +" + e.Points, new Color(1f, 0.82f, 0.2f)); break;
                     case RunEventKind.TrickFailed: _hud.Say("Too late!", new Color(1f, 0.5f, 0.42f)); break;

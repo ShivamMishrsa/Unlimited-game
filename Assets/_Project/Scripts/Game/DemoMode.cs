@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Slidventure.Game
 {
     /// <summary>
-    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|extras|riders|skins|menus|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
+    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|extras|riders|skins|menus|money|store|child|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
     /// The parts do not depend on each other, so they can run at the same time.
     /// </summary>
     public sealed class DemoMode : MonoBehaviour
@@ -27,6 +27,7 @@ namespace Slidventure.Game
         void Start()
         {
             _game = GetComponent<GameBootstrap>();
+            Application.quitting += () => Debug.Log($"[Demo] quitting after {Time.realtimeSinceStartup:0.0} s, focused {Application.isFocused}, escape {Keyboard.current?.escapeKey.isPressed}, keyboard on {Keyboard.current?.enabled}, mouse on {Mouse.current?.enabled}");
             _sim = _game.Sim;
             var args = Environment.GetCommandLineArgs();
             int i = Array.IndexOf(args, "-demo");
@@ -34,8 +35,15 @@ namespace Slidventure.Game
             _part = args[i + 1];
             _folder = args[i + 2];
             Directory.CreateDirectory(_folder);
+            // No sound, and other programs go first.
+            AudioListener.volume = 0f;
+            try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; } catch (Exception) { }
+            // Somebody may be working on this computer: their keys and clicks must not reach the test.
+            if (Keyboard.current != null) InputSystem.DisableDevice(Keyboard.current);
+            if (Mouse.current != null) InputSystem.DisableDevice(Mouse.current);
             SaveData.UseTest();
             _game.PlainKit = true;
+            _game.NoMoney = _part != "money" && _part != "store" && _part != "child";
             _game.FixedSeed = 5;
             // The title screen was already prepared with a random place; the first run replaces it.
             _game.FixedPlace = Enum.TryParse(_part.Substring(_part.IndexOf('-') + 1), true, out PlaceKind named) ? named : PlaceKind.Snow;
@@ -46,6 +54,9 @@ namespace Slidventure.Game
             if (_part == "skins") { StartCoroutine(SkinTour()); return; }
             if (_part == "menus") { StartCoroutine(Menus()); return; }
             if (_part.StartsWith("save")) { StartCoroutine(Saving()); return; }
+            if (_part == "money") { StartCoroutine(MoneyAds()); return; }
+            if (_part == "store") { StartCoroutine(RealShop()); return; }
+            if (_part == "child") { StartCoroutine(Child()); return; }
             if (_part == "touch") { StartCoroutine(Touch()); return; }
             if (_part == "powers") { StartCoroutine(AllPowers()); return; }
             if (_part == "extras") { StartCoroutine(Extras()); return; }
@@ -72,10 +83,37 @@ namespace Slidventure.Game
 
         IEnumerator Shot(string label)
         {
-            ScreenCapture.CaptureScreenshot(Path.Combine(_folder, label + ".png"));
+            string path = Path.Combine(_folder, label + ".png");
+            if (Application.isBatchMode) Hidden(path);
+            else ScreenCapture.CaptureScreenshot(path);
             _skip = 6;
             yield return null;
             yield return null;
+        }
+
+        /// <summary>A picture without a window: the camera draws the game and the texts into memory.</summary>
+        void Hidden(string path)
+        {
+            var cam = Camera.main;
+            var canvas = FindFirstObjectByType<Hud>().GetComponent<Canvas>();
+            var target = new RenderTexture(450, 975, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            var old = cam.targetTexture;
+            cam.targetTexture = target;
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = cam;
+            canvas.planeDistance = cam.nearClipPlane + 0.05f;
+            Canvas.ForceUpdateCanvases();
+            cam.Render();
+            RenderTexture.active = target;
+            var tex = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            tex.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            RenderTexture.active = null;
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            cam.targetTexture = old;
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            Canvas.ForceUpdateCanvases();
+            Destroy(tex);
+            Destroy(target);
         }
 
         void Log(string text) => Debug.Log("[Demo] " + _part + ": " + text);
@@ -210,8 +248,8 @@ namespace Slidventure.Game
             Log("home button works: " + (_game.StateName == "Title"));
             yield return TapOn("gear");
             yield return Shot("08-settings-wide");
-            yield return Stroke(low, low, 0.05f);
-            Log("settings stay open and the game does not start: " + (_game.StateName == "Title"));
+            yield return Stroke(beside, beside, 0.05f);
+            Log("settings stay open and the game does not start: " + (_game.StateName == "Title" && GameObject.Find("Done") != null));
             yield return TapOn("Done");
             yield return Stroke(low, low, 0.05f);
             yield return new WaitForSeconds(0.3f);
@@ -621,6 +659,239 @@ namespace Slidventure.Game
             Application.Quit();
         }
 
+        // ---- Ads, shop and age ----
+
+        int Year => DateTime.Now.Year;
+
+        IEnumerator TypeYear(int year)
+        {
+            foreach (char c in year.ToString()) yield return TapOn("Key " + c);
+        }
+
+        IEnumerator Crash()
+        {
+            // A shield survives the first one.
+            while (!_sim.Over)
+            {
+                _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Block, S = _sim.S + 4f, HalfWidth = 9f, HalfLength = 0.5f, Bottom = -99f, Top = 99f });
+                for (float t = 0f; t < 1f && !_sim.Over; t += Time.deltaTime) yield return null;
+            }
+            yield return new WaitForSeconds(1.3f);
+        }
+
+        /// <summary>Rides far enough for a second chance, and until some coins are collected.</summary>
+        IEnumerator RideFor(int coins)
+        {
+            Time.timeScale = 3f;
+            while (!_sim.Over && (_sim.S < 130f || _sim.Coins < coins)) yield return null;
+            Time.timeScale = 1f;
+        }
+
+        IEnumerator WholeAd() { yield return new WaitForSecondsRealtime(3.4f); yield return TapOn("Close"); yield return new WaitForSecondsRealtime(0.3f); }
+
+        IEnumerator MoneyAds()
+        {
+            UseTouch();
+            var me = SaveData.Now;
+            var free = new Vector2(0.5f, 0.03f);
+            _game.PlainKit = false;
+            yield return new WaitForSeconds(0.6f);
+            yield return Shot("64-age");
+            yield return Stroke(free, free, 0.05f);
+            Log("no ride and no ads before the age is known: " + (_game.StateName == "Title" && !_game.Ads.RewardReady));
+            yield return TypeYear(Year + 1);
+            yield return TapOn("Key Next");
+            Log("a year in the future is refused: " + (me.BirthYear == 0));
+            for (int i = 0; i < 4; i++) yield return TapOn("Key left");
+            yield return TypeYear(Year - 30);
+            yield return Shot("64-age-typed");
+            yield return TapOn("Key Next");
+            Log("adult is saved: " + (me.BirthYear == Year - 30));
+            yield return new WaitForSeconds(0.8f);
+            yield return Shot("64-title");
+
+            yield return TapOn("Free power-up");
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("64-test-ad");
+            yield return TapOn("Close");
+            Log("closing early gives nothing: " + (me.NextPower < 0));
+            yield return new WaitForSeconds(1.2f);
+            yield return TapOn("Free power-up");
+            yield return WholeAd();
+            yield return Shot("64-won-power");
+            int won = me.NextPower;
+            yield return TapOn("OK");
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("64-title-power-waits");
+            _game.Bot = new AutoRider();
+            yield return Stroke(new Vector2(0.5f, 0.6f), new Vector2(0.5f, 0.6f), 0.05f);
+            yield return new WaitForSeconds(0.3f);
+            Log($"free power-up {(PowerKind)won} starts with the ride: {won >= 0 && _sim.Has((PowerKind)won) && me.NextPower < 0}");
+
+            yield return RideFor(0);
+            yield return Crash();
+            yield return Shot("64-revive-offer");
+            float at = _sim.S; int score = _sim.Score, runs = me.Runs;
+            yield return TapOn("Watch ad");
+            yield return WholeAd();
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("64-revive-count");
+            Log($"3-2-1 after the ad: {_game.StateName == "Counting" && !_sim.Over && _sim.S == at}");
+            yield return new WaitForSeconds(1.6f);
+            yield return Shot("64-revived");
+            Log($"rides on with the score, still one run: {_sim.S > at && _sim.Score >= score && me.Runs == runs}");
+            yield return RideFor(20);
+            Log("still riding: " + !_sim.Over);
+            yield return Crash();
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("64-over-double");
+            Log($"no second offer, run counted once: {_game.IsOver && me.Runs == runs + 1}");
+            int coins = me.Coins, got = _sim.Coins;
+            yield return TapOn("Double coins");
+            yield return WholeAd();
+            Log($"coins doubled: {got > 0 && me.Coins == coins + got} (+{got})");
+            yield return TapOn("OK");
+            yield return new WaitForSeconds(1.2f);
+            yield return Shot("64-over-after");
+
+            // A forced ad: not yet, because the time is too short; then once, and not again.
+            me.Runs = me.RunsSinceAd = 50;
+            for (int i = 0; i < 3; i++)
+            {
+                if (i == 1) _game.ClockShift = 1000f;
+                _game.StartRun();
+                yield return new WaitForSeconds(0.5f);
+                var ads = (PretendAds)_game.Ads; int before = ads.Shown;
+                yield return Crash();
+                if (i == 1)
+                {
+                    yield return Shot("64-short-ad");
+                    yield return new WaitForSeconds(0.9f);
+                    yield return Shot("64-full-ad");
+                    yield return TapOn("Close");
+                }
+                yield return new WaitForSeconds(0.4f);
+                Log($"forced ad in run {i}: {ads.Shown > before}, as planned {ads.Shown > before == (i == 1)}, score shown {_game.IsOver}");
+            }
+            ((PretendAds)_game.Ads).Offline = true;
+            yield return TapOn("home");
+            yield return new WaitForSeconds(0.4f);
+            yield return Shot("64-offline-title");
+            Log($"offline: no ad button {GameObject.Find("Free power-up") == null}; ads chosen {me.Usage.RewardAds}, forced {me.Usage.FullAds}");
+            Application.Quit();
+        }
+
+        IEnumerator RealShop()
+        {
+            UseTouch();
+            var me = SaveData.Now;
+            me.BirthYear = Year - 30;
+            yield return new WaitForSeconds(1.2f);
+            yield return TapOn("Shop");
+            yield return Shot("65-riders");
+            yield return TapOn("Coins tab");
+            yield return Shot("65-coins");
+            Log($"shop open {_game.Shop.Ready}, price {_game.Shop.PriceOf("coins_2000")}");
+            yield return TapOn("Get coins_2000");
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("65-test-buy");
+            yield return TapOn("Cancel");
+            Log("cancel buys nothing: " + (me.Coins == 0));
+            foreach (var p in Products.All)
+            {
+                int before = me.Coins;
+                yield return TapOn("Get " + p.Id);
+                yield return TapOn("Test buy");
+                yield return new WaitForSeconds(0.5f);
+                if (p == Products.All[0]) yield return Shot("65-thanks");
+                yield return TapOn("OK");
+                Log($"{p.Id}: {me.Coins == before + p.Coins && me.HasProduct(p) == p.Once}");
+            }
+            Log($"no ads {me.NoAds}, rider {me.Who}, purchases {me.Usage.Purchases}");
+            yield return Shot("65-coins-after");
+            int coins = me.Coins;
+            yield return TapOn("Get remove_ads");
+            yield return TapOn("Restore purchases");
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("65-restored");
+            Log("restoring gives nothing twice: " + (me.Coins == coins));
+            yield return TapOn("OK");
+            yield return TapOn("back");
+            yield return TapOn("Daily");
+            yield return TapOn("Take gift");
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("65-extra-gift");
+            coins = me.Coins;
+            yield return TapOn("Extra gift");
+            yield return WholeAd();
+            yield return TapOn("OK");
+            Log($"extra gift: {me.Coins == coins + Profile.ExtraGift}, only one {!me.ExtraReady(Profile.DayOf(DateTime.Now))}");
+            yield return Shot("65-daily-after");
+            yield return TapOn("back");
+            me.Runs = me.RunsSinceAd = 50;
+            _game.ClockShift = 1000f;
+            _game.StartRun();
+            yield return new WaitForSeconds(0.5f);
+            int shown = ((PretendAds)_game.Ads).Shown;
+            yield return Crash();
+            yield return new WaitForSeconds(0.5f);
+            Log($"no forced ad after Remove ads: {((PretendAds)_game.Ads).Shown == shown && _game.IsOver}");
+            yield return TapOn("home");
+            yield return TapOn("gear");
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("65-settings");
+            yield return TapOn("Privacy");
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("65-privacy");
+            yield return TapOn("OK");
+            for (int i = 0; i < 5; i++) yield return TapOn("Version");
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("65-numbers");
+            yield return TapOn("Ask age again");
+            yield return new WaitForSeconds(0.3f);
+            Log("the test page asks the age again: " + (GameObject.Find("Key Next") != null));
+            Application.Quit();
+        }
+
+        IEnumerator Child()
+        {
+            UseTouch();
+            var me = SaveData.Now;
+            yield return new WaitForSeconds(0.6f);
+            yield return TypeYear(Year - 8);
+            yield return TapOn("Key Next");
+            yield return new WaitForSeconds(1f);
+            yield return TapOn("Shop");
+            yield return Shot("66-shop");
+            Log($"no coin page {!GameObject.Find("Tabs").transform.Find("Coins tab").gameObject.activeSelf}, real shop closed {!_game.Shop.Ready}");
+            yield return TapOn("back");
+            me.Runs = me.RunsSinceAd = 50;
+            _game.ClockShift = 1000f;
+            _game.Bot = new AutoRider();
+            _game.StartRun();
+            yield return new WaitForSeconds(0.5f);
+            var ads = (PretendAds)_game.Ads;
+            yield return Crash();
+            yield return new WaitForSeconds(0.5f);
+            Log($"no forced ad: {ads.Shown == 0 && _game.IsOver}");
+            _game.StartRun();
+            yield return RideFor(0);
+            yield return Crash();
+            Log("a second chance may be chosen: " + (GameObject.Find("Watch ad") != null));
+            int runs = me.Runs;
+            yield return new WaitForSeconds(7.5f);
+            Log($"the offer goes away by itself: {_game.IsOver && me.Runs == runs + 1}");
+            yield return TapOn("home");
+            yield return TapOn("Daily");
+            yield return TapOn("Ride it");
+            yield return new WaitForSeconds(0.3f);
+            yield return RideFor(0);
+            yield return Crash();
+            yield return new WaitForSeconds(0.5f);
+            Log($"no second chance in the daily challenge: {_game.IsOver && GameObject.Find("Watch ad") == null}");
+            Application.Quit();
+        }
+
         /// <summary>
         /// Three separate starts of the game with the same save file. 1: ends in the middle of a run, as when a phone
         /// closes the game. 2: finishes a run and is then killed without warning. 3: checks that all is there.
@@ -652,6 +923,7 @@ namespace Slidventure.Game
             {
                 var copy = JsonUtility.FromJson<Profile>(JsonUtility.ToJson(me));
                 copy.AddRun(_sim);
+                copy.Usage.CountRun(Profile.DayOf(DateTime.Now));
                 _game.Pause();
                 Log("EXPECT " + JsonUtility.ToJson(copy));
                 Application.Quit();

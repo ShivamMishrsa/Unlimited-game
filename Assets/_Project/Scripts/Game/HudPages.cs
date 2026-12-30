@@ -6,7 +6,7 @@ using UnityEngine.UI;
 
 namespace Slidventure.Game
 {
-    public enum Page { None, Riders, Rides, Powers, Missions, Daily }
+    public enum Page { None, Riders, Rides, Powers, Coins, Missions, Daily }
 
     /// <summary>The pages behind the title screen: shop, missions and daily things.</summary>
     public sealed partial class Hud
@@ -122,11 +122,11 @@ namespace Slidventure.Game
             BuildDaily();
 
             _tabs = Group("Tabs", _pages.transform).gameObject;
-            string[] names = { "Riders", "Rides", "Powers" };
-            for (int i = 0; i < 3; i++)
+            string[] names = { "Riders", "Rides", "Powers", "Coins" };
+            for (int i = 0; i < 4; i++)
             {
                 var page = Page.Riders + i;
-                var face = TextButton(names[i], _tabs.transform, Vector2.zero, new Vector2(300, 104), Blue, 56, Tap.Changed, () => { OpenPage(page); return true; });
+                var face = TextButton(names[i], _tabs.transform, Vector2.zero, new Vector2(242, 104), Blue, 52, Tap.Changed, () => { OpenPage(page); return true; });
                 face.rectTransform.anchorMin = face.rectTransform.anchorMax = Bottom;
                 _tabFaces.Add(face);
             }
@@ -151,7 +151,7 @@ namespace Slidventure.Game
                 dot.rectTransform.pivot = Mid;
                 _dailyDot = dot.gameObject;
             }
-            var strip = Box("Missions", _over.transform, _round, new Color(0.97f, 0.99f, 1f, 0.97f), new Vector2(0.5f, 0.56f), new Vector2(0.5f, 0.56f), new Vector2(0, -430), new Vector2(820, 330));
+            var strip = Box("Missions", _over.transform, _round, new Color(0.97f, 0.99f, 1f, 0.97f), OverPlace, OverPlace, new Vector2(0, -430), new Vector2(820, 330));
             strip.rectTransform.pivot = Top;
             for (int i = 0; i < _overRows.Length; i++) _overRows[i] = MakeRow(strip.transform, -16 - i * 102, 740, 38);
             _pages.SetActive(false);
@@ -230,7 +230,7 @@ namespace Slidventure.Game
         public void OpenPage(Page page)
         {
             // The shop opens on what the player uses now.
-            if (Page < Page.Riders || Page > Page.Powers)
+            if (Page < Page.Riders || Page > Page.Coins)
             {
                 ShownRider = SaveData.Now.Who;
                 for (int i = 0; i < 3; i++) _shownSkin[i] = SaveData.Now.Skin[i];
@@ -264,22 +264,25 @@ namespace Slidventure.Game
             var me = SaveData.Now;
             _titleCoins.text = me.Coins.ToString("N0");
             _dailyDot.SetActive(me.GiftReady(Today));
-            bool riders = Page == Page.Riders, rides = Page == Page.Rides, shop = riders || rides || Page == Page.Powers;
+            bool riders = Page == Page.Riders, rides = Page == Page.Rides, shop = riders || rides || Page == Page.Powers || Page == Page.Coins;
             _show.SetActive(riders || rides);
             _powersCard.SetActive(Page == Page.Powers);
             _missionsCard.SetActive(Page == Page.Missions);
             _dailyCard.SetActive(Page == Page.Daily);
             _tabs.SetActive(shop);
+            RefreshMoney();
             if (!PageOpen) return;
 
             if (shop)
             {
-                float top = 36f + (Page == Page.Powers ? 1500f : 700f);
-                for (int i = 0; i < 3; i++)
+                float top = 36f + (Page == Page.Powers ? 1500f : Page == Page.Coins ? 1390f : 700f);
+                int tabs = _mayBuy ? 4 : 3;
+                _tabFaces[3].gameObject.SetActive(_mayBuy);
+                for (int i = 0; i < 4; i++)
                 {
                     bool on = Page == Page.Riders + i;
                     _tabFaces[i].color = on ? Sun : Blue;
-                    _tabFaces[i].rectTransform.anchoredPosition = new Vector2((i - 1) * 322f, top + 30f);
+                    _tabFaces[i].rectTransform.anchoredPosition = new Vector2((i - (tabs - 1) * 0.5f) * 256f, top + 30f);
                 }
             }
             if (riders)

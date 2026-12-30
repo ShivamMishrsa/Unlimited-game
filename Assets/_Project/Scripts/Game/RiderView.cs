@@ -230,6 +230,17 @@ namespace Slidventure.Game
             _lean.gameObject.SetActive(true);
         }
 
+        /// <summary>Back on the ride after a crash.</summary>
+        public void Revive()
+        {
+            _roll = _pitch = _tuck = _squash = _yaw = 0f;
+            _endTime = -1f;
+            _landed = false;
+            _lean.localPosition = Vector3.zero;
+            _lean.localRotation = Quaternion.identity;
+            _lean.gameObject.SetActive(true);
+        }
+
         public void ClearTracks() { foreach (var t in _tracks) t.Clear(); }
 
         public void ShiftTracks(Vector3 offset)

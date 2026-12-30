@@ -23,21 +23,23 @@ namespace Slidventure.Game
             return new Profile { BestScore = PlayerPrefs.GetInt("best_score", 0), BestDistance = PlayerPrefs.GetFloat("best_distance", 0f), Coins = PlayerPrefs.GetInt("coins", 0) };
         }
 
-        public static void Save()
+        public static bool Save()
         {
-            if (!ReadOnly) _store.Save(Now);
+            var now = Now;          // loading also opens the store
+            return ReadOnly || _store.Save(now);
         }
 
         /// <summary>
         /// Saves the progress as if the run ended now, without ending it. If the phone closes the game in the
         /// background, the coins of that run are kept; if the player comes back, the run simply goes on.
         /// </summary>
-        public static void SaveWith(RunSimulation sim, int dailyDay)
+        public static bool SaveWith(RunSimulation sim, int dailyDay)
         {
-            if (ReadOnly) return;
+            if (ReadOnly) return true;
             var copy = JsonUtility.FromJson<Profile>(JsonUtility.ToJson(Now));
             copy.AddRun(sim, dailyDay);
-            _store.Save(copy);
+            copy.Usage.CountRun(Profile.DayOf(System.DateTime.Now));
+            return _store.Save(copy);
         }
 
 #if UNITY_EDITOR || SLIDVENTURE_DEMO

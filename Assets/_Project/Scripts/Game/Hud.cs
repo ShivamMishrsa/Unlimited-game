@@ -31,7 +31,7 @@ namespace Slidventure.Game
 
         // ---- Buttons ----
 
-        public enum Tap { None, Pause, Settings, Close, Resume, Restart, Home, Changed, Back, Bought, Refused, RideDaily }
+        public enum Tap { None, Pause, Settings, Close, Resume, Restart, Home, Changed, Back, Bought, Refused, RideDaily, FreePower, Double, Extra, BuyReal, Restore, Privacy, Numbers }
 
         sealed class Button { public RectTransform R; public Tap Does; public System.Action Go; public System.Func<bool> Try; public float Press; }
 
@@ -40,7 +40,8 @@ namespace Slidventure.Game
         readonly List<Button> _buttons = new List<Button>();
         readonly List<System.Action> _refresh = new List<System.Action>();
         readonly Timer[] _timers = new Timer[Powers.Count];
-        GameObject _resume, _restart, _home, _close;
+        GameObject _resume, _restart, _home, _close, _privacy, _version;
+        int _versionTaps;
         Text _menuHead, _count, _titleBest, _titleCoins;
         RectTransform _menuCard;
         float _menuAge;
@@ -66,6 +67,7 @@ namespace Slidventure.Game
             BuildTitle();
             BuildOver();
             BuildPages();
+            BuildMoney();
             BuildMenu();
             _count = Label("Count", _safe, 300, Color.white, new Vector2(0.5f, 0.55f), Vector2.zero, new Vector2(500, 340));
             _count.enabled = false;
@@ -171,7 +173,12 @@ namespace Slidventure.Game
             _resume = Wide("Continue", new Vector2(0, -590), new Vector2(700, 170), green, 84, Tap.Resume);
             _restart = Wide("Restart", new Vector2(-180, -790), new Vector2(340, 140), blue, 60, Tap.Restart);
             _home = Wide("Home", new Vector2(180, -790), new Vector2(340, 140), blue, 60, Tap.Home);
-            _close = Wide("Done", new Vector2(0, -590), new Vector2(700, 170), green, 84, Tap.Close);
+            _privacy = Wide("Privacy", new Vector2(0, -560), new Vector2(700, 120), blue, 60, Tap.Privacy);
+            _close = Wide("Done", new Vector2(0, -710), new Vector2(700, 170), green, 84, Tap.Close);
+            var version = MakeButton("Version", card.transform, top, new Vector2(0, -890), new Vector2(700, 60), Color.clear, Tap.Numbers);
+            version.Try = () => ++_versionTaps % 5 == 0;
+            Label("Text", version.R, 36, Soft, mid, Vector2.zero, new Vector2(700, 60), TextAnchor.MiddleCenter, false).text = "Version " + Application.version + (TestMode.On ? " (test ads, test shop)" : "");
+            _version = version.R.gameObject;
             _menu.SetActive(false);
 
             GameObject Wide(string text, Vector2 pos, Vector2 size, Color color, int font, Tap does)
@@ -202,12 +209,13 @@ namespace Slidventure.Game
         /// <summary>What was pressed. While the menu is open nothing behind it can be pressed.</summary>
         public Tap Press(Vector2 screen, out bool caught)
         {
-            bool menu = _menu.activeSelf;
-            caught = menu || PageOpen;
+            // Only what is on top can be pressed.
+            var top = DialogOpen ? _dialogs[_dialogs.Count - 1].Go.transform : _menu.activeSelf ? _menu.transform : null;
+            caught = top != null || PageOpen;
             for (int i = _buttons.Count - 1; i >= 0; i--)
             {
                 var b = _buttons[i];
-                if (!b.R.gameObject.activeInHierarchy || (menu && !b.R.IsChildOf(_menu.transform))) continue;
+                if (!b.R.gameObject.activeInHierarchy || (top != null && !b.R.IsChildOf(top))) continue;
                 Vector2 at;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(b.R, screen, null, out at);
                 // A little bigger than it looks, so it is easy to hit.
@@ -232,8 +240,8 @@ namespace Slidventure.Game
             _menuAge = 0f;
             _menu.transform.SetAsLastSibling();
             _menuHead.text = paused ? "Paused" : "Settings";
-            _resume.SetActive(paused); _restart.SetActive(paused); _home.SetActive(paused); _close.SetActive(!paused);
-            _menuCard.sizeDelta = new Vector2(820, paused ? 1010 : 840);
+            _resume.SetActive(paused); _restart.SetActive(paused); _home.SetActive(paused); _close.SetActive(!paused); _privacy.SetActive(!paused); _version.SetActive(!paused);
+            _menuCard.sizeDelta = new Vector2(820, paused ? 1010 : 980);
             foreach (var f in _refresh) f();
         }
 
@@ -401,10 +409,12 @@ namespace Slidventure.Game
             _titleBest = Label("Best", _title.transform, 62, Color.white, new Vector2(0.5f, 0.175f), Vector2.zero, new Vector2(900, 80));
         }
 
+        static readonly Vector2 OverPlace = new Vector2(0.5f, 0.625f);
+
         void BuildOver()
         {
             _over = Group("Game over", _safe).gameObject;
-            Vector2 mid = new Vector2(0.5f, 0.56f), top = new Vector2(0.5f, 1f);
+            Vector2 mid = OverPlace, top = new Vector2(0.5f, 1f);
             var card = Box("Card", _over.transform, _round, new Color(0.97f, 0.99f, 1f, 0.97f), mid, mid, Vector2.zero, new Vector2(820, 740));
             _overCard = card.rectTransform;
             _overHead = Label("Head", card.transform, 128, Sun, top, new Vector2(0, 74), new Vector2(900, 150));
@@ -447,6 +457,7 @@ namespace Slidventure.Game
             _over.SetActive(true);
             _play.SetActive(false);
             _overAge = 0f;
+            _ranCoins = sim.Coins;
             _overHead.text = EndText(sim);
             _overScore.text = sim.Score.ToString("N0");
             bool best = sim.Score > oldBestScore;
@@ -460,7 +471,7 @@ namespace Slidventure.Game
             Update();
         }
 
-        static string EndText(RunSimulation sim)
+        public static string EndText(RunSimulation sim)
         {
             var world = Worlds.Of(sim.Span.Place);
             if (sim.End == RunEnd.Caught) return world.Caught;
@@ -542,6 +553,7 @@ namespace Slidventure.Game
                 _overCard.localScale = Vector3.one * Mathf.Max(0.01f, back);
                 CycleNews();
             }
+            TickDialogs();
             AnimateHint();
             for (int i = 0; i < _popups.Length; i++)
             {
