@@ -7,10 +7,11 @@ namespace Slidventure.Game
     /// <summary>Builds the scene, then runs the loop: title, ride, game over, ride again.</summary>
     public sealed class GameBootstrap : MonoBehaviour
     {
-        enum State { Title, Riding, Paused, Over }
+        enum State { Title, Riding, Paused, Counting, Over }
 
         const float OverDelay = 0.75f;        // time to watch the crash
         const float TapDelay = 0.3f;          // stops an accidental restart
+        const float CountStep = 0.5f;         // 3, 2, 1 after a pause
         const float ShiftDistance = 1200f;
 
         public readonly RunSimulation Sim = new RunSimulation();
@@ -32,6 +33,12 @@ namespace Slidventure.Game
         Effects _effects;
         Hud _hud;
         Mood _mood;
+        Audio _audio;
+        Quality _quality;
+        int _counted;
+        public int QualityLevel => _quality.Level;
+        public int SoundsPlayed => _audio.Played;
+        public string StateName => _state.ToString();
         Light _sun;
         PlaceKind _place;
         State _state;
@@ -60,6 +67,9 @@ namespace Slidventure.Game
             _mood = new Mood(_sun, _camera.FarMaterial);
             _camera.gameObject.tag = "MainCamera";
             _hud = new GameObject("Hud").AddComponent<Hud>(); _hud.Init();
+            _audio = new GameObject("Audio").AddComponent<Audio>(); _audio.Init();
+            _quality = new Quality();
+            _input.Catch = OnPress;
 
             Prepare();
             _camera.Restart(true);
@@ -127,6 +137,42 @@ namespace Slidventure.Game
             _state = State.Riding;
             _stateTime = 0f;
             _hud.ShowPlay();
+            _rider.Push();
+            _audio.Play("ride", 0.8f);
+        }
+
+        /// <summary>A finger or mouse press; true when a button used it.</summary>
+        bool OnPress(Vector2 at)
+        {
+            var tap = _hud.Press(at, out bool caught);
+            if (tap != Hud.Tap.None) { _audio.Play("button"); Buzz.Play(10, 60); }
+            switch (tap)
+            {
+                case Hud.Tap.Pause: Pause(); break;
+                case Hud.Tap.Settings: _hud.ShowMenu(true); break;
+                case Hud.Tap.Close: _hud.ShowMenu(false); break;
+                case Hud.Tap.Resume: Resume(); break;
+                case Hud.Tap.Restart: _hud.ShowMenu(false); StartRun(); break;
+                case Hud.Tap.Home: GoHome(); break;
+            }
+            return caught;
+        }
+
+        void Resume()
+        {
+            _hud.ShowMenu(false);
+            _state = State.Counting;
+            _stateTime = 0f;
+            _counted = 0;
+        }
+
+        void GoHome()
+        {
+            _hud.ShowMenu(false);
+            Prepare();
+            _camera.Restart(true);
+            _state = State.Title;
+            _hud.ShowTitle();
         }
 
         void Update()
@@ -138,14 +184,15 @@ namespace Slidventure.Game
             switch (_state)
             {
                 case State.Title:
-                    if (_input.Pressed) StartRun();
-                    else if (_input.Back) Application.Quit();
+                    if (_input.Back) { if (_hud.MenuOpen) _hud.ShowMenu(false); else Application.Quit(); }
+                    else if (_input.Pressed && !_hud.MenuOpen) StartRun();
                     break;
                 case State.Riding:
                     if (_input.Back) { Pause(); return; }
                     Bot?.Drive(Sim);
                     if (Bot == null) Coach.Follow(Sim, dt);
                     _hud.ShowHint(Coach.Current, Sim.Ride);
+                    _quality.Measure(Time.unscaledDeltaTime);
                     dt *= Coach.TimeScale;
                     Sim.Step(dt);
                     HandleEvents();
@@ -157,12 +204,22 @@ namespace Slidventure.Game
                     }
                     break;
                 case State.Paused:
-                    if (!_input.Pressed) return;
+                    if (_input.Back) Resume();
+                    _audio.Follow(Sim, false, true, dt);
+                    return;
+                case State.Counting:
+                    if (_input.Back) { Pause(); return; }
+                    int n = 3 - (int)(_stateTime / CountStep);
+                    if (n != _counted && n > 0) { _counted = n; _audio.Play("tick", 0.7f, n == 1 ? 1.3f : 1f); }
+                    _hud.ShowCount(n, 1.25f - 0.35f * Mathf.Repeat(_stateTime / CountStep, 1f));
+                    _audio.Follow(Sim, false, true, dt);
+                    if (n > 0) return;
+                    _input.Reset();
                     _state = State.Riding;
-                    _hud.ShowPaused(false);
                     break;
                 case State.Over:
                     if (!_overShown && _stateTime > OverDelay) { _overShown = true; _hud.ShowOver(Sim, _oldBestScore, _oldBestDistance); }
+                    if (_overShown && _input.Back) { GoHome(); break; }
                     if (_overShown && _stateTime > OverDelay + TapDelay && _input.Pressed) StartRun();
                     break;
             }
@@ -174,9 +231,10 @@ namespace Slidventure.Game
 
         public void Pause()
         {
-            if (_state != State.Riding) return;
+            if (_state != State.Riding && _state != State.Counting) return;
             _state = State.Paused;
-            _hud.ShowPaused(true);
+            _hud.ShowCount(0, 1f);
+            _hud.ShowMenu(true, true);
         }
 
         void Show(float dt)
@@ -188,7 +246,9 @@ namespace Slidventure.Game
             _slope.Follow(s, false);
             _mood.Follow(Sim.Span.Place, dt);
             _items.Follow(s, _state == State.Title ? Time.time : Sim.Time);
+            _rider.Waiting = _state == State.Title;
             _rider.Follow(Sim, _path, dt);
+            _audio.Follow(Sim, _state == State.Riding, false, dt);
             _danger.Follow(Sim, _path, dt);
             _camera.Follow(Sim, _path, _rider.Feet, dt, _state == State.Title);
             _hud.Follow(Sim, _state == State.Riding);
@@ -198,6 +258,7 @@ namespace Slidventure.Game
             if (_state == State.Riding)
             {
                 if (Sim.Grounded) _effects.Spray(_rider.Feet, f.Fwd, f.Right, f.Up, Sim.Speed, Sim.SideSpeed, dt);
+                if (Sim.Flying) _effects.Sparkle(_rider.Feet + f.Up * 0.7f - f.Fwd * 0.5f, f.Fwd * (Sim.Speed * 0.3f) - f.Up * 3f, 2, new Color(1f, 0.62f, 0.15f));
                 if (Sim.DangerCloseness > 0.02f) _effects.SnowballSpray(_danger.Contact + f.Fwd * _danger.Radius * 0.7f, f.Fwd, f.Right, _danger.Radius, Sim.Speed, dt);
             }
         }
@@ -223,6 +284,7 @@ namespace Slidventure.Game
             {
                 _rider.OnEvent(e.Kind);
                 Coach.OnEvent(e.Kind);
+                _audio.OnEvent(e, Sim);
                 switch (e.Kind)
                 {
                     case RunEventKind.RideChanged:
@@ -233,6 +295,21 @@ namespace Slidventure.Game
                     case RunEventKind.Bounce: _camera.Shake(0.45f); _effects.Burst(_rider.Feet, fwd * 0.7f, 8, 0.2f); break;
                     case RunEventKind.Coin: _effects.Sparkle(body, fwd * 0.9f, 4, new Color(1f, 0.85f, 0.25f)); break;
                     case RunEventKind.Orb: _effects.Sparkle(body, fwd * 0.9f, 22, new Color(1f, 0.55f, 0.15f)); _hud.Say("Boost!", new Color(1f, 0.62f, 0.2f)); break;
+                    case RunEventKind.PowerUp:
+                        var color = (Color)PowerIcons.ColorOf(e.Power);
+                        _effects.Sparkle(body, fwd * 0.9f, 26, color);
+                        _hud.Say(PowerIcons.Names[(int)e.Power], Color.Lerp(color, Color.white, 0.45f));
+                        break;
+                    case RunEventKind.Smash:
+                        _effects.Burst(body + fwd.normalized, fwd * 0.8f, 26, 0.34f);
+                        _camera.Shake(0.55f);
+                        if (e.Points > 0) _hud.Say("Smash +" + e.Points, new Color(0.6f, 1f, 0.65f));
+                        break;
+                    case RunEventKind.Rescue:
+                        _effects.Sparkle(body, fwd * 0.9f, 40, new Color(0.45f, 0.75f, 1f));
+                        _camera.Shake(0.8f);
+                        _hud.Say("Saved!", new Color(0.6f, 0.85f, 1f));
+                        break;
                     case RunEventKind.NearMiss: _hud.Say("Near miss +" + e.Points, new Color(0.55f, 0.93f, 1f)); break;
                     case RunEventKind.TrickDone: _hud.Say("Trick! +" + e.Points, new Color(1f, 0.82f, 0.2f)); break;
                     case RunEventKind.TrickFailed: _hud.Say("Too late!", new Color(1f, 0.5f, 0.42f)); break;

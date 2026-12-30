@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Slidventure.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -14,7 +15,7 @@ namespace Slidventure.Game
         Font _font;
         Sprite _round, _dot, _edge;
         RectTransform _safe;
-        GameObject _play, _title, _over, _paused;
+        GameObject _play, _title, _over, _menu;
         Text _score, _multiplier, _coins, _distance, _overHead, _overScore, _overBest, _overNote, _overStats, _again, _start;
         RectTransform _dangerBall, _multiplierChip, _overCard;
         Image _dangerFill, _frost;
@@ -27,6 +28,23 @@ namespace Slidventure.Game
         Text _hintWord;
         Hint _hintShown;
         Image _dangerIcon, _dangerIconInner;
+
+        // ---- Buttons ----
+
+        public enum Tap { None, Pause, Settings, Close, Resume, Restart, Home, Changed }
+
+        sealed class Button { public RectTransform R; public Tap Does; public System.Action Go; public float Press; }
+
+        sealed class Timer { public GameObject Go; public Image Ring, Icon; public RectTransform R; public PowerKind Kind; public float Out; }
+
+        readonly List<Button> _buttons = new List<Button>();
+        readonly List<System.Action> _refresh = new List<System.Action>();
+        readonly Timer[] _timers = new Timer[Powers.Count];
+        GameObject _resume, _restart, _home, _close;
+        Text _menuHead, _count, _titleBest, _titleCoins;
+        RectTransform _menuCard;
+        float _menuAge;
+        public bool MenuOpen => _menu.activeSelf;
         static readonly Color[] DangerIcon = { Color.white, new Color(0.3f, 0.8f, 0.95f), new Color(0.36f, 0.38f, 0.52f) };
 
         public void Init()
@@ -49,10 +67,9 @@ namespace Slidventure.Game
             BuildHint();
             BuildTitle();
             BuildOver();
-            _paused = Group("Paused", _safe).gameObject;
-            Label("Text", _paused.transform, 130, Color.white, new Vector2(0.5f, 0.56f), Vector2.zero, new Vector2(900, 150)).text = "Paused";
-            Label("Hint", _paused.transform, 76, Sun, new Vector2(0.5f, 0.47f), Vector2.zero, new Vector2(900, 100)).text = "Tap to go on";
-            _paused.SetActive(false);
+            BuildMenu();
+            _count = Label("Count", _safe, 300, Color.white, new Vector2(0.5f, 0.55f), Vector2.zero, new Vector2(500, 340));
+            _count.enabled = false;
         }
 
         // ---- Building blocks ----
@@ -123,6 +140,147 @@ namespace Slidventure.Game
             return t;
         }
 
+        Button MakeButton(string label, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color color, Tap does, System.Action go = null)
+        {
+            var img = Box(label, parent, _round, color, anchor, anchor, pos, size);
+            img.rectTransform.pivot = anchor;
+            var b = new Button { R = img.rectTransform, Does = does, Go = go };
+            _buttons.Add(b);
+            return b;
+        }
+
+        Button IconButton(string icon, Transform parent, Vector2 anchor, Vector2 pos, float size, Tap does)
+        {
+            var b = MakeButton(icon, parent, anchor, pos, Vector2.one * size, Panel, does);
+            Box("Icon", b.R, PowerIcons.ButtonSprite(icon), Color.white, Vector2.one * 0.5f, Vector2.one * 0.5f, Vector2.zero, Vector2.one * size * 0.62f);
+            return b;
+        }
+
+        /// <summary>One panel for both the settings and the pause screen.</summary>
+        void BuildMenu()
+        {
+            var shade = Box("Menu", transform, null, new Color(0.03f, 0.1f, 0.24f, 0.6f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            _menu = shade.gameObject;
+            Vector2 mid = Vector2.one * 0.5f, top = new Vector2(0.5f, 1f);
+            var card = Box("Card", _menu.transform, _round, new Color(0.97f, 0.99f, 1f, 1f), mid, mid, Vector2.zero, new Vector2(820, 1010));
+            _menuCard = card.rectTransform;
+            _menuHead = Label("Head", card.transform, 116, Sun, top, new Vector2(0, 66), new Vector2(800, 140));
+            Toggle(card.transform, "Music", -130, () => Settings.Music, on => Settings.Music = on);
+            Toggle(card.transform, "Sound", -270, () => Settings.Sound, on => Settings.Sound = on);
+            Toggle(card.transform, "Vibration", -410, () => Settings.Vibration, on => { Settings.Vibration = on; if (on) Buzz.Play(40, 160); });
+            Color green = new Color(0.16f, 0.68f, 0.4f), blue = new Color(0.2f, 0.5f, 0.88f);
+            _resume = Wide("Continue", new Vector2(0, -590), new Vector2(700, 170), green, 84, Tap.Resume);
+            _restart = Wide("Restart", new Vector2(-180, -790), new Vector2(340, 140), blue, 60, Tap.Restart);
+            _home = Wide("Home", new Vector2(180, -790), new Vector2(340, 140), blue, 60, Tap.Home);
+            _close = Wide("Done", new Vector2(0, -590), new Vector2(700, 170), green, 84, Tap.Close);
+            _menu.SetActive(false);
+
+            GameObject Wide(string text, Vector2 pos, Vector2 size, Color color, int font, Tap does)
+            {
+                var b = MakeButton(text, card.transform, top, pos, size, color, does);
+                Label("Text", b.R, font, Color.white, mid, Vector2.zero, size);
+                b.R.GetComponentInChildren<Text>().text = text;
+                return b.R.gameObject;
+            }
+        }
+
+        void Toggle(Transform card, string text, float y, System.Func<bool> get, System.Action<bool> set)
+        {
+            Vector2 top = new Vector2(0.5f, 1f), left = new Vector2(0, 0.5f), right = new Vector2(1, 0.5f);
+            var row = MakeButton(text, card, top, new Vector2(0, y), new Vector2(700, 120), new Color(0.88f, 0.94f, 1f), Tap.Changed, () => set(!get()));
+            Label("Text", row.R, 62, Ink, left, new Vector2(40, 0), new Vector2(400, 90), TextAnchor.MiddleLeft, false).text = text;
+            var track = Box("Switch", row.R, _dot, Color.white, right, right, new Vector2(-36, 0), new Vector2(140, 76));
+            var knob = Box("Knob", track.transform, _dot, Color.white, left, left, Vector2.zero, new Vector2(62, 62));
+            knob.rectTransform.pivot = Vector2.one * 0.5f;
+            _refresh.Add(() =>
+            {
+                bool on = get();
+                track.color = on ? new Color(0.16f, 0.68f, 0.4f) : new Color(0.6f, 0.68f, 0.78f);
+                knob.rectTransform.anchoredPosition = new Vector2(on ? 102 : 38, 0);
+            });
+        }
+
+        /// <summary>What was pressed. While the menu is open nothing behind it can be pressed.</summary>
+        public Tap Press(Vector2 screen, out bool caught)
+        {
+            caught = _menu.activeSelf;
+            for (int i = _buttons.Count - 1; i >= 0; i--)
+            {
+                var b = _buttons[i];
+                if (!b.R.gameObject.activeInHierarchy || (caught && !b.R.IsChildOf(_menu.transform))) continue;
+                Vector2 at;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(b.R, screen, null, out at);
+                // A little bigger than it looks, so it is easy to hit.
+                var r = b.R.rect;
+                float extra = b.R.IsChildOf(_menu.transform) ? 6f : 26f;
+                if (at.x < r.xMin - extra || at.x > r.xMax + extra || at.y < r.yMin - extra || at.y > r.yMax + extra) continue;
+                b.Press = 1f;
+                b.Go?.Invoke();
+                foreach (var f in _refresh) f();
+                caught = true;
+                return b.Does;
+            }
+            return Tap.None;
+        }
+
+        public void ShowMenu(bool on, bool paused = false)
+        {
+            _menu.SetActive(on);
+            if (!on) return;
+            _menuAge = 0f;
+            _menu.transform.SetAsLastSibling();
+            _menuHead.text = paused ? "Paused" : "Settings";
+            _resume.SetActive(paused); _restart.SetActive(paused); _home.SetActive(paused); _close.SetActive(!paused);
+            _menuCard.sizeDelta = new Vector2(820, paused ? 1010 : 840);
+            foreach (var f in _refresh) f();
+        }
+
+        /// <summary>3, 2, 1 before the ride goes on; 0 hides it.</summary>
+        public void ShowCount(int n, float size)
+        {
+            _count.enabled = n > 0;
+            if (n <= 0) return;
+            _count.text = n == 3 ? "3" : n == 2 ? "2" : "1";
+            _count.transform.localScale = Vector3.one * size;
+        }
+
+        /// <summary>Round timers for active power-ups, at the left side.</summary>
+        void BuildTimers(Transform t)
+        {
+            Vector2 tl = new Vector2(0, 1), mid = Vector2.one * 0.5f;
+            for (int i = 0; i < _timers.Length; i++)
+            {
+                var kind = (PowerKind)i;
+                var back = Box("Power " + kind, t, _dot, Panel, tl, tl, new Vector2(48, -340), new Vector2(124, 124));
+                var ring = Box("Ring", back.transform, _dot, Color.white, mid, mid, Vector2.zero, new Vector2(118, 118));
+                ring.type = Image.Type.Filled; ring.fillMethod = Image.FillMethod.Radial360; ring.fillOrigin = (int)Image.Origin360.Top; ring.fillClockwise = false;
+                var face = Box("Face", back.transform, _dot, PowerIcons.ColorOf(kind), mid, mid, Vector2.zero, new Vector2(98, 98));
+                Box("Icon", face.transform, PowerIcons.ToSprite(kind), Color.white, mid, mid, Vector2.zero, new Vector2(74, 74));
+                back.type = face.type = Image.Type.Simple;    // real circles
+                back.rectTransform.pivot = tl;
+                _timers[i] = new Timer { Go = back.gameObject, Ring = ring, R = back.rectTransform, Kind = kind };
+                back.gameObject.SetActive(false);
+            }
+        }
+
+        void ShowTimers(RunSimulation sim)
+        {
+            int row = 0;
+            foreach (var p in _timers)
+            {
+                float left = sim.PowerLeft(p.Kind);
+                p.Out = Mathf.MoveTowards(p.Out, left > 0f ? 1f : 0f, Time.deltaTime * 6f);
+                bool on = p.Out > 0f;
+                if (p.Go.activeSelf != on) p.Go.SetActive(on);
+                if (!on) continue;
+                p.Ring.fillAmount = left;
+                p.Ring.color = left < 0.25f && Mathf.Repeat(Time.time * 5f, 1f) < 0.5f ? new Color(1f, 0.35f, 0.25f) : Color.white;
+                p.R.anchoredPosition = new Vector2(48, -264 - row * 138);
+                p.R.localScale = Vector3.one * (p.Out * (1f + 0.35f * Mathf.Sin(p.Out * Mathf.PI)));
+                row++;
+            }
+        }
+
         void BuildPlay()
         {
             _play = Group("Play", _safe).gameObject;
@@ -150,6 +308,9 @@ namespace Slidventure.Game
             _dangerIconInner = Box("Snow", ball.transform, _dot, Color.white, Vector2.one * 0.5f, Vector2.one * 0.5f, new Vector2(-3, 4), new Vector2(58, 58));
             _dangerBall = ball.rectTransform;
             _dangerBall.pivot = Vector2.one * 0.5f;
+
+            BuildTimers(t);
+            IconButton("pause", t, tc, new Vector2(0, -50), 104, Tap.Pause);
 
             for (int i = 0; i < _popups.Length; i++)
                 _popups[i] = new Popup { Text = Label("Popup", t, 74, Color.white, new Vector2(0.5f, 0.66f), Vector2.zero, new Vector2(900, 100)) };
@@ -234,10 +395,13 @@ namespace Slidventure.Game
             name.transform.localRotation = Quaternion.Euler(0, 0, 3f);
             _start = Label("Start", _title.transform, 86, Sun, new Vector2(0.5f, 0.2f), Vector2.zero, new Vector2(900, 110));
             _start.text = "Tap to ride";
-            var help = Box("Help", _title.transform, _round, Panel, new Vector2(0.5f, 0.06f), new Vector2(0.5f, 0.06f), new Vector2(0, 40), new Vector2(940, 150));
-            var h = Label("Text", help.transform, 41, Color.white, Vector2.one * 0.5f, Vector2.zero, new Vector2(900, 140), TextAnchor.MiddleCenter, false);
-            h.text = "Drag to steer    Swipe up to jump\nSwipe down to duck    Tap in the air for a trick";
-            h.lineSpacing = 1.15f;
+            Vector2 tr = Vector2.one;
+            IconButton("gear", _title.transform, new Vector2(0, 1), new Vector2(44, -44), 124, Tap.Settings);
+            var purse = Box("Purse", _title.transform, _round, Panel, tr, tr, new Vector2(-44, -54), new Vector2(330, 104));
+            var coin = Box("Coin", purse.transform, _dot, new Color(0.93f, 0.58f, 0f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-20, 0), new Vector2(68, 68));
+            Box("Shine", coin.transform, _dot, Sun, Vector2.one * 0.5f, Vector2.one * 0.5f, Vector2.zero, new Vector2(50, 50));
+            _titleCoins = Label("Coins", purse.transform, 62, Color.white, new Vector2(1, 0.5f), new Vector2(-104, 0), new Vector2(210, 84), TextAnchor.MiddleRight, false);
+            _titleBest = Label("Best", _title.transform, 62, Color.white, new Vector2(0.5f, 0.125f), Vector2.zero, new Vector2(900, 80));
         }
 
         void BuildOver()
@@ -257,11 +421,17 @@ namespace Slidventure.Game
             _overStats.lineSpacing = 1.25f;
             _again = Label("Again", _over.transform, 88, Color.white, new Vector2(0.5f, 0.17f), Vector2.zero, new Vector2(900, 110));
             _again.text = "Tap to ride again";
+            IconButton("home", _over.transform, new Vector2(0, 1), new Vector2(44, -44), 124, Tap.Home);
         }
 
         // ---- Screens ----
 
-        public void ShowTitle() { _title.SetActive(true); _play.SetActive(false); _over.SetActive(false); }
+        public void ShowTitle()
+        {
+            _title.SetActive(true); _play.SetActive(false); _over.SetActive(false);
+            _titleCoins.text = SaveData.Coins.ToString("N0");
+            _titleBest.text = SaveData.BestScore > 0 ? "Best " + SaveData.BestScore.ToString("N0") : "";
+        }
 
         public void ShowPlay()
         {
@@ -271,8 +441,6 @@ namespace Slidventure.Game
             _hintShown = Hint.Tap;
             ShowHint(Hint.None, RideKind.Sled);
         }
-
-        public void ShowPaused(bool on) => _paused.SetActive(on);
 
         public void ShowOver(RunSimulation sim, int oldBestScore, float oldBestDistance)
         {
@@ -312,6 +480,8 @@ namespace Slidventure.Game
             p.Text.transform.SetAsLastSibling();
         }
 
+        static readonly string[] Times = { "x0", "x1", "x2", "x3", "x4", "x5", "x6", "x7", "x8", "x9", "x10" };
+
         public void PopMultiplier() => _chipPop = 1f;
         public void Hit() => _frostFlash = 1f;
 
@@ -322,7 +492,10 @@ namespace Slidventure.Game
             if (sim.Coins != _shownCoins) { _shownCoins = sim.Coins; _coins.text = sim.Coins.ToString(); }
             int metres = (int)sim.S;
             if (metres != _shownMetres) { _shownMetres = metres; _distance.text = metres.ToString("N0") + " m"; }
-            _multiplier.text = sim.Multiplier == 1 ? "x1" : sim.Multiplier == 2 ? "x2" : sim.Multiplier == 3 ? "x3" : sim.Multiplier == 4 ? "x4" : "x5";
+            bool twice = sim.Has(PowerKind.DoubleScore);
+            _multiplier.text = Times[sim.Multiplier * (twice ? 2 : 1)];
+            if (twice) _chipPop = Mathf.Max(_chipPop, 0.25f + 0.2f * Mathf.Sin(Time.time * 8f));
+            ShowTimers(sim);
 
             float close = 1f - Mathf.Clamp01(sim.DangerDistance / Tuning.DangerMax);
             float w = Mathf.Lerp(20f, 520f, close);
@@ -334,7 +507,8 @@ namespace Slidventure.Game
 
             _frostFlash = Mathf.Max(0f, _frostFlash - Time.deltaTime * 2.2f);
             float near = riding ? sim.DangerCloseness : 0f;
-            _frost.color = new Color(1f, 1f, 1f, Mathf.Clamp01(_frostFlash * 0.75f + near * (0.62f + 0.12f * Mathf.Sin(Time.time * 9f))));
+            float slow = riding && sim.Has(PowerKind.SlowMotion) ? 1f : 0f;
+            _frost.color = slow > 0f && near < 0.2f ? new Color(0.1f, 0.65f, 0.75f, 0.55f) : new Color(1f, 1f, 1f, Mathf.Clamp01(_frostFlash * 0.75f + near * (0.62f + 0.12f * Mathf.Sin(Time.time * 9f))));
         }
 
         void Update()
@@ -348,6 +522,18 @@ namespace Slidventure.Game
             float pulse = 1f + 0.045f * Mathf.Sin(Time.time * 5f);
             _start.transform.localScale = _again.transform.localScale = Vector3.one * pulse;
 
+            foreach (var b in _buttons)
+            {
+                if (b.Press <= 0f) continue;
+                b.Press = Mathf.Max(0f, b.Press - Time.unscaledDeltaTime * 6f);
+                b.R.localScale = Vector3.one * (1f - 0.1f * Mathf.Sin(b.Press * Mathf.PI));
+            }
+            if (_menu.activeSelf)
+            {
+                _menuAge += Time.unscaledDeltaTime;
+                float k = Mathf.Clamp01(_menuAge / 0.2f);
+                _menuCard.localScale = Vector3.one * (0.8f + 0.2f * k * (2f - k));
+            }
             if (_over.activeSelf)
             {
                 _overAge += Time.deltaTime;
