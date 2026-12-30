@@ -23,7 +23,7 @@ Small bumps and side scrapes bring the snowball closer. Hitting something big, f
 
 ## Build
 
-In Unity, use the **Slidventure** menu: *Build Android APK (test)* or *Build Windows (test)*. Files go to `Builds/`.
+In Unity, use the **Slidventure** menu: *Build Android APK* or *Build Windows*. Files go to `Builds/`.
 
 ## Where things are
 
@@ -38,4 +38,4 @@ All models are made in code. The font is Lilita One, under the SIL Open Font Lic
 
 ## Self-playing test
 
-Test builds can play themselves and save screenshots: `Slidventure.exe -demo ride C:\some\folder` (or `fail`, `long`, `touch`).
+The Windows build can play itself and save screenshots: `Slidventure.exe -demo ride C:\some\folder` (or `fail`, `long`, `touch`).
