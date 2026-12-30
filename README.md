@@ -2,7 +2,7 @@
 
 An endless 3D downhill game for Android and iPhone, made in Unity. "Slidventure" is a working name.
 
-**Status:** Stage 5 is built: riders, shop, missions, daily gift and challenge, and saving. The online leaderboard and cloud save are still to do, and it needs a test on a cheap phone and with friends. See [CHECKLIST.md](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
+**Status:** Stage 6 is built in test mode: ads, purchases, age question and privacy. All ads are Google's test ads and the shop is a pretend one, so no real money moves. It still needs a test on a phone. The online leaderboard and cloud save are also to do. See [CHECKLIST.md](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
 
 <p>
 <img src="Docs/Screenshots/world-dunes.png" width="180"> <img src="Docs/Screenshots/world-volcano.png" width="180"> <img src="Docs/Screenshots/world-town.png" width="180"> <img src="Docs/Screenshots/world-jungle.png" width="180"> <img src="Docs/Screenshots/world-icecave.png" width="180"> <img src="Docs/Screenshots/world-canyon.png" width="180"> <img src="Docs/Screenshots/world-sky.png" width="180"> <img src="Docs/Screenshots/world-city.png" width="180">
@@ -84,6 +84,31 @@ Small bumps and side scrapes bring the danger closer. Hitting something big, fal
 
 Gems are worth 5 coins each.
 
+## Money and privacy
+
+<p>
+<img src="Docs/Screenshots/second-chance.png" width="180"> <img src="Docs/Screenshots/coins.png" width="180"> <img src="Docs/Screenshots/age.png" width="180">
+</p>
+
+Everything here runs in **test mode**: Google's public test ads, and Unity's pretend store, which takes no money.
+
+| Ad | When | Player gets |
+|---|---|---|
+| Chosen by the player | After a crash, once per run, from 100 m; not in the daily challenge | Rides on with the same score |
+| Chosen by the player | After a run with 15 coins or more | The coins of that run again |
+| Chosen by the player | Title screen, or after a run with fewer coins | A power-up at the start of the next ride |
+| Chosen by the player | Daily page, once a day after the normal gift | 150 coins |
+| Between runs | After the crash, before the score. Not in the first 5 runs, at least 3 runs and 150 seconds apart, never soon after another ad or after opening the game | |
+
+- **Age:** the first start asks for the year of birth. If the birthday of this year may still be to come, the lower age counts.
+- **Under 13:** only ads the player chooses, marked for children, with the mildest content. No real-money shop.
+- **Europe and the UK:** Google's consent screen comes before any ad. It needs an AdMob account to show the real form.
+- **Purchases:** starter pack, Remove Ads and three coin packs. Remove Ads stops the ads between runs; the ones a player chooses stay. The stores set the prices.
+- **Numbers:** days, runs, ads and estimated earnings are counted on the phone only. In *Settings*, tap the version five times to see them. Nothing is sent yet.
+- **Privacy policy:** [draft](Docs/privacy-policy.md).
+
+The rules are in `Scripts/Core/Money.cs`; `Ads.cs`, `Shop.cs` and `GameMoney.cs` connect them to the game. Live ad units and signing keys never go into this repo.
+
 ## Build
 
 In Unity, use the **Slidventure** menu: *Build Android APK* or *Build Windows*. Files go to `Builds/`.
@@ -103,4 +128,4 @@ If a phone cannot keep up, `Quality.cs` lowers the drawing sharpness and shadow 
 
 ## Self-playing test
 
-The Windows build can play itself and save screenshots: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-` or `special-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `menus`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`).
+The Windows build can play itself and save screenshots, without sound; add `-batchmode` to run it without a window: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-` or `special-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `menus`, `money`, `store`, `child`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`).

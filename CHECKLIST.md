@@ -10,7 +10,7 @@
 | 3. Snow Mountain, finished | 🔨 Built, needs phone test |
 | 4. Other 8 worlds | 🔨 Built, needs phone test |
 | 5. Progress | 🔨 Built, leaderboard and cloud save open, needs phone test |
-| 6. Money and privacy | ⬜ |
+| 6. Money and privacy | 🔨 Built in test mode, needs phone test and accounts |
 | 7. Android release | ⬜ |
 | 8. iPhone release | ⬜ |
 | 9. Paid ads | ⬜ |
@@ -126,16 +126,16 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 
 ## Stage 6: Money and privacy (test mode)
 
-- [ ] Rewarded ads: revive, double coins, free power-up, extra gift
-- [ ] Full-screen ads only between runs, with limits
-- [ ] Purchases: Remove Ads, starter pack, coin packs
-- [ ] Current Google and Apple rules for children checked
-- [ ] Age question, with child-safe ads for under-13s
-- [ ] Consent screen for Europe and the UK
-- [ ] Privacy policy online
-- [ ] Analytics: next-day return, runs per day, ads watched, earnings
-- [ ] No keys or passwords in the repo
-- [ ] **Gate: every ad and purchase works in test mode**
+- [x] Rewarded ads: revive, double coins, free power-up, extra gift
+- [x] Full-screen ads only between runs, with limits
+- [x] Purchases: Remove Ads, starter pack, coin packs (pretend store; the real ones need a Play Console account)
+- [x] Current Google and Apple rules for children checked (December 2026; check again before release)
+- [x] Age question, with child-safe ads for under-13s
+- [ ] Consent screen for Europe and the UK (code is in; the real form needs an AdMob account)
+- [ ] Privacy policy online ([draft](Docs/privacy-policy.md) is written; needs a contact address, a date and a public web page)
+- [ ] Analytics: next-day return, runs per day, ads watched, earnings (counted on the phone; sending them needs a Firebase account)
+- [x] No keys or passwords in the repo
+- [ ] **Gate: every ad and purchase works in test mode** (works on the computer; test on a phone)
 
 ## Stage 7: Android release
 
