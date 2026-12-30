@@ -7,7 +7,7 @@ namespace Slidventure.Game
     /// <summary>Score, danger meter, pop-up messages, title and game over screen.</summary>
     public sealed class Hud : MonoBehaviour
     {
-        sealed class Popup { public Text Text; public float Age = 9f; public Color Color; }
+        sealed class Popup { public Text Text; public float Age = 9f, Lift; public Color Color; }
 
         static readonly Color Ink = new Color(0.07f, 0.16f, 0.32f), Panel = new Color(0.05f, 0.13f, 0.28f, 0.62f), Sun = new Color(1f, 0.8f, 0.16f);
 
@@ -20,7 +20,14 @@ namespace Slidventure.Game
         Image _dangerFill, _frost;
         readonly Popup[] _popups = new Popup[4];
         int _nextPopup, _shownScore = -1, _shownCoins = -1, _shownMetres = -1;
-        float _overAge, _chipPop, _frostFlash;
+        float _overAge, _chipPop, _frostFlash, _hintAge;
+        GameObject _hint;
+        RectTransform _hand, _handRing;
+        Image _hintTrail;
+        Text _hintWord;
+        Hint _hintShown;
+        Image _dangerIcon, _dangerIconInner;
+        static readonly Color[] DangerIcon = { Color.white, new Color(0.3f, 0.8f, 0.95f), new Color(0.36f, 0.38f, 0.52f) };
 
         public void Init()
         {
@@ -39,6 +46,7 @@ namespace Slidventure.Game
             _frost = Box("Frost", transform, _edge, new Color(1, 1, 1, 0), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             _safe = Group("Safe area", transform);
             BuildPlay();
+            BuildHint();
             BuildTitle();
             BuildOver();
             _paused = Group("Paused", _safe).gameObject;
@@ -138,12 +146,84 @@ namespace Slidventure.Game
             var goal = Box("Rider", bar.transform, _dot, new Color(0.91f, 0.25f, 0.23f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(8, 0), new Vector2(50, 50));
             Box("Hat", goal.transform, _dot, new Color(1f, 0.54f, 0.12f), Vector2.one * 0.5f, Vector2.one * 0.5f, new Vector2(0, 0), new Vector2(28, 28));
             var ball = Box("Ball", bar.transform, _dot, new Color(0.55f, 0.72f, 0.92f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), Vector2.zero, new Vector2(72, 72));
-            Box("Snow", ball.transform, _dot, Color.white, Vector2.one * 0.5f, Vector2.one * 0.5f, new Vector2(-3, 4), new Vector2(58, 58));
+            _dangerIcon = ball;
+            _dangerIconInner = Box("Snow", ball.transform, _dot, Color.white, Vector2.one * 0.5f, Vector2.one * 0.5f, new Vector2(-3, 4), new Vector2(58, 58));
             _dangerBall = ball.rectTransform;
             _dangerBall.pivot = Vector2.one * 0.5f;
 
             for (int i = 0; i < _popups.Length; i++)
                 _popups[i] = new Popup { Text = Label("Popup", t, 74, Color.white, new Vector2(0.5f, 0.66f), Vector2.zero, new Vector2(900, 100)) };
+        }
+
+        /// <summary>A hand that shows the gesture, with one word under it.</summary>
+        void BuildHint()
+        {
+            Vector2 mid = Vector2.one * 0.5f, at = new Vector2(0.5f, 0.67f);
+            var card = Box("Hint", _play.transform, _round, new Color(0.05f, 0.13f, 0.28f, 0.72f), at, at, Vector2.zero, new Vector2(400, 440));
+            _hint = card.gameObject;
+            _hintTrail = Box("Trail", card.transform, _dot, new Color(1f, 0.8f, 0.16f, 0.85f), mid, mid, new Vector2(0, 45), new Vector2(36, 220));
+            _handRing = Box("Ring", card.transform, _dot, new Color(1f, 0.8f, 0.16f, 0.5f), mid, mid, new Vector2(0, 45), new Vector2(120, 120)).rectTransform;
+            _hand = Group("Hand", card.transform);
+            _hand.anchorMin = _hand.anchorMax = mid;
+            _hand.sizeDelta = Vector2.zero;
+            // The fingertip is at the origin of the hand.
+            Color skin = Color.white, line = Ink;
+            Piece(line, new Vector2(0, -52), new Vector2(66, 150)); Piece(line, new Vector2(26, -128), new Vector2(142, 126));
+            Piece(line, new Vector2(-46, -118), new Vector2(62, 88));
+            Piece(skin, new Vector2(0, -52), new Vector2(50, 134)); Piece(skin, new Vector2(26, -128), new Vector2(126, 110));
+            Piece(skin, new Vector2(-46, -118), new Vector2(46, 72));
+            for (int i = 0; i < 2; i++) Piece(new Color(0.78f, 0.85f, 0.94f), new Vector2(38 + i * 28, -96), new Vector2(6, 40));
+            _hintWord = Label("Word", card.transform, 74, Color.white, new Vector2(0.5f, 1f), new Vector2(0, 58), new Vector2(380, 90));
+            _hint.SetActive(false);
+
+            void Piece(Color c, Vector2 pos, Vector2 size)
+            {
+                var img = Box("Piece", _hand, _round, c, mid, mid, pos, size);
+                img.pixelsPerUnitMultiplier = 1f;
+            }
+        }
+
+        public void ShowHint(Hint hint, RideKind ride)
+        {
+            if (hint == _hintShown) return;
+            _hintShown = hint;
+            _hintAge = 0f;
+            _hint.SetActive(hint != Hint.None);
+            _hintWord.text = Coach.Word(ride, hint);
+        }
+
+        void AnimateHint()
+        {
+            if (_hintShown == Hint.None) return;
+            _hintAge += Time.unscaledDeltaTime;
+            _hint.transform.localScale = Vector3.one * Mathf.Min(1f, 0.7f + _hintAge * 3f);
+            const float y0 = 70f, reach = 80f;
+            float loop = Mathf.Repeat(_hintAge, 0.85f) / 0.85f, move = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(loop * 1.7f));
+            bool side = _hintShown == Hint.Steer, tap = _hintShown == Hint.Tap;
+            _hintTrail.enabled = !tap;
+            _handRing.gameObject.SetActive(tap);
+            Vector2 tip;
+            if (side)
+            {
+                tip = new Vector2(Mathf.Sin(_hintAge * 4.2f) * 115f, y0);
+                _hintTrail.rectTransform.sizeDelta = new Vector2(270, 34);
+                _hintTrail.rectTransform.anchoredPosition = new Vector2(0, y0);
+            }
+            else if (tap)
+            {
+                float press = Mathf.Abs(Mathf.Sin(_hintAge * 6f));
+                tip = new Vector2(0, y0 + press * 26f);
+                _hand.localScale = Vector3.one * (1f + press * 0.08f);
+                _handRing.localScale = Vector3.one * (1.5f - press * 0.8f);
+            }
+            else
+            {
+                float k = _hintShown == Hint.Up ? 1f : -1f, from = y0 - reach * k, to = y0 + reach * k;
+                tip = new Vector2(0, Mathf.Lerp(from, to, move));
+                _hintTrail.rectTransform.sizeDelta = new Vector2(34, Mathf.Abs(tip.y - from) + 34f);
+                _hintTrail.rectTransform.anchoredPosition = new Vector2(0, (tip.y + from) * 0.5f);
+            }
+            _hand.anchoredPosition = tip;
         }
 
         void BuildTitle()
@@ -188,6 +268,8 @@ namespace Slidventure.Game
             _title.SetActive(false); _play.SetActive(true); _over.SetActive(false);
             foreach (var p in _popups) { p.Age = 9f; p.Text.enabled = false; }
             _frostFlash = 0f;
+            _hintShown = Hint.Tap;
+            ShowHint(Hint.None, RideKind.Sled);
         }
 
         public void ShowPaused(bool on) => _paused.SetActive(on);
@@ -197,7 +279,7 @@ namespace Slidventure.Game
             _over.SetActive(true);
             _play.SetActive(false);
             _overAge = 0f;
-            _overHead.text = sim.End == RunEnd.Caught ? "Snowballed!" : sim.End == RunEnd.Fell ? "Into the ice!" : "Wipeout!";
+            _overHead.text = EndText(sim);
             _overScore.text = sim.Score.ToString("N0");
             bool best = sim.Score > oldBestScore;
             _overBest.text = best ? "New best score!" : "Best " + oldBestScore.ToString("N0");
@@ -210,11 +292,21 @@ namespace Slidventure.Game
             Update();
         }
 
+        static string EndText(RunSimulation sim)
+        {
+            var place = sim.Span.Place;
+            if (sim.End == RunEnd.Caught) return place == PlaceKind.Snow ? "Snowballed!" : place == PlaceKind.River ? "Washed away!" : "Stormed!";
+            if (sim.End == RunEnd.Fell) return place == PlaceKind.Snow ? "Into the ice!" : place == PlaceKind.River ? "Over the falls!" : "Long way down!";
+            return "Wipeout!";
+        }
+
         public void Say(string text, Color color)
         {
             var p = _popups[_nextPopup];
             _nextPopup = (_nextPopup + 1) % _popups.Length;
-            p.Age = 0f; p.Color = color;
+            // Older messages move up to make room.
+            foreach (var old in _popups) old.Lift += 92f;
+            p.Age = 0f; p.Lift = 0f; p.Color = color;
             p.Text.text = text;
             p.Text.enabled = true;
             p.Text.transform.SetAsLastSibling();
@@ -236,6 +328,7 @@ namespace Slidventure.Game
             float w = Mathf.Lerp(20f, 520f, close);
             _dangerBall.anchoredPosition = new Vector2(w, 0);
             _dangerBall.localRotation = Quaternion.Euler(0, 0, -sim.S * 60f);
+            _dangerIconInner.color = DangerIcon[(int)sim.Span.Place];
             _dangerFill.rectTransform.sizeDelta = new Vector2(Mathf.Max(32f, w), 32f);
             _dangerFill.color = Color.Lerp(new Color(0.45f, 0.82f, 1f), new Color(1f, 0.27f, 0.2f), Mathf.InverseLerp(0.4f, 0.8f, close));
 
@@ -261,6 +354,7 @@ namespace Slidventure.Game
                 float k = Mathf.Clamp01(_overAge / 0.28f), back = 1f + 1.7f * Mathf.Pow(k - 1f, 3) + 0.7f * Mathf.Pow(k - 1f, 2);
                 _overCard.localScale = Vector3.one * Mathf.Max(0.01f, back);
             }
+            AnimateHint();
             for (int i = 0; i < _popups.Length; i++)
             {
                 var p = _popups[i];
@@ -268,7 +362,8 @@ namespace Slidventure.Game
                 p.Age += Time.deltaTime;
                 float pop = Mathf.Min(1f, p.Age / 0.12f);
                 p.Text.transform.localScale = Vector3.one * (0.6f + 0.4f * pop);
-                p.Text.rectTransform.anchoredPosition = new Vector2(0, p.Age * 170f);
+                p.Text.rectTransform.anchoredPosition = new Vector2(0, p.Lift + p.Age * 60f);
+                p.Text.enabled = _hintShown == Hint.None;   // the hint card uses the same place
                 p.Text.color = new Color(p.Color.r, p.Color.g, p.Color.b, Mathf.Clamp01((1f - p.Age) * 3f));
             }
         }

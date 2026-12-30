@@ -16,6 +16,8 @@ namespace Slidventure.Game
         public readonly RunSimulation Sim = new RunSimulation();
         public AutoRider Bot;                 // set by the demo mode only
         public int? FixedSeed;
+        public PlaceKind? FixedPlace;
+        public readonly Coach Coach = new Coach();
         public bool IsOver => _state == State.Over && _overShown;
         public float LastRestartSeconds { get; private set; }
 
@@ -29,6 +31,9 @@ namespace Slidventure.Game
         ChaseCamera _camera;
         Effects _effects;
         Hud _hud;
+        Mood _mood;
+        Light _sun;
+        PlaceKind _place;
         State _state;
         float _stateTime;
         bool _overShown;
@@ -52,6 +57,7 @@ namespace Slidventure.Game
             _danger = Add<DangerView>("Danger"); _danger.Init(lowPoly);
             _effects = Add<Effects>("Effects"); _effects.Init(snow);
             _camera = new GameObject("Camera").AddComponent<ChaseCamera>(); _camera.Init(lowPoly);
+            _mood = new Mood(_sun, _camera.FarMaterial);
             _camera.gameObject.tag = "MainCamera";
             _hud = new GameObject("Hud").AddComponent<Hud>(); _hud.Init();
 
@@ -71,12 +77,11 @@ namespace Slidventure.Game
             return go.AddComponent<T>();
         }
 
-        static void SetUpLight()
+        void SetUpLight()
         {
-            var sun = new GameObject("Sun").AddComponent<Light>();
+            var sun = _sun = new GameObject("Sun").AddComponent<Light>();
             sun.type = LightType.Directional;
             sun.transform.rotation = Quaternion.Euler(38f, -42f, 0f);
-            sun.color = new Color(1f, 0.93f, 0.8f);
             sun.intensity = 0.78f;
             sun.shadows = LightShadows.Soft;
             sun.shadowStrength = 0.85f;
@@ -86,28 +91,28 @@ namespace Slidventure.Game
             RenderSettings.fog = false;
             RenderSettings.ambientMode = AmbientMode.Flat;
             RenderSettings.skybox = Resources.Load<Material>("Sky");
-            var haze = new Color(0.77f, 0.89f, 0.97f);
-            Shader.SetGlobalColor("_SlideHaze", haze.linear);
             Shader.SetGlobalVector("_SlideHazeRange", new Vector4(45f, 1f / 165f));
-            Shader.SetGlobalColor("_SlideAmbientUp", new Color(0.70f, 0.80f, 0.97f).linear);
-            Shader.SetGlobalColor("_SlideAmbientDown", new Color(0.50f, 0.60f, 0.82f).linear);
             Shader.SetGlobalVector("_SlideSunDir", -sun.transform.forward);
         }
 
         /// <summary>Puts a fresh slope in place. No scene is loaded, so a restart is instant.</summary>
-        void Prepare()
+        public void Prepare()
         {
             float began = Time.realtimeSinceStartup;
             int seed = FixedSeed ?? Random.Range(1, int.MaxValue);
             _oldBestScore = SaveData.BestScore;
             _oldBestDistance = SaveData.BestDistance;
-            Sim.Reset(seed, _oldBestScore);
+            Sim.Reset(seed, _oldBestScore, FixedPlace);
+            _place = Sim.Span.Place;
+            _mood.Set(_place);
+            _effects.SetPlace(_place);
+            Coach.Restart();
             _path.Reset(seed);
             _slope.Restart(seed);
             _slope.Follow(0f, true);
             _items.Restart(_oldBestDistance);
-            _rider.Restart();
-            _danger.Restart();
+            _rider.Restart(Sim.Ride, _place);
+            _danger.Restart(_place);
             _effects.ClearAll();
             _input.Reset();
             _overShown = false;
@@ -139,6 +144,9 @@ namespace Slidventure.Game
                 case State.Riding:
                     if (_input.Back) { Pause(); return; }
                     Bot?.Drive(Sim);
+                    if (Bot == null) Coach.Follow(Sim, dt);
+                    _hud.ShowHint(Coach.Current, Sim.Ride);
+                    dt *= Coach.TimeScale;
                     Sim.Step(dt);
                     HandleEvents();
                     if (Sim.Over)
@@ -178,6 +186,7 @@ namespace Slidventure.Game
             _path.ForgetBefore(s - 60f);
             KeepNearOrigin(s);
             _slope.Follow(s, false);
+            _mood.Follow(Sim.Span.Place, dt);
             _items.Follow(s, _state == State.Title ? Time.time : Sim.Time);
             _rider.Follow(Sim, _path, dt);
             _danger.Follow(Sim, _path, dt);
@@ -213,8 +222,15 @@ namespace Slidventure.Game
             foreach (var e in Sim.Events)
             {
                 _rider.OnEvent(e.Kind);
+                Coach.OnEvent(e.Kind);
                 switch (e.Kind)
                 {
+                    case RunEventKind.RideChanged:
+                        if (Sim.Span.Place != _place) { _place = Sim.Span.Place; _effects.SetPlace(_place); }
+                        _effects.Burst(body, fwd * 0.9f, 26, 0.3f);
+                        _hud.Say(Sim.Ride == RideKind.Tube ? "Tube!" : Sim.Ride == RideKind.Kite ? "Fly!" : "Sled!", new Color(1f, 0.82f, 0.2f));
+                        break;
+                    case RunEventKind.Bounce: _camera.Shake(0.45f); _effects.Burst(_rider.Feet, fwd * 0.7f, 8, 0.2f); break;
                     case RunEventKind.Coin: _effects.Sparkle(body, fwd * 0.9f, 4, new Color(1f, 0.85f, 0.25f)); break;
                     case RunEventKind.Orb: _effects.Sparkle(body, fwd * 0.9f, 22, new Color(1f, 0.55f, 0.15f)); _hud.Say("Boost!", new Color(1f, 0.62f, 0.2f)); break;
                     case RunEventKind.NearMiss: _hud.Say("Near miss +" + e.Points, new Color(0.55f, 0.93f, 1f)); break;
@@ -222,7 +238,7 @@ namespace Slidventure.Game
                     case RunEventKind.TrickFailed: _hud.Say("Too late!", new Color(1f, 0.5f, 0.42f)); break;
                     case RunEventKind.MultiplierUp: _hud.PopMultiplier(); _hud.Say("Clean ride x" + Sim.Multiplier, Color.white); break;
                     case RunEventKind.NewBest: _hud.Say("New best!", new Color(1f, 0.82f, 0.2f)); break;
-                    case RunEventKind.Land: _effects.Burst(_rider.Feet, fwd * 0.6f, 14, 0.2f); _camera.Shake(0.35f); break;
+                    case RunEventKind.Land: _effects.Burst(_rider.Feet, fwd * 0.6f, Sim.Ride == RideKind.Tube ? 34 : 14, Sim.Ride == RideKind.Tube ? 0.28f : 0.2f); _camera.Shake(0.35f); break;
                     case RunEventKind.SmallHit: _effects.Burst(body, fwd * 0.5f, 22, 0.26f); _camera.Shake(0.9f); _hud.Hit(); break;
                     case RunEventKind.Ended:
                         if (Sim.End != RunEnd.Fell) _effects.Burst(body, fwd * 0.2f, 60, 0.4f);
