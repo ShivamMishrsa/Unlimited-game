@@ -1,0 +1,33 @@
+using UnityEngine;
+
+namespace Slidventure.Core
+{
+    public enum ItemKind { Bump, Block, LowBar, Gap, Moving, Ramp, Coin, Orb }
+
+    /// <summary>Anything placed on the slope, in track space.</summary>
+    public sealed class TrackItem
+    {
+        public ItemKind Kind;
+        public float S, X, H;               // centre; H is only used by coins and orbs
+        public float HalfWidth, HalfLength;
+        public float Bottom, Top;
+        public int Variant;
+        public float SweepCentre, SweepHalf, SweepRate, SweepPhase;   // moving obstacles only
+        public bool Used, Passed;
+
+        public float XAt(float time) =>
+            Kind == ItemKind.Moving ? SweepCentre + SweepHalf * Mathf.Sin(SweepRate * time + SweepPhase) : X;
+
+        public bool IsBig => Kind == ItemKind.Block || Kind == ItemKind.LowBar || Kind == ItemKind.Moving;
+        public bool IsObstacle => Kind <= ItemKind.Moving;
+    }
+
+    public enum RowKind { Blocks, Bumps, LowBar, Gap, RampGap, Moving, Calm }
+
+    /// <summary>One line of obstacles and the path through it that is guaranteed to be clear.</summary>
+    public struct Row
+    {
+        public RowKind Kind;
+        public float S, SafeX, HalfLength;
+    }
+}
