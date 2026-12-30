@@ -1,0 +1,378 @@
+using System.Linq;
+using NUnit.Framework;
+using Slidventure.Core;
+using UnityEngine;
+
+namespace Slidventure.Tests
+{
+    public class RideTests
+    {
+        const float Dt = 1f / 60f;
+
+        static RunSimulation NewRun(int seed = 1, int best = 0)
+        {
+            var sim = new RunSimulation();
+            sim.Reset(seed, best);
+            return sim;
+        }
+
+        /// <summary>A run with an empty slope, so one obstacle at a time can be tested.</summary>
+        static RunSimulation EmptyRun(params TrackItem[] items)
+        {
+            var sim = NewRun();
+            sim.Course.Items.Clear();
+            sim.Course.Items.AddRange(items);
+            return sim;
+        }
+
+        static TrackItem Block(float s, float x) => new TrackItem { Kind = ItemKind.Block, S = s, X = x, HalfWidth = 0.7f, HalfLength = 0.6f, Top = 2.3f };
+        static TrackItem Bump(float s, float x) => new TrackItem { Kind = ItemKind.Bump, S = s, X = x, HalfWidth = 0.6f, HalfLength = 0.5f, Top = 0.45f };
+        static TrackItem Bar(float s) => new TrackItem { Kind = ItemKind.LowBar, S = s, HalfWidth = 6f, HalfLength = 0.35f, Bottom = 0.95f, Top = 2.5f };
+        static TrackItem Gap(float s) => new TrackItem { Kind = ItemKind.Gap, S = s, HalfWidth = 20f, HalfLength = 2.5f };
+
+        static void Ride(RunSimulation sim, float toS)
+        {
+            while (!sim.Over && sim.S < toS) sim.Step(Dt);
+        }
+
+        static int Count(RunSimulation sim, RunEventKind kind) => sim.Events.Count(e => e.Kind == kind);
+
+        [Test]
+        public void SafePathIsAlwaysRideable()
+        {
+            for (int seed = 0; seed < 150; seed++)
+            {
+                var sim = NewRun(seed);
+                var bot = new AutoRider();
+                while (!sim.Over && sim.S < 8000f)
+                {
+                    bot.Drive(sim);
+                    sim.Step(Dt);
+                    Assert.AreEqual(0, sim.SmallHits, $"seed {seed}: small hit at {sim.S:0} m");
+                }
+                Assert.AreEqual(RunEnd.None, sim.End, $"seed {seed}: ended at {sim.S:0} m");
+            }
+        }
+
+        [Test]
+        public void SafePathWorksAtLowFrameRate()
+        {
+            for (int seed = 0; seed < 30; seed++)
+            {
+                var sim = NewRun(seed);
+                var bot = new AutoRider();
+                while (!sim.Over && sim.S < 4000f) { bot.Drive(sim); sim.Step(1f / 25f); }
+                Assert.AreEqual(RunEnd.None, sim.End, $"seed {seed}: ended at {sim.S:0} m");
+            }
+        }
+
+        [Test]
+        public void EveryObstacleTypeAppears()
+        {
+            var course = new CourseGenerator();
+            course.Reset(3);
+            course.ExtendTo(5000f);
+            foreach (ItemKind kind in System.Enum.GetValues(typeof(ItemKind)))
+                Assert.IsTrue(course.Items.Any(i => i.Kind == kind), kind + " is missing");
+        }
+
+        [Test]
+        public void SameSeedGivesSameSlope()
+        {
+            var a = new CourseGenerator(); a.Reset(7); a.ExtendTo(3000f);
+            var b = new CourseGenerator(); b.Reset(7);
+            for (float s = 0; s < 3000f; s += 13f) b.ExtendTo(s);
+            b.ExtendTo(3000f);
+            Assert.AreEqual(a.Items.Count, b.Items.Count);
+            for (int i = 0; i < a.Items.Count; i++) Assert.AreEqual(a.Items[i].S, b.Items[i].S);
+            var c = new CourseGenerator(); c.Reset(8); c.ExtendTo(3000f);
+            Assert.IsFalse(a.Items.Take(60).Select(i => i.S).SequenceEqual(c.Items.Take(60).Select(i => i.S)));
+        }
+
+        [Test]
+        public void DoingNothingEndsTheRun()
+        {
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var sim = NewRun(seed);
+                Ride(sim, 5000f);
+                Assert.IsTrue(sim.Over, "seed " + seed);
+            }
+        }
+
+        [Test]
+        public void SpeedRisesToALimit()
+        {
+            Assert.AreEqual(Tuning.StartSpeed, Tuning.SpeedAt(0f), 0.01f);
+            Assert.Greater(Tuning.SpeedAt(1000f), Tuning.SpeedAt(100f));
+            Assert.LessOrEqual(Tuning.SpeedAt(1e6f), Tuning.TopSpeed);
+        }
+
+        [Test]
+        public void SteeringReachesTheTargetAndStaysOnTheSlope()
+        {
+            var sim = EmptyRun();
+            sim.TargetX = 3f;
+            Ride(sim, 20f);
+            Assert.AreEqual(3f, sim.X, 0.1f);
+            sim.TargetX = 100f;
+            Ride(sim, 40f);
+            Assert.LessOrEqual(sim.X, Tuning.HalfWidth + 0.001f);
+        }
+
+        [Test]
+        public void BigBlockHeadOnEndsTheRun()
+        {
+            var sim = EmptyRun(Block(20f, 0f));
+            Ride(sim, 40f);
+            Assert.AreEqual(RunEnd.Crashed, sim.End);
+        }
+
+        [Test]
+        public void ScrapingABlockIsOnlyASmallHit()
+        {
+            var sim = EmptyRun(Block(20f, 0.9f));
+            Ride(sim, 40f);
+            Assert.AreEqual(RunEnd.None, sim.End);
+            Assert.AreEqual(1, sim.SmallHits);
+        }
+
+        [Test]
+        public void SmallBumpBringsDangerCloserAndCanBeJumped()
+        {
+            var sim = EmptyRun(Bump(20f, 0f));
+            float before = sim.DangerDistance;
+            Ride(sim, 40f);
+            Assert.AreEqual(1, sim.SmallHits);
+            Assert.Less(sim.DangerDistance, before - 3f);
+
+            sim = EmptyRun(Bump(20f, 0f));
+            Ride(sim, 15f);
+            sim.Jump();
+            Ride(sim, 40f);
+            Assert.AreEqual(0, sim.SmallHits);
+        }
+
+        [Test]
+        public void LowBarNeedsATuck()
+        {
+            var sim = EmptyRun(Bar(20f));
+            Ride(sim, 40f);
+            Assert.AreEqual(RunEnd.Crashed, sim.End);
+
+            sim = EmptyRun(Bar(20f));
+            Ride(sim, 16f);
+            sim.Tuck();
+            Ride(sim, 40f);
+            Assert.IsFalse(sim.Over);
+        }
+
+        [Test]
+        public void GapNeedsAJump()
+        {
+            var sim = EmptyRun(Gap(25f));
+            Ride(sim, 40f);
+            Assert.AreEqual(RunEnd.Fell, sim.End);
+
+            sim = EmptyRun(Gap(25f));
+            Ride(sim, 20f);
+            sim.Jump();
+            Ride(sim, 50f);
+            Assert.IsFalse(sim.Over);
+            Assert.AreEqual(1, Count(sim, RunEventKind.Land));
+        }
+
+        [Test]
+        public void RampLaunchesWithoutASwipe()
+        {
+            var ramp = new TrackItem { Kind = ItemKind.Ramp, S = 20f, X = 0f, HalfWidth = 1.35f, HalfLength = Tuning.RampLength / 2f, Top = Tuning.RampHeight };
+            var sim = EmptyRun(ramp, Gap(26f));
+            Ride(sim, 60f);
+            Assert.IsFalse(sim.Over);
+            Assert.AreEqual(1, Count(sim, RunEventKind.RampLaunch));
+        }
+
+        [Test]
+        public void TricksPayWhenFinishedAndHurtWhenNot()
+        {
+            var sim = EmptyRun();
+            sim.Jump();
+            sim.Step(Dt);
+            sim.Trick();
+            Ride(sim, 30f);
+            Assert.AreEqual(1, sim.Tricks);
+            Assert.AreEqual(0, sim.SmallHits);
+
+            sim = EmptyRun();
+            sim.Jump();
+            for (int i = 0; i < 30; i++) sim.Step(Dt);
+            sim.Trick();
+            Ride(sim, 30f);
+            Assert.AreEqual(0, sim.Tricks);
+            Assert.AreEqual(1, sim.SmallHits);
+        }
+
+        [Test]
+        public void TrickOnTheGroundDoesNothing()
+        {
+            var sim = EmptyRun();
+            sim.Trick();
+            Ride(sim, 20f);
+            Assert.AreEqual(0, sim.Tricks);
+            Assert.AreEqual(0, sim.SmallHits);
+        }
+
+        [Test]
+        public void TooManyBumpsLetTheDangerCatchYou()
+        {
+            var sim = EmptyRun(Bump(30f, 0f), Bump(60f, 0f), Bump(90f, 0f), Bump(120f, 0f));
+            Ride(sim, 200f);
+            Assert.AreEqual(RunEnd.Caught, sim.End);
+        }
+
+        [Test]
+        public void OrbAndCleanRidingPushTheDangerBack()
+        {
+            var orb = new TrackItem { Kind = ItemKind.Orb, S = 10f, H = 0.8f, HalfWidth = 0.75f, HalfLength = 0.6f };
+            var sim = EmptyRun(orb);
+            Ride(sim, 30f);
+            Assert.Greater(sim.DangerDistance, Tuning.DangerStart + 4f);
+
+            sim = EmptyRun();
+            for (int i = 0; i < 360; i++) sim.Step(Dt);
+            Assert.Greater(sim.DangerDistance, Tuning.DangerStart + 1.5f);
+        }
+
+        [Test]
+        public void CleanRidingRaisesTheMultiplierAndAHitResetsIt()
+        {
+            var sim = EmptyRun();
+            sim.Course.Rows.Clear();
+            while (sim.Time < 11f) { sim.Step(Dt); sim.Course.Items.Clear(); }
+            Assert.AreEqual(2, sim.Multiplier);
+            sim.Course.Items.Add(Bump(sim.S + 5f, sim.X));
+            Ride(sim, sim.S + 10f);
+            Assert.AreEqual(1, sim.Multiplier);
+        }
+
+        [Test]
+        public void NewBestIsAnnouncedOnce()
+        {
+            var sim = NewRun(1, 200);
+            var bot = new AutoRider();
+            while (!sim.Over && sim.S < 1500f) { bot.Drive(sim); sim.Step(Dt); }
+            Assert.AreEqual(1, Count(sim, RunEventKind.NewBest));
+        }
+
+        [Test]
+        public void ResetStartsAFreshRun()
+        {
+            var sim = EmptyRun(Block(20f, 0f));
+            Ride(sim, 40f);
+            sim.Reset(5);
+            Assert.IsFalse(sim.Over);
+            Assert.AreEqual(0, sim.Score);
+            Assert.AreEqual(0f, sim.S);
+            Assert.AreEqual(1, sim.Multiplier);
+        }
+
+        [Test]
+        public void TrackIsSmoothAndAlwaysDownhill()
+        {
+            var path = new TrackPath();
+            path.Reset(11);
+            var last = path.At(0f);
+            for (float s = 0.5f; s < 6000f; s += 0.5f)
+            {
+                var f = path.At(s);
+                Assert.Less(f.Pos.y, last.Pos.y);
+                Assert.AreEqual(0.5f, Vector3.Distance(f.Pos, last.Pos), 0.02f);
+                Assert.Less(Vector3.Angle(f.Fwd, last.Fwd), 1f);
+                last = f;
+                path.ForgetBefore(s - 40f);
+            }
+        }
+
+        [Test]
+        public void ShiftingTheWorldKeepsItsShape()
+        {
+            var path = new TrackPath();
+            path.Reset(2);
+            var a = path.At(100f); var b = path.At(140f);
+            path.Shift(new Vector3(-500f, 30f, 12f));
+            Assert.AreEqual(Vector3.Distance(a.Pos, b.Pos), Vector3.Distance(path.At(100f).Pos, path.At(140f).Pos), 0.01f);
+            path.ExtendTo(900f);
+            Assert.AreEqual(1f, Vector3.Distance(path.At(600f).Pos, path.At(601f).Pos), 0.02f);
+        }
+    }
+
+    public class GestureTests
+    {
+        const float W = 1000f;
+
+        static Gesture Move(GestureReader g, Vector2 from, Vector2 to, float seconds, ref float time, out float drag)
+        {
+            var found = Gesture.None;
+            drag = 0f;
+            int n = Mathf.Max(1, Mathf.RoundToInt(seconds * 60f));
+            for (int i = 0; i <= n; i++)
+            {
+                var r = g.Update(true, Vector2.Lerp(from, to, i / (float)n), time, W);
+                drag += g.Drag;
+                if (r != Gesture.None) { Assert.AreEqual(Gesture.None, found, "fired twice"); found = r; }
+                time += 1f / 60f;
+            }
+            return found;
+        }
+
+        [Test]
+        public void QuickUpAndDownAreSwipes()
+        {
+            float t = 0f;
+            var g = new GestureReader();
+            Assert.AreEqual(Gesture.SwipeUp, Move(g, new Vector2(500, 500), new Vector2(520, 750), 0.12f, ref t, out _));
+            Assert.AreEqual(Gesture.None, g.Update(false, Vector2.zero, t, W));
+            Assert.AreEqual(Gesture.SwipeDown, Move(g, new Vector2(500, 500), new Vector2(480, 250), 0.12f, ref t, out _));
+        }
+
+        [Test]
+        public void SidewaysDragOnlySteers()
+        {
+            float t = 0f;
+            var g = new GestureReader();
+            Assert.AreEqual(Gesture.None, Move(g, new Vector2(300, 500), new Vector2(600, 520), 0.3f, ref t, out float drag));
+            Assert.AreEqual(0.3f, drag, 0.01f);
+            Assert.AreEqual(Gesture.None, g.Update(false, Vector2.zero, t, W));
+        }
+
+        [Test]
+        public void SwipeWorksInTheMiddleOfADrag()
+        {
+            float t = 0f;
+            var g = new GestureReader();
+            Move(g, new Vector2(300, 500), new Vector2(600, 500), 0.4f, ref t, out _);
+            Assert.AreEqual(Gesture.SwipeUp, Move(g, new Vector2(600, 500), new Vector2(620, 740), 0.12f, ref t, out _));
+        }
+
+        [Test]
+        public void PullingTheFingerBackIsNotASecondSwipe()
+        {
+            float t = 0f;
+            var g = new GestureReader();
+            Move(g, new Vector2(500, 500), new Vector2(500, 750), 0.12f, ref t, out _);
+            Assert.AreEqual(Gesture.None, Move(g, new Vector2(500, 750), new Vector2(500, 640), 0.2f, ref t, out _));
+        }
+
+        [Test]
+        public void ShortTouchIsATap()
+        {
+            var g = new GestureReader();
+            g.Update(true, new Vector2(500, 500), 0f, W);
+            g.Update(true, new Vector2(503, 498), 0.08f, W);
+            Assert.AreEqual(Gesture.Tap, g.Update(false, Vector2.zero, 0.1f, W));
+            g.Update(true, new Vector2(500, 500), 1f, W);
+            g.Update(true, new Vector2(500, 500), 1.6f, W);
+            Assert.AreEqual(Gesture.None, g.Update(false, Vector2.zero, 1.61f, W));
+        }
+    }
+}
