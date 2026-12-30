@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Slidventure.Game
 {
     /// <summary>
-    /// Test builds only. "-demo ride|fail|long|touch folder" plays by itself, saves screenshots and numbers, then quits.
+    /// Test builds only. "-demo snow|river|canyon|fail|danger|long|touch|hints-snow|hints-river|hints-canyon folder" plays by itself, saves screenshots and numbers, then quits.
     /// The parts do not depend on each other, so they can run at the same time.
     /// </summary>
     public sealed class DemoMode : MonoBehaviour
@@ -35,9 +35,15 @@ namespace Slidventure.Game
             Directory.CreateDirectory(_folder);
             SaveData.ReadOnly = true;
             _game.FixedSeed = 5;
+            // The title screen was already prepared with a random place; the first run replaces it.
+            _game.FixedPlace = _part == "river" || _part == "hints-river" || _part == "danger" ? PlaceKind.River : _part == "canyon" || _part == "hints-canyon" ? PlaceKind.Canyon : PlaceKind.Snow;
+            _game.Prepare();
             if (_part == "touch") { StartCoroutine(Touch()); return; }
-            _game.Bot = new AutoRider { DoTricks = _part == "ride" };
-            StartCoroutine(_part == "ride" ? Ride() : _part == "long" ? LongRide() : Fail());
+            if (_part.StartsWith("hints")) { StartCoroutine(Hints()); return; }
+            if (_part == "danger") { StartCoroutine(Dangers()); return; }
+            bool ride = _part != "long" && _part != "fail";
+            _game.Bot = new AutoRider { DoTricks = ride };
+            StartCoroutine(ride ? Ride() : _part == "long" ? LongRide() : Fail());
         }
 
         void Update()
@@ -60,20 +66,33 @@ namespace Slidventure.Game
         IEnumerator Ride()
         {
             yield return new WaitForSeconds(1.2f);
-            yield return Shot("01-title");
+            yield return Shot(_part + "-00-title");
             _game.StartRun();
             _measure = true;
-            var kinds = new HashSet<RowKind>();
+            var kinds = new HashSet<string>();
             bool trick = false;
-            while (!_sim.Over && _sim.S < 760f)
+            RideKind before = _sim.Ride;
+            // Through this place, over the link, and a little way into the next place.
+            var first = _sim.Span.Place;
+            float stop = float.MaxValue;
+            while (!_sim.Over && _sim.S < stop)
             {
                 bool shot = false;
+                if (stop == float.MaxValue && _sim.Span.Place != first) stop = _sim.S + 90f;
+                if (_sim.Ride != before)
+                {
+                    before = _sim.Ride;
+                    yield return new WaitForSeconds(0.22f);
+                    yield return Shot(_part + "-03-change-to-" + before + (int)_sim.S);
+                    yield return new WaitForSeconds(0.7f);
+                    yield return Shot(_part + "-04-now-" + before + (int)_sim.S);
+                }
                 foreach (var row in _sim.Course.Rows)
                 {
                     float d = row.S - row.HalfLength - _sim.S;
-                    if (d > 5f && d < 9f && kinds.Add(row.Kind)) { yield return Shot("02-" + row.Kind); shot = true; break; }
+                    if (d > 5f && d < 9f && kinds.Add(_sim.Ride + "-" + row.Kind)) { yield return Shot(_part + "-02-" + _sim.Ride + "-" + row.Kind); shot = true; break; }
                 }
-                if (!shot && !trick && _sim.InTrick && _sim.TrickProgress > 0.3f) { trick = true; yield return Shot("03-trick"); }
+                if (!shot && !trick && _sim.InTrick && _sim.TrickProgress > 0.3f) { trick = true; yield return Shot(_part + "-05-trick"); }
                 yield return null;
             }
             _times.Sort();
@@ -85,14 +104,17 @@ namespace Slidventure.Game
         {
             _game.StartRun();
             Time.timeScale = 3f;
+            Span span = null;
+            string places = "";
             float next = 600f, flag = SaveData.BestDistance - 16f;
             while (!_sim.Over && _sim.S < 3700f)
             {
                 if (flag > 0f && _sim.S > flag) { flag = -1f; yield return Shot("21-best-flag"); }
                 if (_sim.S > next) { yield return Shot("20-long-" + next); next += 600f; }
+                if (_sim.Span.NewPlace && _sim.Span != span) { span = _sim.Span; places += " " + span.Place; }
                 yield return null;
             }
-            Log($"{_sim.S:0} m, end {_sim.End}, hits {_sim.SmallHits}, camera is {Camera.main.transform.position.magnitude:0} m from the origin, slope pieces {FindObjectsByType<MeshFilter>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length} mesh objects");
+            Log($"{_sim.S:0} m, places{places}, end {_sim.End}, hits {_sim.SmallHits}, camera is {Camera.main.transform.position.magnitude:0} m from the origin, slope pieces {FindObjectsByType<MeshFilter>(FindObjectsInactive.Include, FindObjectsSortMode.None).Length} mesh objects");
             Application.Quit();
         }
 
@@ -162,7 +184,94 @@ namespace Slidventure.Game
             Application.Quit();
         }
 
-        void PutBump() => _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Bump, S = _sim.S + 3f, X = _sim.X, HalfWidth = 2f, HalfLength = 0.5f, Top = 9f });
+        /// <summary>A first-time player who only copies the hints, and afterwards remembers what they taught.</summary>
+        IEnumerator Hints()
+        {
+            InputSystem.settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            _screen = InputSystem.AddDevice<Touchscreen>();
+            var low = new Vector2(0.5f, 0.3f);
+            var shots = new HashSet<string>();
+            yield return new WaitForSeconds(0.5f);
+            {
+                var place = _part == "hints-river" ? PlaceKind.River : _part == "hints-canyon" ? PlaceKind.Canyon : PlaceKind.Snow;
+                _game.FixedPlace = place;
+                _game.StartRun();
+                var ride = place == PlaceKind.Snow ? RideKind.Sled : place == PlaceKind.River ? RideKind.Tube : RideKind.Kite;
+                float wait = 0f;
+                while (wait < 60f && (_sim.Ride == ride || !_game.Coach.Knows(ride, Hint.Steer)) && !(_game.Coach.Knows(ride, Hint.Up) && _game.Coach.Knows(ride, Hint.Down) && _game.Coach.Knows(ride, Hint.Tap)))
+                {
+                    // Obstacles that only need steering are removed; this test is about the gestures.
+                    _sim.Course.Items.RemoveAll(i => i.Kind == ItemKind.Block || i.Kind == ItemKind.Bump || i.Kind == ItemKind.Moving);
+                    var hint = _game.Coach.Current;
+                    if (_sim.Over) break;
+                    // Ramps are reached by steering, not by a gesture.
+                    foreach (var row in _sim.Course.Rows)
+                        if (row.S > _sim.S) { if (row.Kind == RowKind.RampGap) _sim.TargetX = row.SafeX; break; }
+                    if (hint == Hint.None) hint = Remembered(ride);
+                    if (hint != Hint.None)
+                    {
+                        string name = $"30-hint-{_sim.Ride}-{hint}";
+                        if (_game.Coach.Current != Hint.None && shots.Add(name)) { yield return new WaitForSeconds(0.12f); yield return Shot(name); }
+                        if (hint == Hint.Steer) { yield return Stroke(low, low + new Vector2(0.18f, 0f), 0.25f); yield return Stroke(low, low - new Vector2(0.18f, 0f), 0.25f); }
+                        else if (hint == Hint.Up) yield return Stroke(low, low + new Vector2(0f, 0.2f), 0.09f);
+                        else if (hint == Hint.Down) yield return Stroke(low, low - new Vector2(0f, 0.2f), 0.09f);
+                        else yield return Stroke(low, low, 0.03f);
+                    }
+                    wait += Time.deltaTime;
+                    yield return null;
+                }
+                Log($"{ride}: steer {_game.Coach.Knows(ride, Hint.Steer)}, up {_game.Coach.Knows(ride, Hint.Up)}, down {_game.Coach.Knows(ride, Hint.Down)}, trick {_game.Coach.Knows(ride, Hint.Tap)}, end {_sim.End}, {_sim.S:0} m in {wait:0} s");
+                if (!_sim.Over) { _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Block, S = _sim.S + 6f, HalfWidth = 9f, HalfLength = 0.5f, Bottom = -99f, Top = 99f }); }
+                while (!_game.IsOver) yield return null;
+                yield return new WaitForSeconds(0.4f);
+            }
+            Application.Quit();
+        }
+
+        Hint Remembered(RideKind ride)
+        {
+            if (_sim.Ride != ride || (ride != RideKind.Kite && !_sim.Grounded)) return Hint.None;
+            foreach (var row in _sim.Course.Rows)
+            {
+                float start = row.S - row.HalfLength;
+                if (start < _sim.S) continue;
+                if ((start - _sim.S) / _sim.Speed > 0.34f) break;
+                if ((row.Kind == RowKind.Gap || row.Kind == RowKind.Wall) && _game.Coach.Knows(ride, Hint.Up)) return Hint.Up;
+                if (row.Kind == RowKind.LowBar && _game.Coach.Knows(ride, Hint.Down)) return Hint.Down;
+                break;
+            }
+            return Hint.None;
+        }
+
+        /// <summary>The wave and the storm: seen from close by, and catching the rider.</summary>
+        IEnumerator Dangers()
+        {
+            foreach (var place in new[] { PlaceKind.River, PlaceKind.Canyon })
+            {
+                _game.FixedPlace = place;
+                _game.Bot = new AutoRider();
+                _game.StartRun();
+                while (_sim.S < 60f || (place == PlaceKind.Canyon && !_sim.Gliding)) yield return null;
+                yield return new WaitForSeconds(1.2f);
+                for (int i = 0; !_sim.Over && i < 4; i++)
+                {
+                    PutBump();
+                    yield return new WaitForSeconds(0.8f);
+                    if (!_sim.Over) yield return Shot($"40-{place}-hit{i}");
+                }
+                yield return Over("40-" + place + "-caught");
+            }
+            // A crash in the air.
+            _game.StartRun();
+            while (!_sim.Gliding) yield return null;
+            yield return new WaitForSeconds(1.5f);
+            _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Block, S = _sim.S + 8f, X = _sim.X, HalfWidth = 5f, HalfLength = 0.5f, Bottom = -99f, Top = 99f });
+            while (!_sim.Over) yield return null;
+            yield return Over("40-air-crash");
+            Application.Quit();
+        }
+
+        void PutBump() => _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Bump, S = _sim.S + 3f, X = _sim.X, HalfWidth = 2f, HalfLength = 0.5f, Bottom = -9f, Top = 9f });
 
         IEnumerator Fail()
         {

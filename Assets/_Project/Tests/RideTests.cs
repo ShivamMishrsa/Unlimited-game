@@ -16,10 +16,17 @@ namespace Slidventure.Tests
             return sim;
         }
 
+        static RunSimulation NewRunIn(PlaceKind place, int seed = 1)
+        {
+            var sim = new RunSimulation();
+            sim.Reset(seed, 0, place);
+            return sim;
+        }
+
         /// <summary>A run with an empty slope, so one obstacle at a time can be tested.</summary>
         static RunSimulation EmptyRun(params TrackItem[] items)
         {
-            var sim = NewRun();
+            var sim = NewRunIn(PlaceKind.Snow);
             sim.Course.Items.Clear();
             sim.Course.Items.AddRange(items);
             return sim;
@@ -71,7 +78,7 @@ namespace Slidventure.Tests
         {
             var course = new CourseGenerator();
             course.Reset(3);
-            course.ExtendTo(5000f);
+            course.ExtendTo(9000f);
             foreach (ItemKind kind in System.Enum.GetValues(typeof(ItemKind)))
                 Assert.IsTrue(course.Items.Any(i => i.Kind == kind), kind + " is missing");
         }
@@ -329,6 +336,246 @@ namespace Slidventure.Tests
                     sim.Events.Clear();
                 }
             }
+        }
+
+        // ---- Stage 2: tube, kite and the links between rides ----
+
+        [Test]
+        public void EveryPlaceCanStartARunAndIsRideable()
+        {
+            foreach (PlaceKind place in System.Enum.GetValues(typeof(PlaceKind)))
+                for (int seed = 0; seed < 40; seed++)
+                {
+                    var sim = NewRunIn(place, seed);
+                    var bot = new AutoRider { DoTricks = seed % 2 == 0 };
+                    Assert.AreEqual(place, sim.Span.Place);
+                    Assert.IsTrue(sim.Grounded);
+                    while (!sim.Over && sim.S < 2500f)
+                    {
+                        bot.Drive(sim);
+                        sim.Step(Dt);
+                        Assert.AreEqual(0, sim.SmallHits, $"{place} seed {seed}: hit at {sim.S:0} m on {sim.Ride}");
+                    }
+                    Assert.AreEqual(RunEnd.None, sim.End, $"{place} seed {seed}: ended at {sim.S:0} m on {sim.Ride}");
+                }
+        }
+
+        [Test]
+        public void PlacesNeverRepeatAndAllRidesAppear()
+        {
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var course = new CourseGenerator();
+                course.Reset(seed);
+                course.ExtendTo(12000f);
+                PlaceKind? last = null;
+                foreach (var span in course.Spans)
+                {
+                    if (!span.NewPlace) { Assert.AreEqual(last, span.Place); continue; }
+                    Assert.AreNotEqual(last, span.Place, "seed " + seed);
+                    last = span.Place;
+                }
+                foreach (RideKind ride in System.Enum.GetValues(typeof(RideKind)))
+                    Assert.IsTrue(course.Spans.Any(s => s.Ride == ride), $"seed {seed} has no {ride}");
+                for (int i = 1; i < course.Spans.Count; i++) Assert.AreEqual(course.Spans[i - 1].End, course.Spans[i].Start);
+            }
+        }
+
+        [Test]
+        public void FirstPlaceIsRandom()
+        {
+            var seen = new System.Collections.Generic.HashSet<PlaceKind>();
+            for (int seed = 0; seed < 30; seed++) { var c = new CourseGenerator(); c.Reset(seed); seen.Add(c.Spans[0].Place); }
+            Assert.AreEqual(3, seen.Count);
+        }
+
+        [Test]
+        public void LinksBetweenRidesHaveNoObstacles()
+        {
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var course = new CourseGenerator();
+                course.Reset(seed);
+                course.ExtendTo(9000f);
+                foreach (var span in course.Spans.Skip(1))
+                {
+                    float v = Tuning.SpeedAt(span.Start);
+                    foreach (var it in course.Items.Where(i => i.IsObstacle))
+                        Assert.IsFalse(it.S + it.HalfLength > span.Start - v * 0.9f && it.S - it.HalfLength < span.Start + v * 1.2f,
+                            $"seed {seed}: {it.Kind} at {it.S:0}, link at {span.Start:0}");
+                }
+            }
+        }
+
+        static RunSimulation EmptyGlide(out float start, params ItemKind[] kinds)
+        {
+            var sim = NewRunIn(PlaceKind.Canyon);
+            start = sim.Span.End;
+            sim.Course.Items.RemoveAll(i => i.Kind != ItemKind.Launch);
+            while (!sim.Gliding) sim.Step(Dt);
+            sim.Course.Items.Clear();
+            for (int i = 0; i < 45; i++) sim.Step(Dt);
+            sim.Course.Items.Clear();
+            sim.Events.Clear();
+            return sim;
+        }
+
+        [Test]
+        public void LaunchOpensTheKiteWhichSettlesAtCruisingHeight()
+        {
+            var sim = EmptyGlide(out _);
+            Assert.AreEqual(RideKind.Kite, sim.Ride);
+            for (int i = 0; i < 30; i++) sim.Step(Dt);
+            Assert.AreEqual(Tuning.KiteCruise, sim.H, 0.15f);
+            Assert.IsFalse(sim.Grounded);
+        }
+
+        [Test]
+        public void KiteRisesDivesAndComesBack()
+        {
+            var sim = EmptyGlide(out _);
+            sim.Jump();
+            for (int i = 0; i < 40; i++) sim.Step(Dt);
+            Assert.Greater(sim.H, Tuning.WallTop + 0.3f);
+            for (int i = 0; i < 70; i++) sim.Step(Dt);
+            Assert.AreEqual(Tuning.KiteCruise, sim.H, 0.3f);
+            sim.Tuck();
+            for (int i = 0; i < 40; i++) sim.Step(Dt);
+            Assert.Less(sim.H + Tuning.StandHeight, Tuning.ArchBottom - 0.2f);
+        }
+
+        [Test]
+        public void KiteHitsArchAndWallWhenNothingIsDone()
+        {
+            var arch = EmptyGlide(out _);
+            arch.Course.Items.Add(new TrackItem { Kind = ItemKind.LowBar, S = arch.S + 20f, HalfWidth = 20f, HalfLength = 0.35f, Bottom = Tuning.ArchBottom, Top = 99f });
+            Ride(arch, arch.S + 40f);
+            Assert.AreEqual(RunEnd.Crashed, arch.End);
+            var wall = EmptyGlide(out _);
+            wall.Course.Items.Add(new TrackItem { Kind = ItemKind.Wall, S = wall.S + 20f, HalfWidth = 20f, HalfLength = 0.5f, Bottom = -99f, Top = Tuning.WallTop });
+            Ride(wall, wall.S + 40f);
+            Assert.AreEqual(RunEnd.Crashed, wall.End);
+        }
+
+        [Test]
+        public void KiteLandsAndBecomesAnotherRide()
+        {
+            var sim = NewRunIn(PlaceKind.Canyon);
+            var bot = new AutoRider();
+            while (!sim.Gliding) { bot.Drive(sim); sim.Step(Dt); }
+            while (sim.Gliding) { bot.Drive(sim); sim.Step(Dt); }
+            sim.Events.Clear();
+            for (int i = 0; i < 60; i++) { bot.Drive(sim); sim.Step(Dt); }
+            Assert.IsTrue(sim.Grounded);
+            Assert.AreEqual(RideKind.Sled, sim.Ride);
+            Assert.AreEqual(1, Count(sim, RunEventKind.Land));
+            Assert.AreEqual(0, sim.SmallHits);
+        }
+
+        [Test]
+        public void OneTrickPerRiseInTheAir()
+        {
+            var sim = EmptyGlide(out _);
+            for (int i = 0; i < 90; i++) { sim.Trick(); sim.Step(Dt); }
+            Assert.AreEqual(1, sim.Tricks);
+            sim.Jump();
+            sim.Step(Dt);
+            for (int i = 0; i < 90; i++) { sim.Trick(); sim.Step(Dt); }
+            Assert.AreEqual(2, sim.Tricks);
+        }
+
+        [Test]
+        public void TubeDriftsFurtherAndBouncesOffTheBank()
+        {
+            float Overshoot(PlaceKind place)
+            {
+                var sim = NewRunIn(place);
+                sim.Course.Items.Clear();
+                sim.TargetX = 2f;
+                float top = 0f;
+                for (int i = 0; i < 120; i++) { sim.Step(Dt); top = Mathf.Max(top, sim.X); }
+                return top - 2f;
+            }
+            Assert.Greater(Overshoot(PlaceKind.River), Overshoot(PlaceKind.Snow) + 0.05f);
+
+            var tube = NewRunIn(PlaceKind.River);
+            tube.Course.Items.Clear();
+            tube.TargetX = Tuning.HalfWidth;
+            for (int i = 0; i < 150; i++) tube.Step(Dt);
+            Assert.GreaterOrEqual(Count(tube, RunEventKind.Bounce), 1);
+        }
+
+        [Test]
+        public void TubeScrapeBouncesWithoutAPenalty()
+        {
+            var sim = NewRunIn(PlaceKind.River);
+            sim.Course.Items.Clear();
+            sim.Course.Items.Add(Block(20f, 0.8f));
+            Ride(sim, 40f);
+            Assert.IsFalse(sim.Over);
+            Assert.AreEqual(0, sim.SmallHits);
+            Assert.GreaterOrEqual(Count(sim, RunEventKind.Bounce), 1);
+        }
+
+        /// <summary>Knows what to do, but aims badly, reacts early or late, and sometimes forgets.</summary>
+        sealed class SloppyRider
+        {
+            readonly System.Random _rng;
+            float _row = -1f, _aim, _late;
+            bool _forgets, _done;
+            public SloppyRider(int seed) { _rng = new System.Random(seed); }
+
+            float Bell() { float t = 0f; for (int i = 0; i < 6; i++) t += (float)_rng.NextDouble(); return (t - 3f) / 0.707f; }
+
+            public void Drive(RunSimulation sim)
+            {
+                foreach (var row in sim.Course.Rows)
+                {
+                    if (sim.S > row.S + row.HalfLength + 0.6f) continue;
+                    if (row.S != _row) { _row = row.S; _aim = Bell() * 0.6f; _late = Bell() * 0.11f; _forgets = _rng.NextDouble() < 0.03; _done = false; }
+                    sim.TargetX = row.SafeX + _aim;
+                    float start = row.S - row.HalfLength, v = sim.Speed, before = float.NaN;
+                    bool up = row.Kind == RowKind.Gap || row.Kind == RowKind.Wall;
+                    if (up) before = sim.Gliding ? 0.55f : (RideFeel.Of(sim.Ride).JumpAirTime - row.HalfLength * 2f / v) * 0.5f;
+                    else if (row.Kind == RowKind.LowBar) before = sim.Gliding ? 0.55f : 0.3f;
+                    if (!_done && !_forgets && sim.S >= start - v * (before - _late)) { _done = true; if (up) sim.Jump(); else sim.Tuck(); }
+                    return;
+                }
+            }
+        }
+
+        [Test]
+        public void NoRideIsMuchHarderThanTheOthers()
+        {
+            var seconds = new float[3];
+            var ends = new int[3];
+            var hits = new int[3];
+            var lengths = new System.Collections.Generic.List<float>();
+            for (int seed = 0; seed < 600; seed++)
+            {
+                var sim = NewRunIn((PlaceKind)(seed % 3), seed);
+                var rider = new SloppyRider(seed);
+                while (!sim.Over && sim.S < 4000f)
+                {
+                    int ride = (int)sim.Ride, before = sim.SmallHits;
+                    rider.Drive(sim);
+                    sim.Step(Dt);
+                    seconds[ride] += Dt;
+                    hits[ride] += sim.SmallHits - before;
+                    if (sim.Over) ends[ride]++;
+                }
+                lengths.Add(sim.Time);
+            }
+            lengths.Sort();
+            var perMinute = new float[3];
+            string report = $"sloppy rider: median run {lengths[lengths.Count / 2]:0} s, best tenth {lengths[lengths.Count * 9 / 10]:0} s";
+            for (int i = 0; i < 3; i++)
+            {
+                perMinute[i] = ends[i] / seconds[i] * 60f;
+                report += $"; {(RideKind)i} ends/min {perMinute[i]:0.00}, small hits/min {hits[i] / seconds[i] * 60f:0.00}";
+            }
+            TestContext.WriteLine(report);
+            Assert.Less(perMinute.Max() / perMinute.Min(), 2f, report);
         }
 
         [Test]
