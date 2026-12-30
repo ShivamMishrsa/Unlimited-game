@@ -19,6 +19,8 @@ namespace Slidventure.Game
         readonly List<float> _rows = new List<float>();
         readonly List<TrackItem> _gaps = new List<TrackItem>();
         LowPolyMesh[] _trees, _greens, _spires;
+        LowPolyMesh _igloo, _liftPost, _cable;
+        LowPolyMesh[] _gondolas;
         LowPolyMesh _rock, _cabin, _mossRock, _hut, _cactus, _clayRock;
         TrackPath _path;
         CourseGenerator _course;
@@ -32,6 +34,10 @@ namespace Slidventure.Game
             _trees = new[] { Models.PineTree(), Models.PineTree(4f), Models.PineTree(-5f) };
             _rock = new LowPolyMesh().Ball(Vector3.zero, new Vector3(1.2f, 0.9f, 1f), 1, Models.Rock, 0.16f, Models.Snow, 0.4f);
             _cabin = Models.Cabin();
+            _igloo = Models.Igloo();
+            _liftPost = Models.LiftPost();
+            _cable = new LowPolyMesh().Box(Vector3.zero, new Vector3(0.07f, 0.07f, 1f), Models.Navy);
+            _gondolas = new[] { Models.Gondola(0), Models.Gondola(1), Models.Gondola(2) };
             _greens = new[] { PlaceModels.RoundTree(false), PlaceModels.RoundTree(true), PlaceModels.GreenPine() };
             _mossRock = new LowPolyMesh().Ball(Vector3.zero, new Vector3(1.2f, 0.9f, 1f), 1, PlaceModels.Stone, 0.16f, PlaceModels.Grass, 0.5f);
             _hut = Models.Cabin(false);
@@ -102,12 +108,13 @@ namespace Slidventure.Game
             public float S;
             public PlaceKind Place, Other;
             public float Blend;               // how much of Other is mixed in, 0 to 0.5
+            public bool Ice;                  // a frozen lake
             public bool Hole, Open;           // a gap in the track; a glide over the canyon
         }
 
         Ground At(float s)
         {
-            var g = new Ground { S = s, Hole = InGap(s) };
+            var g = new Ground { S = s, Hole = InGap(s), Ice = _course.IsIce(s) };
             Span span = null, near = null;
             float edge = 0f;
             var spans = _course.Spans;
@@ -202,9 +209,17 @@ namespace Slidventure.Game
         void Face(Vector3 a, Vector3 b, Vector3 c, int col, float s, in Ground g, float height)
         {
             float up = Vector3.Cross(b - a, c - a).normalized.y;
-            var color = ColorOf(g.Place, col, s, up, height, g.Open);
+            var color = g.Ice && g.Place == PlaceKind.Snow && col >= 4 && col <= 10 ? IceColor(col, s) : ColorOf(g.Place, col, s, up, height, g.Open);
             if (g.Blend > 0f) color = Color32.Lerp(color, ColorOf(g.Other, col, s, up, height, g.Open), g.Blend);
             _build.Tri(a, b, c, color);
+        }
+
+        /// <summary>Blue ice with bright scratches and a few darker, deeper spots.</summary>
+        static Color32 IceColor(int col, float s)
+        {
+            if (col == 4 || col == 10) return Models.C(0xD8F1FD);
+            int hash = ((int)Mathf.Floor(s / RowStep) * 73856093 ^ col * 19349663) & 15;
+            return hash == 0 ? Models.C(0xC4EEFE, 200) : hash == 1 ? Models.C(0x79CBF0, 215) : (hash & 1) == 0 ? Models.C(0x90D8F6, 205) : Models.C(0x8AD4F5, 205);
         }
 
         static Color32 ColorOf(PlaceKind place, int col, float s, float up, float height, bool open)
@@ -261,6 +276,7 @@ namespace Slidventure.Game
             if (place == PlaceKind.Canyon) return CanyonHeight(x, s, col, false);
             float ax = Mathf.Abs(x), side = x < 0 ? -1f : 1f;
             bool river = place == PlaceKind.River;
+            if (ax < 8f && !river && _course.IsIce(s)) return 0.14f;
             if (ax < 8f) return river ? 0.55f + 0.2f * Noise(s * 0.21f + col * 7f) : 0.75f + 0.35f * Noise(s * 0.21f + col * 7f);
             // Hills on one side and sometimes an open valley on the other.
             float open = Mathf.PerlinNoise(s / 170f + _seed, side * 7.7f + 20f) * 2.3f - 0.75f;
@@ -304,7 +320,9 @@ namespace Slidventure.Game
             float cabinS = R(s0 + 8f, s1 - 8f);
             var home = At(cabinS);
             if (home.Place == PlaceKind.Canyon || home.Blend > 0f || NearGap(cabinS, 5f)) cabinSide = 0;
-            if (cabinSide != 0) Put(home.Place == PlaceKind.River ? _hut : _cabin, cabinS, 13.5f * cabinSide, R(-25f, 25f) - 60f * cabinSide, 1.15f, -0.5f);
+            if (cabinSide != 0) Put(home.Place == PlaceKind.River ? _hut : (index * 31 + (int)_seed) % 3 == 0 ? _igloo : _cabin, cabinS, 13.5f * cabinSide, R(-25f, 25f) - 60f * cabinSide, 1.15f, -0.5f);
+
+            AddLift(index, s0, origin);
 
             for (int i = 0; i < 24; i++)
             {
@@ -314,6 +332,7 @@ namespace Slidventure.Game
                 if (NearGap(s, 1.5f) || NearCliff(s) || (cabinSide == side && Mathf.Abs(s - cabinS) < 6f && Mathf.Abs(x) < 19f)) continue;
                 var g = At(s);
                 var place = size < g.Blend ? g.Other : g.Place;
+                if (place == PlaceKind.Snow && x > 13f && x < 19f && Lift(index)) continue;
                 bool rock = i % 6 == 5;
                 if (place == PlaceKind.Canyon)
                 {
@@ -335,6 +354,37 @@ namespace Slidventure.Game
                 var rot = Quaternion.LookRotation(Vector3.ProjectOnPlane(f.Fwd, Vector3.up)) * Quaternion.Euler(0, turn, 0);
                 _build.Append(model, Matrix4x4.TRS(pos, rot, Vector3.one * scale));
             }
+        }
+
+        /// <summary>The ski lift runs beside the slope for a while, then turns away.</summary>
+        bool Lift(int index)
+        {
+            float s = index * Length + 20f;
+            if (s < 0f || Mathf.PerlinNoise(index * 0.17f + _seed, 3.3f) < 0.47f) return false;
+            var g = At(s);
+            return g.Place == PlaceKind.Snow && g.Blend <= 0f && !g.Open;
+        }
+
+        void AddLift(int index, float s0, Vector3 origin)
+        {
+            if (!Lift(index)) return;
+            const float x = 16f;
+            var here = Post(s0 + 20f);
+            _build.Append(_liftPost, Matrix4x4.TRS(here, Turn(s0 + 20f), Vector3.one));
+            if (!Lift(index - 1)) return;
+            var before = Post(s0 - 20f);
+            for (int k = -1; k <= 1; k += 2)
+            {
+                Vector3 up = Vector3.up * (Models.LiftHeight - 0.05f);
+                Vector3 a = before + up + Turn(s0 - 20f) * new Vector3(1.6f * k, 0, 0), b = here + up + Turn(s0 + 20f) * new Vector3(1.6f * k, 0, 0), sag = Vector3.down * 0.7f, mid = (a + b) * 0.5f + sag;
+                Cable(a, mid);
+                Cable(mid, b);
+                _build.Append(_gondolas[((index * 2 + k) % 3 + 3) % 3], Matrix4x4.TRS(mid, Turn(s0), Vector3.one * 1.1f));
+            }
+
+            Vector3 Post(float s) => _path.At(s).Point(x, SurfaceHeight(x, s)) - origin;
+            Quaternion Turn(float s) => Quaternion.LookRotation(Vector3.ProjectOnPlane(_path.At(s).Fwd, Vector3.up));
+            void Cable(Vector3 a, Vector3 b) => _build.Append(_cable, Matrix4x4.TRS((a + b) * 0.5f, Quaternion.LookRotation(b - a), new Vector3(1, 1, (b - a).magnitude)));
         }
 
         bool NearCliff(float s)

@@ -6,7 +6,7 @@ namespace Slidventure.Game
     public sealed class ChaseCamera : MonoBehaviour
     {
         Camera _cam;
-        float _x, _h, _near, _air, _shake, _intro, _fov = 60f;
+        float _x, _h, _near, _air, _shake, _intro, _big, _fov = 60f;
         Transform _mountains;
 
         public Camera Camera => _cam;
@@ -40,7 +40,7 @@ namespace Slidventure.Game
             }
         }
 
-        public void Restart(bool intro) { _x = _h = _near = _shake = _air = 0f; _intro = intro ? 1f : 0f; }
+        public void Restart(bool intro) { _x = _h = _near = _shake = _air = _big = 0f; _intro = intro ? 1f : 0f; }
 
         public void Shake(float amount) => _shake = Mathf.Max(_shake, amount);
 
@@ -58,6 +58,12 @@ namespace Slidventure.Game
             float fast = Mathf.InverseLerp(Tuning.StartSpeed, Tuning.TopSpeed, sim.Speed);
 
             float back = Mathf.Lerp(6.4f, 11.6f, _near), up = Mathf.Lerp(Mathf.Lerp(3.5f, 2.35f, air), Mathf.Lerp(9.2f, 6.5f, air), _near), ahead = Mathf.Lerp(9f, 5.5f, _near);
+            _big = Mathf.MoveTowards(_big, sim.Has(PowerKind.Giant) && !sim.Over ? 1f : 0f, dt * 2f);
+            float large = Mathf.SmoothStep(0f, 1f, _big);
+            back += large * 2.6f; up += large * 1.5f;
+            // Look over a big snowball or wave, never through it.
+            float over = _near * (1f - air) * Mathf.Max(0f, DangerView.RadiusAt(sim.S) - 1.5f);
+            back += over * 0.9f; up += over * 3.6f;
             var f = path.At(sim.S);
             var fb = path.At(sim.S - back * 0.5f);
             // Half of the bend behind keeps the slope centred in curves.

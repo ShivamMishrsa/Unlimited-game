@@ -9,11 +9,14 @@ namespace Slidventure.Game
         Transform _ball, _wave, _storm;
         readonly float[] _out = new float[3];
         float _x, _roll, _gap, _overTime, _under;
+        Material _material;
+        float _frozen;
         public float Radius { get; private set; }
         public Vector3 Contact { get; private set; }
 
-        public void Init(Material material)
+        public void Init(Material shared)
         {
+            var material = _material = new Material(shared);
             var m = new LowPolyMesh();
             m.Ball(Vector3.zero, Vector3.one, 2, Models.Snow, 0.045f);
             // Things it has picked up on the way.
@@ -43,15 +46,19 @@ namespace Slidventure.Game
             return t;
         }
 
+        /// <summary>It grows as it rolls.</summary>
+        public static float RadiusAt(float s) => Mathf.Lerp(1.25f, 2.6f, Mathf.Sqrt(Mathf.Clamp01(s / 3000f)));
+
         public void Restart(PlaceKind place)
         {
             for (int i = 0; i < 3; i++) _out[i] = i == (int)place ? 1f : 0f;
-            _x = 0f; _roll = 0f; _gap = Tuning.DangerStart; _overTime = 0f; _under = 0f;
+            _x = 0f; _roll = 0f; _gap = Tuning.DangerStart; _overTime = 0f; _under = 0f; _frozen = 0f;
+            _material.SetColor("_Glow", Color.clear);
         }
 
         public void Follow(RunSimulation sim, TrackPath path, float dt)
         {
-            Radius = Mathf.Lerp(1.6f, 2.3f, Mathf.Clamp01(sim.S / 2500f));
+            Radius = RadiusAt(sim.S);
             float speed = sim.Speed;
             if (!sim.Over) _gap = sim.DangerDistance;
             else
@@ -62,6 +69,10 @@ namespace Slidventure.Game
                 if (sim.End == RunEnd.Fell) speed = Mathf.Min(speed, Mathf.Max(0f, (_gap - 2f) * 5f));
                 _gap -= speed * dt;
             }
+            // Frozen: pale blue, and it stops turning.
+            float frost = Mathf.MoveTowards(_frozen, sim.Has(PowerKind.Freeze) ? 1f : 0f, dt * 3f);
+            if (frost != _frozen) { _frozen = frost; _material.SetColor("_Glow", new Color(0.32f, 0.75f, 1f, 0.72f * frost)); }
+            speed *= 1f - _frozen;
             _x = Mathf.Lerp(_x, sim.X * 0.85f, 1f - Mathf.Exp(-3.5f * dt));
             float s = sim.S - Radius - 0.5f - _gap * 0.55f;
             var f = path.At(s);

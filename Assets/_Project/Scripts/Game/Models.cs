@@ -213,6 +213,93 @@ namespace Slidventure.Game
             return m;
         }
 
+        /// <summary>A blue gem, worth several coins.</summary>
+        public static LowPolyMesh Gem()
+        {
+            var m = new LowPolyMesh();
+            Color32 light = C(0x8FF0FF, 70), mid = C(0x2FB6F5, 90), deep = C(0x1673D6, 120);
+            const int n = 6;
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 P(float r, float y, int k) { float a = k / (float)n * Mathf.PI * 2f; return new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r); }
+                Vector3 a0 = P(0.24f, 0.36f, i), a1 = P(0.24f, 0.36f, i + 1), b0 = P(0.42f, 0.14f, i), b1 = P(0.42f, 0.14f, i + 1);
+                m.Tri(new Vector3(0, 0.36f, 0), a1, a0, light);
+                m.Quad(b0, a0, a1, b1, i % 2 == 0 ? mid : light);
+                m.Tri(new Vector3(0, -0.46f, 0), b0, b1, i % 2 == 0 ? deep : mid);
+            }
+            return m;
+        }
+
+        /// <summary>Half of a short piece of ice tunnel; k = 0 is the left half. The top stays open enough to see the rider.</summary>
+        public static LowPolyMesh Rail(int k)
+        {
+            float half = Slidventure.Core.CourseGenerator.RailHalf, to = Slidventure.Core.Tuning.TunnelRail * (k == 0 ? 1f : -1f), out01 = k == 0 ? -1f : 1f;
+            var m = new LowPolyMesh();
+            Color32 a = C(0xA9E4FA), b = C(0x7CCBEF);
+            for (int i = 0; i < 2; i++)
+                m.Box(new Vector3(0, 0.75f + (i % 2) * 0.12f, half * (i - 0.5f)), new Vector3(0.6f, 1.6f + (i % 2) * 0.24f, half + 0.02f), i == 0 ? a : b, 0.8f);
+            m.Box(new Vector3(0, 1.72f, 0), new Vector3(0.62f, 0.16f, half * 2f), Snow, 0.8f);
+            m.Ball(new Vector3(0.42f * out01, 0f, 0f), new Vector3(0.5f, 0.55f, half * 0.95f), 1, Snow, 0.08f);
+            // A rib that meets the other half in the middle.
+            Vector2[] arch = { new Vector2(0, 1.7f), new Vector2(0.12f, 2.6f), new Vector2(0.55f, 3.3f), new Vector2(1f, 3.6f) };
+            for (int i = 0; i + 1 < arch.Length; i++)
+            {
+                Vector3 p = new Vector3(arch[i].x * to, arch[i].y, -half + 0.2f), q = new Vector3(arch[i + 1].x * to, arch[i + 1].y, -half + 0.2f), d = q - p;
+                m.Place((p + q) * 0.5f, new Vector3(0, 0, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg));
+                m.Box(Vector3.zero, new Vector3(d.magnitude + 0.12f, 0.3f, 0.36f), i % 2 == 0 ? Purple : Yellow);
+            }
+            m.Place(Vector3.zero);
+            return m;
+        }
+
+        /// <summary>A hole in the ice with broken pieces around it.</summary>
+        public static LowPolyMesh IceHole()
+        {
+            var m = new LowPolyMesh();
+            m.Cone(new Vector3(0, 0f, 0), 0.62f, 0.6f, 0.03f, 8, IceDeep, IceDark);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i * 60f;
+                m.Place(Quaternion.Euler(0, a, 0) * new Vector3(0, 0.1f, 0.62f), new Vector3(-38f + i % 3 * 14f, a, i * 9f % 20f - 10f));
+                m.Box(Vector3.zero, new Vector3(0.52f, 0.12f, 0.4f), i % 2 == 0 ? C(0xC9F0FF) : Ice);
+            }
+            return m.Place(Vector3.zero);
+        }
+
+        public static LowPolyMesh Igloo()
+        {
+            var m = new LowPolyMesh();
+            m.Ball(Vector3.zero, new Vector3(2.4f, 2.1f, 2.4f), 2, C(0xE6F2FF));
+            for (int i = 0; i < 3; i++) m.Cone(new Vector3(0, 0.45f + i * 0.6f, 0), 2.38f - i * 0.28f, 2.32f - i * 0.3f, 0.07f, 14, C(0xB4D4F2), C(0xB4D4F2));
+            m.Box(new Vector3(0, 0.55f, -2.4f), new Vector3(1.7f, 1.6f, 1.2f), Snow, 0.85f);
+            m.Box(new Vector3(0, 0.5f, -3.01f), new Vector3(1f, 1.1f, 0.06f), C(0xFFD35C, 20), 0.75f);
+            return m;
+        }
+
+        /// <summary>A ski lift post. The cable hangs at the ends of the arm.</summary>
+        public static LowPolyMesh LiftPost()
+        {
+            var m = new LowPolyMesh();
+            m.Cone(new Vector3(0, -2f, 0), 0.34f, 0.2f, LiftHeight + 2f, 7, RockDark);
+            m.Box(new Vector3(0, LiftHeight, 0), new Vector3(3.4f, 0.26f, 0.4f), Red);
+            for (int k = -1; k <= 1; k += 2) m.Box(new Vector3(1.6f * k, LiftHeight - 0.16f, 0), new Vector3(0.2f, 0.3f, 1.1f), Navy);
+            m.Ball(new Vector3(0, LiftHeight + 0.2f, 0), new Vector3(0.5f, 0.2f, 0.4f), 1, Snow);
+            return m;
+        }
+
+        public const float LiftHeight = 8.5f;
+
+        public static LowPolyMesh Gondola(int hue)
+        {
+            var c = hue == 0 ? Red : hue == 1 ? Yellow : Purple;
+            var m = new LowPolyMesh();
+            m.Box(new Vector3(0, -0.6f, 0), new Vector3(0.08f, 1.2f, 0.08f), Navy);
+            m.Box(new Vector3(0, -2f, 0), new Vector3(1.35f, 1.5f, 1.7f), c, 0.85f);
+            m.Box(new Vector3(0, -1.85f, 0), new Vector3(1.38f, 0.6f, 1.4f), C(0x9FE6FA, 120), 0.95f);
+            m.Box(new Vector3(0, -1.22f, 0), new Vector3(1.3f, 0.14f, 1.6f), Snow, 0.9f);
+            return m;
+        }
+
         public static LowPolyMesh BestFlag()
         {
             var m = new LowPolyMesh();

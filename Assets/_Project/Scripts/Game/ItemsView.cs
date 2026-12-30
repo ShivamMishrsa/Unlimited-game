@@ -66,11 +66,14 @@ namespace Slidventure.Game
             int place = (int)it.Place;
             switch (it.Kind)
             {
-                case ItemKind.Bump: variant = air ? it.Variant % 2 : it.Variant % 4; break;
+                case ItemKind.Bump: variant = air ? it.Variant % 2 : it.Variant == 4 ? 4 : it.Variant % 4; break;
+                case ItemKind.Rail: variant = it.Variant % 2; place = 0; air = false; break;
+                case ItemKind.Power: variant = it.Variant % Powers.Count; place = 0; air = false; break;
                 case ItemKind.Block: variant = it.Variant % 4; break;
                 case ItemKind.Moving: variant = air ? it.Variant % 2 : 0; if (!air) place = 0; break;
                 case ItemKind.Launch: variant = it.Variant; place = 0; air = false; break;
-                case ItemKind.Coin: case ItemKind.Ramp: case ItemKind.Gap: place = 0; air = false; break;
+                case ItemKind.Coin: variant = Mathf.Min(it.Variant, 1); place = 0; air = false; break;
+                case ItemKind.Ramp: case ItemKind.Gap: place = 0; air = false; break;
                 case ItemKind.Wall: air = true; place = 0; break;
             }
             return ((int)it.Kind * 10 + place) * 2 * 10 + (air ? 10 : 0) + variant;
@@ -83,19 +86,21 @@ namespace Slidventure.Game
             switch (it.Kind)
             {
                 case ItemKind.Bump:
-                    return air ? PlaceModels.Bird(v % 2) : snow ? Models.Bump(v % 4) : river ? PlaceModels.RiverBump(v % 4) : PlaceModels.CanyonBump(v % 4);
+                    return air ? PlaceModels.Bird(v % 2) : snow && v == 4 ? Models.IceHole() : snow ? Models.Bump(v % 4) : river ? PlaceModels.RiverBump(v % 4) : PlaceModels.CanyonBump(v % 4);
                 case ItemKind.Block:
                     if (air) return PlaceModels.Spire(-40f, 13f, 0.88f, v % 4 + 1, true);
                     if (river) return PlaceModels.RiverBlock(v % 4);
                     if (!snow) return PlaceModels.CanyonBlock(v % 4);
                     return v % 4 == 0 ? Models.PineTree() : v % 4 == 1 ? Models.Boulder() : v % 4 == 2 ? Models.Snowman() : Models.LogPile();
                 case ItemKind.LowBar: return air ? PlaceModels.Arch() : Models.LowBar(snow);
+                case ItemKind.Rail: return Models.Rail(v % 2);
+                case ItemKind.Power: return PowerIcons.Pickup((PowerKind)(v % Powers.Count));
                 case ItemKind.Wall: return PlaceModels.Wall();
                 case ItemKind.Gap: return Models.GapFlags();
                 case ItemKind.Moving: return air ? PlaceModels.Balloon(v % 2) : Models.RollingLog();
                 case ItemKind.Ramp: return Models.Ramp(1.35f, Tuning.RampLength, Tuning.RampHeight);
                 case ItemKind.Launch: return PlaceModels.Launch((RideKind)(v / 3), (PlaceKind)(v % 3));
-                case ItemKind.Coin: return Models.Coin();
+                case ItemKind.Coin: return v > 0 ? Models.Gem() : Models.Coin();
                 default: return air ? PlaceModels.WindRing() : river ? PlaceModels.RiverOrb() : Models.Orb();
             }
         }
@@ -109,7 +114,7 @@ namespace Slidventure.Game
             {
                 var v = _live[i];
                 var it = v.Item;
-                bool taken = it.Used && (it.Kind == ItemKind.Coin || it.Kind == ItemKind.Orb);
+                bool taken = it.Smashed || (it.Used && it.Kind >= ItemKind.Coin);
                 if (taken || it.S < s - 25f)
                 {
                     _shown.Remove(it);
@@ -118,7 +123,18 @@ namespace Slidventure.Game
                     _live.RemoveAt(_live.Count - 1);
                     continue;
                 }
-                if (it.Kind == ItemKind.Coin) v.T.rotation = v.Rot * Quaternion.Euler(0, time * 170f + it.S * 14f, 0);
+                if (it.Kind == ItemKind.Coin)
+                {
+                    v.T.rotation = v.Rot * Quaternion.Euler(0, time * 170f + it.S * 14f, 0);
+                    // Pulled by the magnet.
+                    if (it.X != v.LastX) { v.LastX = it.X; v.T.position = _path.At(it.S).Point(it.X, it.H); }
+                }
+                else if (it.Kind == ItemKind.Power)
+                {
+                    var f = _path.At(it.S);
+                    v.T.SetPositionAndRotation(f.Point(it.X, it.H + Mathf.Sin(time * 3f) * 0.12f), v.Rot * Quaternion.Euler(0, Mathf.Sin(time * 2.2f) * 35f, 0));
+                    v.T.localScale = Vector3.one * (1.1f + 0.06f * Mathf.Sin(time * 6f));
+                }
                 else if (it.Kind == ItemKind.Orb)
                 {
                     v.T.rotation = v.Rot * Quaternion.Euler(0, Mathf.Sin(time * 2f) * 25f, time * 90f);

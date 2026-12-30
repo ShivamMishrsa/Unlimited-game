@@ -6,7 +6,12 @@ namespace Slidventure.Game
     /// <summary>Kai on the sled: leaning, tucking, jumping, tricks and the tumble at the end.</summary>
     public sealed class RiderView : MonoBehaviour
     {
-        Transform _lean, _body, _head, _armL, _armR, _sled, _tube, _glider;
+        Transform _lean, _body, _head, _armL, _armR, _sled, _tube, _glider, _goggles, _eyes, _stars, _shield, _magnet, _rocket;
+        Material _material;
+        float _size, _shieldOut, _magnetOut, _rocketOut, _cheer, _push, _goggleDown;
+        bool _ghost;
+        /// <summary>On the title screen Kai looks at the player and waves.</summary>
+        public bool Waiting;
         readonly Transform[] _scarf = new Transform[4];
         TrailRenderer[] _tracks;
         float _roll, _pitch, _tuck, _squash, _yaw, _endTime, _h, _sledOut, _tubeOut, _kiteOut, _tubeSpin;
@@ -18,8 +23,9 @@ namespace Slidventure.Game
         bool _landed;
         public Vector3 Feet { get; private set; }
 
-        public void Init(Material material, Material trackMaterial)
+        public void Init(Material shared, Material trackMaterial)
         {
+            var material = _material = new Material(shared);
             _lean = Pivot("Lean", transform, Vector3.zero);
             _sled = Part("Sled", _lean, Vector3.zero, Sled(), material);
             _tube = Part("Tube", _lean, Vector3.zero, PlaceModels.Tube(), material);
@@ -28,6 +34,14 @@ namespace Slidventure.Game
             _head = Part("Head", _body, new Vector3(0, 0.66f, 0.02f), Head(), material);
             _armL = Part("Arm L", _body, new Vector3(-0.27f, 0.5f, 0.02f), Arm(), material);
             _armR = Part("Arm R", _body, new Vector3(0.27f, 0.5f, 0.02f), Arm(), material);
+            _goggles = Part("Goggles", _head, Vector3.zero, Goggles(), material);
+            _eyes = Part("Eyes", _head, new Vector3(0, 0.22f, 0), Eyes(), material);
+            _stars = Part("Stars", _head, new Vector3(0, 0.75f, 0), Stars(), material);
+            var plates = new LowPolyMesh();
+            for (int i = 0; i < 3; i++) plates.Append(PowerIcons.Badge(PowerKind.Shield, 0.25f), Matrix4x4.TRS(Quaternion.Euler(0, i * 120f, 0) * new Vector3(0, 0, -1.05f), Quaternion.Euler(0, i * 120f, 0), Vector3.one));
+            _shield = Part("Shield", transform, new Vector3(0, 0.8f, 0), plates, material);
+            _magnet = Part("Magnet", transform, new Vector3(0, 2.05f, 0), RedMagnet(), material);
+            _rocket = Part("Rocket", _body, new Vector3(0, 0.3f, -0.45f), RocketPack(), material);
             Transform parent = _body;
             for (int i = 0; i < _scarf.Length; i++)
             {
@@ -108,15 +122,90 @@ namespace Slidventure.Game
         static LowPolyMesh Head()
         {
             var m = new LowPolyMesh();
-            m.Ball(new Vector3(0, 0.2f, 0), new Vector3(0.25f, 0.24f, 0.25f), 1, Models.Skin);
+            m.Ball(new Vector3(0, 0.2f, 0), new Vector3(0.25f, 0.24f, 0.25f), 1, Models.C(0xF2B58A, 150));
             m.Ball(new Vector3(0, 0.17f, -0.05f), new Vector3(0.262f, 0.235f, 0.235f), 1, Models.C(0x5A3320));
             m.Cone(new Vector3(0, 0.23f, -0.01f), 0.285f, 0.275f, 0.1f, 9, Models.White);
             m.Cone(new Vector3(0, 0.32f, -0.01f), 0.265f, 0.15f, 0.16f, 9, Models.Orange);
             m.Cone(new Vector3(0, 0.48f, -0.01f), 0.15f, 0.03f, 0.07f, 9, Models.Orange);
             m.Ball(new Vector3(0, 0.6f, -0.01f), Vector3.one * 0.1f, 1, Models.White);
-            m.Box(new Vector3(0, 0.2f, 0.2f), new Vector3(0.36f, 0.13f, 0.12f), Models.Navy);
-            m.Box(new Vector3(0, 0.2f, 0.255f), new Vector3(0.29f, 0.09f, 0.04f), Models.C(0x6FE3F5, 90));
+            // Nose, rosy cheeks and a smile.
+            m.Ball(new Vector3(0, 0.155f, 0.25f), Vector3.one * 0.042f, 1, Models.C(0xE59A70));
+            for (int k = -1; k <= 1; k += 2)
+            {
+                m.Box(new Vector3(0.145f * k, 0.125f, 0.19f), new Vector3(0.07f, 0.045f, 0.03f), Models.C(0xF08A7A));
+                m.Box(new Vector3(0.064f * k, 0.098f, 0.225f), new Vector3(0.026f, 0.034f, 0.04f), Models.C(0x8E2F2A));
+                m.Ball(new Vector3(0.25f * k, 0.18f, 0.02f), new Vector3(0.04f, 0.06f, 0.045f), 1, Models.Skin);
+            }
+            m.Box(new Vector3(0, 0.082f, 0.225f), new Vector3(0.13f, 0.024f, 0.05f), Models.C(0x8E2F2A));
             return m;
+        }
+
+        static LowPolyMesh Goggles()
+        {
+            var m = new LowPolyMesh();
+            m.Box(new Vector3(0, 0, 0.2f), new Vector3(0.38f, 0.15f, 0.13f), Models.Navy);
+            m.Box(new Vector3(0, 0, 0.262f), new Vector3(0.31f, 0.1f, 0.04f), Models.C(0x6FE3F5, 90));
+            m.Box(new Vector3(-0.08f, 0.018f, 0.285f), new Vector3(0.07f, 0.03f, 0.01f), Models.C(0xFFFFFF, 40));
+            m.Cone(new Vector3(0, -0.03f, -0.01f), 0.29f, 0.29f, 0.06f, 9, Models.Navy);
+            return m;
+        }
+
+        static LowPolyMesh Eyes()
+        {
+            var m = new LowPolyMesh();
+            for (int k = -1; k <= 1; k += 2)
+            {
+                m.Ball(new Vector3(0.09f * k, 0, 0.215f), new Vector3(0.036f, 0.055f, 0.03f), 1, Models.C(0x2A1A14));
+                m.Box(new Vector3(0.09f * k + 0.012f, 0.02f, 0.246f), Vector3.one * 0.016f, Models.C(0xFFFFFF, 30));
+            }
+            return m;
+        }
+
+        static LowPolyMesh Stars()
+        {
+            var m = new LowPolyMesh();
+            for (int i = 0; i < 4; i++)
+            {
+                m.Place(Quaternion.Euler(0, i * 90f, 0) * new Vector3(0, 0, 0.42f), new Vector3(0, i * 90f, 45));
+                m.Box(Vector3.zero, new Vector3(0.12f, 0.12f, 0.05f), Models.C(0xFFD23A, 20));
+                m.Place(Quaternion.Euler(0, i * 90f, 0) * new Vector3(0, 0, 0.42f), new Vector3(0, i * 90f, 0));
+                m.Box(Vector3.zero, new Vector3(0.12f, 0.12f, 0.05f), Models.C(0xFFD23A, 20));
+            }
+            return m.Place(Vector3.zero);
+        }
+
+        static LowPolyMesh RedMagnet()
+        {
+            var m = new LowPolyMesh();
+            for (int i = 0; i < 6; i++)
+            {
+                float a = 195f + i * 30f;
+                m.Place(new Vector3(Mathf.Cos(a * Mathf.Deg2Rad) * 0.26f, Mathf.Sin(a * Mathf.Deg2Rad) * 0.26f, 0), new Vector3(0, 0, a + 90f));
+                m.Box(Vector3.zero, new Vector3(0.16f, 0.15f, 0.15f), Models.C(0xE8413C, 170));
+            }
+            m.Place(Vector3.zero);
+            for (int k = -1; k <= 1; k += 2)
+            {
+                m.Box(new Vector3(0.26f * k, 0.08f, 0), new Vector3(0.15f, 0.18f, 0.15f), Models.C(0xE8413C, 170));
+                m.Box(new Vector3(0.26f * k, 0.23f, 0), new Vector3(0.15f, 0.13f, 0.15f), Models.White);
+            }
+            return m;
+        }
+
+        static LowPolyMesh RocketPack()
+        {
+            var m = new LowPolyMesh();
+            for (int k = -1; k <= 1; k += 2)
+            {
+                m.Place(new Vector3(0.17f * k, 0, 0));
+                m.Cone(new Vector3(0, -0.3f, 0), 0.13f, 0.13f, 0.5f, 8, Models.White);
+                m.Cone(new Vector3(0, 0.2f, 0), 0.13f, 0f, 0.22f, 8, Models.Red);
+                m.Cone(new Vector3(0, -0.36f, 0), 0.12f, 0.08f, 0.08f, 8, Models.Navy);
+                m.Place(new Vector3(0.17f * k, -0.36f, 0), new Vector3(180, 0, 0));
+                m.Cone(Vector3.zero, 0.1f, 0f, 0.5f, 6, Models.C(0xFFB020, 0));
+                m.Cone(new Vector3(0, -0.01f, 0), 0.06f, 0f, 0.32f, 6, Models.C(0xFFF3B0, 0));
+            }
+            return m.Place(Vector3.zero);
         }
 
         static LowPolyMesh Arm()
@@ -158,6 +247,9 @@ namespace Slidventure.Game
             _roll = _pitch = _tuck = _squash = _yaw = _h = 0f;
             _endTime = -1f;
             _landed = false;
+            _size = 1f;
+            _shieldOut = _magnetOut = _rocketOut = _cheer = _push = _goggleDown = 0f;
+            transform.localScale = Vector3.one;
             _lean.localPosition = Vector3.zero;
             _lean.localRotation = Quaternion.identity;
             _lean.gameObject.SetActive(true);
@@ -175,11 +267,58 @@ namespace Slidventure.Game
         {
             if (kind == RunEventKind.Land) _squash = 1f;
             else if (kind == RunEventKind.Jump || kind == RunEventKind.RampLaunch) _squash = -0.7f;
+            else if (kind == RunEventKind.NewBest || kind == RunEventKind.PowerUp) _cheer = 0.9f;
             else if (kind == RunEventKind.TrickStart) _trickKind = (_trickKind + 1) % 3;
+        }
+
+        /// <summary>A quick push with both hands at the start.</summary>
+        public void Push() => _push = 0.55f;
+
+        void ShowPowers(RunSimulation sim, float dt)
+        {
+            bool on = !sim.Over;
+            _size = Mathf.MoveTowards(_size, on && sim.Has(PowerKind.Giant) ? 1.9f : 1f, dt * 3.2f);
+            transform.localScale = Vector3.one * _size;
+            bool ghost = on && sim.Has(PowerKind.Ghost), safe = on && sim.Safe;
+            // Blinks while nothing can hurt; the ghost blinks shortly before it ends.
+            bool blink = Mathf.Repeat(sim.Time * 7f, 1f) < 0.5f;
+            bool see = ghost ? sim.PowerLeft(PowerKind.Ghost) > 0.2f || blink : safe && blink;
+            if (see != _ghost)
+            {
+                _ghost = see;
+                if (see) _material.EnableKeyword("_FADE"); else _material.DisableKeyword("_FADE");
+            }
+            _material.SetColor("_Glow", ghost ? new Color(0.72f, 0.82f, 1f, 0.45f) : Color.clear);
+            _shieldOut = Mathf.MoveTowards(_shieldOut, on && sim.HasShield ? 1f : 0f, dt * 5f);
+            _magnetOut = Mathf.MoveTowards(_magnetOut, on && sim.Has(PowerKind.Magnet) ? 1f : 0f, dt * 5f);
+            _rocketOut = Mathf.MoveTowards(_rocketOut, on && sim.Flying ? 1f : 0f, dt * 5f);
+            Scale(_shield, _shieldOut);
+            Scale(_magnet, _magnetOut * 0.78f);
+            Scale(_rocket, _rocketOut);
+            _shield.localRotation = Quaternion.Euler(0, sim.Time * 150f, 0);
+            _magnet.localPosition = new Vector3(0, (sim.Gliding ? 2.6f : 2.05f) + Mathf.Sin(sim.Time * 5f) * 0.06f, 0);
+            _magnet.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(sim.Time * 9f) * 14f);
+            if (_rocketOut > 0f) _rocket.localScale = Vector3.Scale(_rocket.localScale, new Vector3(1, 1f + 0.16f * Mathf.Sin(Time.time * 47f), 1));
+        }
+
+        /// <summary>Goggles up and a friendly face while waiting; goggles down for the ride.</summary>
+        void ShowFace(float dt)
+        {
+            _goggleDown = Waiting ? 0f : Mathf.MoveTowards(_goggleDown, 1f, dt * 3.5f);
+            float k = Mathf.SmoothStep(0f, 1f, _goggleDown);
+            _goggles.localPosition = Vector3.Lerp(new Vector3(0, 0.36f, 0.015f), new Vector3(0, 0.22f, 0), k);
+            _goggles.localRotation = Quaternion.Euler(Mathf.Lerp(-14f, 0f, k), 0, 0);
+            float blink = Mathf.Repeat(Time.time, 3.1f) < 0.12f ? 0.12f : 1f;
+            _eyes.localScale = new Vector3(1, blink, 1);
+            if (_eyes.gameObject.activeSelf == k > 0.95f) _eyes.gameObject.SetActive(k <= 0.95f);
+            if (_stars.gameObject.activeSelf != _landed) _stars.gameObject.SetActive(_landed);
+            if (_landed) _stars.localRotation = Quaternion.Euler(0, Time.time * 200f, 0);
         }
 
         public void Follow(RunSimulation sim, TrackPath path, float dt)
         {
+            ShowPowers(sim, dt);
+            ShowFace(dt);
             var frame = path.At(sim.S);
             if (sim.Ride != _ride || sim.Span.Place != _place) SetTracks(sim.Ride, sim.Span.Place);
             ShowRide(sim, dt);
@@ -227,12 +366,30 @@ namespace Slidventure.Game
             _armL.localRotation = Quaternion.Slerp(_armL.localRotation, left, blend);
             _armR.localRotation = Quaternion.Slerp(_armR.localRotation, right, blend);
 
+            _cheer -= dt;
+            _push -= dt;
+            if (Waiting)
+            {
+                // Looks around, and waves every few seconds.
+                float cycle = Mathf.Repeat(Time.time, 4.6f), up = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Min(cycle * 4f, (2.4f - cycle) * 4f)));
+                _armR.localRotation = Quaternion.Slerp(right, Quaternion.Euler(-58f, 82f + Mathf.Sin(Time.time * 11f) * 24f, 0), up);
+                _head.localRotation = Quaternion.Euler(-12f + Mathf.Sin(Time.time * 1.7f) * 3f, 24f + Mathf.Sin(Time.time * 0.8f) * 9f, Mathf.Sin(Time.time * 1.1f) * 4f);
+                _body.localRotation = Quaternion.Euler(8f + Mathf.Sin(Time.time * 2.4f) * 1.6f, 10f, 0);
+            }
+            else if (_push > 0f && sim.Grounded)
+            {
+                float swing = Mathf.Sin((0.55f - _push) / 0.55f * Mathf.PI * 2f);
+                _armL.localRotation = Quaternion.Euler(60f + swing * 45f, -24f, 0);
+                _armR.localRotation = Quaternion.Euler(60f + swing * 45f, 24f, 0);
+            }
+            else if (_cheer > 0f && !sim.Gliding) _armR.localRotation = Quaternion.Slerp(_armR.localRotation, Quaternion.Euler(-80f, 22f + Mathf.Sin(_cheer * 26f) * 14f, 0), Mathf.Clamp01(_cheer * 6f));
+
             for (int i = 0; i < _scarf.Length; i++)
             {
                 float wave = Mathf.Sin(sim.Time * 13f - i * 1.1f);
                 _scarf[i].localRotation = Quaternion.Euler(wave * 13f + (i == 0 ? 8f - _tuck * 60f : 0f) - _pitch * 0.3f, Mathf.Sin(sim.Time * 9f - i) * 9f - _yaw * 0.5f, 0);
             }
-            foreach (var t in _tracks) t.emitting = sim.Grounded || sim.Gliding;
+            foreach (var t in _tracks) t.emitting = !Waiting && (sim.Grounded || sim.Gliding);
         }
 
         /// <summary>One ride folds away while the next one pops out.</summary>

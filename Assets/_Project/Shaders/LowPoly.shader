@@ -6,6 +6,7 @@ Shader "Slidventure/LowPoly"
     {
         _HazeAmount ("Haze amount", Range(0, 1)) = 1
         _Tint ("Tint", Color) = (1, 1, 1, 1)
+        _Glow ("Glow", Color) = (0, 0, 0, 0)
     }
     SubShader
     {
@@ -19,11 +20,12 @@ Shader "Slidventure/LowPoly"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_local_fragment _ _FADE
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
-                half4 _Tint;
+                half4 _Tint, _Glow;
                 half _HazeAmount;
             CBUFFER_END
             half4 _SlideHaze;       // rgb colour
@@ -51,6 +53,10 @@ Shader "Slidventure/LowPoly"
 
             half4 frag(Varyings i) : SV_Target
             {
+                #if _FADE
+                    // See-through: leaves out pixels in a fixed pattern, which is cheap on phones.
+                    clip(frac(dot(floor(i.pos.xy), float2(0.5, 0.25))) - 0.3);
+                #endif
                 half3 n = normalize(i.normal);
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
                 half lit = saturate(dot(n, sun.direction)) * sun.shadowAttenuation;
@@ -60,6 +66,7 @@ Shader "Slidventure/LowPoly"
                 half rim = pow(1.0h - saturate(dot(n, (half3)(toEye / dist))), 4.0h) * 0.18h;
                 half3 col = i.color.rgb * (ambient + sun.color * lit) + _SlideAmbientUp.rgb * rim * i.color.a;
                 col = lerp(i.color.rgb * 1.15h, col, i.color.a);
+                col = lerp(col, _Glow.rgb, _Glow.a);
                 half haze = saturate((dist - _SlideHazeRange.x) * _SlideHazeRange.y);
                 return half4(lerp(col, _SlideHaze.rgb, haze * haze * _HazeAmount), 1);
             }
@@ -76,7 +83,7 @@ Shader "Slidventure/LowPoly"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                half4 _Tint;
+                half4 _Tint, _Glow;
                 half _HazeAmount;
             CBUFFER_END
             float3 _LightDirection;
