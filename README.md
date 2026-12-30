@@ -2,7 +2,7 @@
 
 An endless 3D downhill game for Android and iPhone, made in Unity. "Slidventure" is a working name.
 
-**Status:** Stage 6 is built in test mode: ads, purchases, age question and privacy. All ads are Google's test ads and the shop is a pretend one, so no real money moves. It still needs a test on a phone. The online leaderboard and cloud save are also to do. See [CHECKLIST.md](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
+**Status:** version 0.9.0. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
 
 <p>
 <img src="Docs/Screenshots/world-dunes.png" width="180"> <img src="Docs/Screenshots/world-volcano.png" width="180"> <img src="Docs/Screenshots/world-town.png" width="180"> <img src="Docs/Screenshots/world-jungle.png" width="180"> <img src="Docs/Screenshots/world-icecave.png" width="180"> <img src="Docs/Screenshots/world-canyon.png" width="180"> <img src="Docs/Screenshots/world-sky.png" width="180"> <img src="Docs/Screenshots/world-city.png" width="180">
@@ -113,6 +113,16 @@ The rules are in `Scripts/Core/Money.cs`; `Ads.cs`, `Shop.cs` and `GameMoney.cs`
 
 In Unity, use the **Slidventure** menu: *Build Android APK* or *Build Windows*. Files go to `Builds/`.
 
+*Build for Google Play* makes a signed `.aab` with the real shop. It reads the key, password and ad IDs from `C:/dev/slidventure-private/release.json`, outside this repo (`Tools/make_signing_key.ps1` makes it). Ads stay test ads until `liveAds` is `true` there. *Export iPhone project* is not tried yet.
+
+## Store pictures and videos
+
+<p>
+<img src="Docs/Store/feature.png" width="560">
+</p>
+
+The parts `posters` and `film-snow` (or another world) of the self-playing test record the material. `python Tools/make_store.py <recordings> <output>` then makes the icon, screenshots and three 12-second videos (needs `pillow`, `numpy` and `imageio-ffmpeg`). The texts are in [Docs/Store](Docs/Store).
+
 ## Where things are
 
 | Folder in `Assets/_Project` | What it holds |
@@ -128,4 +138,4 @@ If a phone cannot keep up, `Quality.cs` lowers the drawing sharpness and shadow 
 
 ## Self-playing test
 
-The Windows build can play itself and save screenshots, without sound; add `-batchmode` to run it without a window: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-` or `special-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `menus`, `money`, `store`, `child`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`).
+The Windows build can play itself and save screenshots, without sound; add `-batchmode` to run it without a window: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-` or `special-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `menus`, `money`, `store`, `child`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`, `posters`, `film-` before a world).

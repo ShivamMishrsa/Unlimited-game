@@ -1,6 +1,6 @@
 # Slidventure: Build Checklist
 
-`[ ]` = not done, `[x]` = done. Work from top to bottom. A stage is finished only when its **Gate** is ticked.
+`[ ]` = not done, `[x]` = done. Work from top to bottom. A stage is finished only when its **Gate** is ticked. Everything the owner has to check or do is in [one list](Docs/Owner-list.md).
 
 | Stage | Done |
 |---|---|
@@ -11,9 +11,9 @@
 | 4. Other 8 worlds | 🔨 Built, needs phone test |
 | 5. Progress | 🔨 Built, leaderboard and cloud save open, needs phone test |
 | 6. Money and privacy | 🔨 Built in test mode, needs phone test and accounts |
-| 7. Android release | ⬜ |
-| 8. iPhone release | ⬜ |
-| 9. Paid ads | ⬜ |
+| 7. Android release | 🔨 Pictures, texts and release build ready; accounts and testers open |
+| 8. iPhone release | 🔨 Texts and pictures ready; needs a Mac and accounts, never built |
+| 9. Paid ads | 🔨 Videos and plan ready; waits for the public game |
 
 ## Stage 0: Before we start
 
@@ -143,11 +143,11 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [ ] GitHub repo made private
 - [ ] Google Play developer account (US$25) and identity check
 - [ ] AdMob account
-- [ ] Signing key made and backed up safely outside the repo
-- [ ] Icon, screenshots, video and description
-- [ ] Data safety form and content rating
-- [ ] Release file (.aab) built for the required Android version
-- [ ] 15-20 testers invited
+- [ ] Signing key made and backed up safely outside the repo (the script is ready and tested: `Tools/make_signing_key.ps1`)
+- [x] Icon, screenshots, video and [description](Docs/Store/google-play.md)
+- [ ] Data safety form and content rating (answers are written; to be filled in at the Play Console)
+- [ ] Release file (.aab) built for the required Android version (the build command is written; trial with a throwaway key is running)
+- [ ] 15-20 testers invited ([message](Docs/Store/testers.md) is ready)
 - [ ] Closed test: at least 12 testers for 14 days in a row
 - [ ] Tester problems fixed
 - [ ] Live ads switched on
@@ -161,14 +161,14 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [ ] Apple tracking permission
 - [ ] Ads and purchases working on iPhone
 - [ ] Tested on a real iPhone
-- [ ] App Store page
+- [ ] App Store page ([texts](Docs/Store/app-store.md) and pictures are ready)
 - [ ] **Gate: Apple approves it and the game is live**
 
 ## Stage 9: Paid ads
 
-- [ ] 10-15 second vertical gameplay videos
+- [x] 10-15 second vertical gameplay videos
 - [ ] Google Ads account
-- [ ] Separate campaigns for India and the US
+- [ ] Separate campaigns for India and the US ([plan and texts](Docs/Store/ad-campaign.md) are ready)
 - [ ] Small test: ₹300-500 a day, ₹3,000-5,000 in total
 - [ ] Cost per install compared with earnings per player
 - [ ] **Gate: spend more only if players earn more than they cost**
