@@ -54,6 +54,18 @@ namespace Slidventure.Game
             ps.Emit(p, 1);
         }
 
+        static readonly Color[] SprayColor = { new Color(1f, 1f, 1f, 0.9f), new Color(0.82f, 0.96f, 1f, 0.9f), new Color(0.93f, 0.74f, 0.5f, 0.75f) };
+        static readonly Color[] AirColor = { new Color(1f, 1f, 1f, 0.85f), new Color(1f, 0.98f, 0.7f, 0.5f), new Color(1f, 0.85f, 0.6f, 0.45f) };
+        int _place;
+
+        /// <summary>Snow in the mountains, pollen by the river, dust in the canyon.</summary>
+        public void SetPlace(Slidventure.Core.PlaceKind place)
+        {
+            _place = (int)place;
+            var main = _snow.main; main.startColor = AirColor[_place];
+            var emission = _snow.emission; emission.rateOverTime = _place == 0 ? 110f : 45f;
+        }
+
         public void Snowfall(Vector3 around) => _snow.transform.position = around + Vector3.up * 5f;
 
         public void Spray(Vector3 pos, Vector3 fwd, Vector3 side, Vector3 up, float speed, float sideSpeed, float dt)
@@ -63,7 +75,7 @@ namespace Slidventure.Game
             {
                 float k = Random.value < 0.5f ? -1f : 1f;
                 Vector3 v = fwd * (speed * 0.45f) + up * Random.Range(1f, 2.6f) - side * (sideSpeed * 0.35f) + side * (k * 1.1f);
-                Emit(_spray, pos + side * (0.28f * k) - fwd * 0.45f, v, 0.7f, 0.17f, 0.5f, new Color(1, 1, 1, 0.9f));
+                Emit(_spray, pos + side * (0.28f * k) - fwd * 0.45f, v, 0.7f, 0.17f, 0.5f, SprayColor[_place]);
             }
         }
 
@@ -73,13 +85,13 @@ namespace Slidventure.Game
             for (; _dangerDebt >= 1f; _dangerDebt -= 1f)
             {
                 float k = Random.Range(-1f, 1f);
-                Emit(_danger, pos + side * (k * radius * 0.8f), fwd * (speed * 0.7f) + Vector3.up * Random.Range(0.8f, 2.4f) + side * (k * 3f), 0.8f, 0.42f, 0.6f, new Color(0.95f, 0.98f, 1f, 0.85f));
+                Emit(_danger, pos + side * (k * radius * 0.8f), fwd * (speed * 0.7f) + Vector3.up * Random.Range(0.8f, 2.4f) + side * (k * 3f), 0.8f, 0.42f, 0.6f, SprayColor[_place]);
             }
         }
 
         public void Burst(Vector3 pos, Vector3 velocity, int count, float size)
         {
-            for (int i = 0; i < count; i++) Emit(_burst, pos, velocity + Vector3.up * Random.Range(1f, 5f), 3.6f, size, 0.8f, new Color(1, 1, 1, 0.95f));
+            for (int i = 0; i < count; i++) Emit(_burst, pos, velocity + Vector3.up * Random.Range(1f, 5f), 3.6f, size, 0.8f, SprayColor[_place]);
         }
 
         public void Sparkle(Vector3 pos, Vector3 velocity, int count, Color color)

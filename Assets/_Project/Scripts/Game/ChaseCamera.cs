@@ -6,10 +6,11 @@ namespace Slidventure.Game
     public sealed class ChaseCamera : MonoBehaviour
     {
         Camera _cam;
-        float _x, _h, _near, _shake, _intro, _fov = 60f;
+        float _x, _h, _near, _air, _shake, _intro, _fov = 60f;
         Transform _mountains;
 
         public Camera Camera => _cam;
+        public Material FarMaterial { get; private set; }
 
         public void Init(Material material)
         {
@@ -21,6 +22,7 @@ namespace Slidventure.Game
 
             var far = new Material(material);
             far.SetFloat("_HazeAmount", 0.42f);
+            FarMaterial = far;
             // Far mountains travel with the camera, so they are always on the horizon.
             _mountains = new GameObject("Mountains").transform;
             for (int i = 0; i < 16; i++)
@@ -38,7 +40,7 @@ namespace Slidventure.Game
             }
         }
 
-        public void Restart(bool intro) { _x = _h = _near = _shake = 0f; _intro = intro ? 1f : 0f; }
+        public void Restart(bool intro) { _x = _h = _near = _shake = _air = 0f; _intro = intro ? 1f : 0f; }
 
         public void Shake(float amount) => _shake = Mathf.Max(_shake, amount);
 
@@ -47,17 +49,20 @@ namespace Slidventure.Game
         {
             _intro = waiting ? 1f : Mathf.MoveTowards(_intro, 0f, dt / 0.9f);
             _x = Mathf.Lerp(_x, sim.X * 0.9f, 1f - Mathf.Exp(-12f * dt));
-            _h = Mathf.Lerp(_h, Mathf.Max(0f, sim.H) * 0.45f, 1f - Mathf.Exp(-7f * dt));
+            _air = Mathf.MoveTowards(_air, sim.Gliding ? 1f : 0f, dt * 1.6f);
+            float air = Mathf.SmoothStep(0f, 1f, _air);
+            // On the kite the camera goes up and down with the rider, level with the sail and low enough for the bridges.
+            _h = Mathf.Lerp(_h, Mathf.Max(0f, sim.H) * Mathf.Lerp(0.45f, 1f, air), 1f - Mathf.Exp(-Mathf.Lerp(7f, 10f, air) * dt));
             _near = Mathf.Lerp(_near, sim.Over ? 0.85f : Mathf.SmoothStep(0f, 1f, sim.DangerCloseness * 1.7f), 1f - Mathf.Exp(-2.6f * dt));
             _shake = Mathf.Max(0f, _shake - dt * 1.8f);
             float fast = Mathf.InverseLerp(Tuning.StartSpeed, Tuning.TopSpeed, sim.Speed);
 
-            float back = Mathf.Lerp(6.4f, 11.6f, _near), up = Mathf.Lerp(3.5f, 9.2f, _near), ahead = Mathf.Lerp(9f, 5.5f, _near);
+            float back = Mathf.Lerp(6.4f, 11.6f, _near), up = Mathf.Lerp(Mathf.Lerp(3.5f, 2.35f, air), Mathf.Lerp(9.2f, 6.5f, air), _near), ahead = Mathf.Lerp(9f, 5.5f, _near);
             var f = path.At(sim.S);
             var fb = path.At(sim.S - back * 0.5f);
             // Half of the bend behind keeps the slope centred in curves.
             Vector3 pos = f.Point(_x, up + _h) - Vector3.Slerp(f.Fwd, fb.Fwd, 0.5f) * back;
-            Vector3 look = path.At(sim.S + ahead).Point(_x * 0.88f, 0.9f + _h * 0.8f);
+            Vector3 look = path.At(sim.S + ahead).Point(_x * 0.88f, 0.9f + _h * Mathf.Lerp(0.8f, 0.86f, air));
 
             if (_intro > 0f)
             {
@@ -71,7 +76,7 @@ namespace Slidventure.Game
             var shake = _shake * _shake * 0.5f * new Vector3(Mathf.PerlinNoise(Time.time * 28f, 0f) - 0.5f, Mathf.PerlinNoise(0f, Time.time * 28f) - 0.5f, 0f);
             transform.position = pos;
             transform.rotation = Quaternion.LookRotation(look - pos, Vector3.up) * Quaternion.Euler(shake * 14f) * Quaternion.Euler(0, 0, -sim.SideSpeed * 0.22f * (1f - _intro));
-            _fov = Mathf.Lerp(_fov, Mathf.Lerp(60f, 72f, fast), 1f - Mathf.Exp(-3f * dt));
+            _fov = Mathf.Lerp(_fov, Mathf.Lerp(60f, 72f, fast) + air * 5f, 1f - Mathf.Exp(-3f * dt));
             _cam.fieldOfView = _fov;
             _mountains.position = pos;
         }
