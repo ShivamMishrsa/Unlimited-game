@@ -5,6 +5,7 @@ namespace Slidventure.Core
     /// <summary>Follows the guaranteed safe path. Used by tests to prove the slope is always fair, and by the demo mode.</summary>
     public class AutoRider
     {
+        bool _done;
         public bool DoTricks, NeverJump;
 
         public virtual void Drive(RunSimulation sim)
@@ -15,9 +16,16 @@ namespace Slidventure.Core
                 sim.TargetX = row.SafeX;
                 float start = row.S - row.HalfLength, v = sim.Speed;
 
-                if (row.Kind == RowKind.Gap && sim.Grounded)
+                if (sim.Gliding)
                 {
-                    float spare = Tuning.JumpAirTime * v - row.HalfLength * 2f;
+                    bool soon = sim.S >= start - v * 0.5f && sim.S < start;
+                    if (row.Kind == RowKind.Wall && soon && !_done) { sim.Jump(); _done = true; }
+                    if (row.Kind == RowKind.LowBar && soon && !_done) { sim.Tuck(); _done = true; }
+                    if (!soon) _done = false;
+                }
+                else if (row.Kind == RowKind.Gap && sim.Grounded)
+                {
+                    float spare = RideFeel.Of(sim.Ride).JumpAirTime * v - row.HalfLength * 2f;
                     if (sim.S >= start - spare * 0.5f && !NeverJump) sim.Jump();
                 }
                 else if (row.Kind == RowKind.LowBar && sim.Grounded && !sim.Tucked)
@@ -26,7 +34,7 @@ namespace Slidventure.Core
                 }
                 break;
             }
-            if (DoTricks && !sim.Grounded && !sim.InTrick && sim.VerticalSpeed > Tuning.JumpSpeed * 0.8f) sim.Trick();
+            if (DoTricks && !sim.Grounded && !sim.InTrick && sim.VerticalSpeed > 7f) sim.Trick();
         }
     }
 }

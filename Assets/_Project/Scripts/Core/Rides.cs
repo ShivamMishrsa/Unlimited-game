@@ -1,0 +1,38 @@
+namespace Slidventure.Core
+{
+    public enum RideKind { Sled, Tube, Kite }
+
+    public enum PlaceKind { Snow, River, Canyon }
+
+    /// <summary>A stretch of track with one ride and one place. A new stretch always starts with a safe part.</summary>
+    public sealed class Span
+    {
+        public float Start, End;
+        public RideKind Ride;
+        public PlaceKind Place;
+        public bool NewPlace;       // false when the canyon only switches between gliding and sliding
+    }
+
+    /// <summary>How one ride handles.</summary>
+    public readonly struct RideFeel
+    {
+        public readonly float SteerSpeed, SteerGain, SteerSmooth, AirSteer, JumpSpeed, ClipDepth;
+        public readonly bool Bouncy;
+
+        RideFeel(float speed, float gain, float smooth, float air, float jump, float clip, bool bouncy)
+        {
+            SteerSpeed = speed; SteerGain = gain; SteerSmooth = smooth; AirSteer = air; JumpSpeed = jump; ClipDepth = clip; Bouncy = bouncy;
+        }
+
+        // Quick and sharp.
+        static readonly RideFeel Sled = new RideFeel(10f, 12f, 14f, 0.7f, 9.9f, 0.28f, false);
+        // Slippery: slow to answer, slides a little too far, and bounces off things.
+        static readonly RideFeel Tube = new RideFeel(10.5f, 5f, 4.6f, 0.85f, 9.4f, 0.45f, true);
+        // Wide, soft turns.
+        static readonly RideFeel Kite = new RideFeel(9.5f, 6f, 8f, 1f, 0f, 0.28f, false);
+
+        public static RideFeel Of(RideKind ride) => ride == RideKind.Tube ? Tube : ride == RideKind.Kite ? Kite : Sled;
+
+        public float JumpAirTime => 2f * JumpSpeed / Tuning.Gravity;
+    }
+}

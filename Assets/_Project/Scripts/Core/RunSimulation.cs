@@ -5,7 +5,7 @@ namespace Slidventure.Core
 {
     public enum RunEnd { None, Crashed, Fell, Caught }
 
-    public enum RunEventKind { Jump, Dive, Tuck, RampLaunch, Land, SmallHit, TrickStart, TrickDone, TrickFailed, NearMiss, Coin, Orb, MultiplierUp, NewBest, Ended }
+    public enum RunEventKind { RideChanged, Rise, Bounce, Jump, Dive, Tuck, RampLaunch, Land, SmallHit, TrickStart, TrickDone, TrickFailed, NearMiss, Coin, Orb, MultiplierUp, NewBest, Ended }
 
     public struct RunEvent
     {
@@ -33,6 +33,11 @@ namespace Slidventure.Core
         public float TrickProgress => _trick < 0f ? 0f : _trick / Tuning.TrickTime;
         public bool InTrick => _trick >= 0f;
 
+        // Where the rider is
+        public Span Span { get; private set; }
+        public RideKind Ride => Span.Ride;
+        public bool Gliding => Span.Ride == RideKind.Kite;
+
         // Danger
         public float DangerDistance { get; private set; }
         public float DangerCloseness => 1f - Mathf.Clamp01(DangerDistance / Tuning.DangerNear);
@@ -50,15 +55,21 @@ namespace Slidventure.Core
         public float TargetX { get => _targetX; set => _targetX = Mathf.Clamp(value, -Tuning.HalfWidth, Tuning.HalfWidth); }
 
         TrackItem _ramp;
+        RideFeel _feel;
+        float _rise, _dive;
         float _targetX, _jumpBuffer, _tuck, _trick, _stumble, _grace, _clean, _dangerGoal;
         double _score;
         int _oldBest;
-        bool _bestAnnounced, _tuckOnLand;
+        bool _bestAnnounced, _tuckOnLand, _glideTrick;
 
-        public void Reset(int seed, int bestScore = 0)
+        public void Reset(int seed, int bestScore = 0, PlaceKind? firstPlace = null)
         {
-            Course.Reset(seed);
+            Course.Reset(seed, firstPlace);
             Course.ExtendTo(Tuning.ViewAhead);
+            Span = Course.SpanAt(0f);
+            _feel = RideFeel.Of(Span.Ride);
+            _rise = _dive = 0f;
+            _glideTrick = false;
             Events.Clear();
             S = X = H = SideSpeed = VerticalSpeed = Time = 0f;
             Speed = Tuning.StartSpeed;
@@ -83,13 +94,20 @@ namespace Slidventure.Core
         public void Tuck()
         {
             if (Over) return;
-            if (Grounded) { _tuck = Tuning.TuckTime; Emit(RunEventKind.Tuck); }
+            if (Gliding) { _dive = Tuning.KiteHold; _rise = 0f; _jumpBuffer = -1f; Emit(RunEventKind.Dive); }
+            else if (Grounded) { _tuck = Tuning.TuckTime; Emit(RunEventKind.Tuck); }
             else { VerticalSpeed = Mathf.Min(VerticalSpeed, -Tuning.DiveSpeed); _tuckOnLand = true; Emit(RunEventKind.Dive); }
         }
 
         public void Trick()
         {
             if (Over || Grounded || _trick >= 0f) return;
+            if (Gliding)
+            {
+                // One trick for each rise, and none that could not be finished before landing.
+                if (!_glideTrick || S > Span.End - Speed * (Tuning.TrickTime + 0.1f)) return;
+                _glideTrick = false;
+            }
             _trick = 0f;
             Emit(RunEventKind.TrickStart);
         }
@@ -113,6 +131,7 @@ namespace Slidventure.Core
             Speed = Tuning.SpeedAt(S) * Mathf.Lerp(1f, Tuning.StumbleSlow, _stumble);
             float ds = Speed * dt;
             S += ds;
+            if (S >= Span.End) EnterNextSpan();
 
             Steer(dt);
             MoveVertically(dt);
@@ -126,10 +145,55 @@ namespace Slidventure.Core
 
         void Steer(float dt)
         {
-            float max = Tuning.SteerSpeed * (Grounded ? 1f : Tuning.AirSteer);
-            float want = Mathf.Clamp((_targetX - X) * Tuning.SteerGain, -max, max);
-            SideSpeed = Mathf.Lerp(SideSpeed, want, 1f - Mathf.Exp(-Tuning.SteerSmooth * dt));
-            X = Mathf.Clamp(X + SideSpeed * dt, -Tuning.HalfWidth, Tuning.HalfWidth);
+            float max = _feel.SteerSpeed * (Grounded ? 1f : _feel.AirSteer);
+            float want = Mathf.Clamp((_targetX - X) * _feel.SteerGain, -max, max);
+            SideSpeed = Mathf.Lerp(SideSpeed, want, 1f - Mathf.Exp(-_feel.SteerSmooth * dt));
+            X += SideSpeed * dt;
+            if (Mathf.Abs(X) <= Tuning.HalfWidth) return;
+            X = Mathf.Clamp(X, -Tuning.HalfWidth, Tuning.HalfWidth);
+            if (_feel.Bouncy && Mathf.Abs(SideSpeed) > 2f)
+            {
+                SideSpeed *= -0.6f;
+                Emit(RunEventKind.Bounce);
+            }
+        }
+
+        void EnterNextSpan()
+        {
+            bool wasGliding = Gliding;
+            Span = Course.SpanAt(S);
+            _feel = RideFeel.Of(Span.Ride);
+            _tuck = 0f;
+            if (Gliding)
+            {
+                Grounded = false;
+                VerticalSpeed = Tuning.LaunchSpeed * 0.75f;
+                _rise = _dive = 0f;
+                _glideTrick = true;
+                _tuckOnLand = false;
+                Emit(RunEventKind.RampLaunch);
+            }
+            else if (wasGliding) VerticalSpeed = Mathf.Min(VerticalSpeed, 0f);
+            Emit(RunEventKind.RideChanged);
+        }
+
+        /// <summary>The kite floats at one height; swipes push it up or down for a moment.</summary>
+        void Glide(float dt)
+        {
+            if (_jumpBuffer > 0f)
+            {
+                _jumpBuffer = -1f;
+                _rise = Tuning.KiteHold;
+                _dive = 0f;
+                _glideTrick = true;
+                Emit(RunEventKind.Rise);
+            }
+            _rise -= dt;
+            _dive -= dt;
+            float goal = _rise > 0f ? Tuning.KiteHigh : _dive > 0f ? Tuning.KiteLow : Tuning.KiteCruise;
+            const float w = Tuning.KiteSpring;
+            VerticalSpeed += ((goal - H) * w * w - 1.8f * w * VerticalSpeed) * dt;
+            H += VerticalSpeed * dt;
         }
 
         /// <summary>Height of the surface under the rider; NaN over a gap.</summary>
@@ -144,7 +208,7 @@ namespace Slidventure.Core
                 float along = S - (it.S - it.HalfLength);
                 if (along < 0f || along > it.HalfLength * 2f) continue;
                 if (it.Kind == ItemKind.Gap && along > 0.3f && along < it.HalfLength * 2f - 0.3f) return float.NaN;
-                if (it.Kind == ItemKind.Ramp && Mathf.Abs(X - it.X) < it.HalfWidth + 0.2f)
+                if ((it.Kind == ItemKind.Ramp || it.Kind == ItemKind.Launch) && Mathf.Abs(X - it.X) < it.HalfWidth + 0.2f)
                 {
                     ground = it.Top * along / (it.HalfLength * 2f);
                     _ramp = it;
@@ -155,6 +219,7 @@ namespace Slidventure.Core
 
         void MoveVertically(float dt)
         {
+            if (Gliding) { Glide(dt); return; }
             _jumpBuffer -= dt;
             if (_tuck > 0f) _tuck -= dt;
             float ground = GroundHeight();
@@ -167,7 +232,7 @@ namespace Slidventure.Core
                     _jumpBuffer = -1f;
                     _tuck = 0f;
                     Grounded = false;
-                    VerticalSpeed = Tuning.JumpSpeed;
+                    VerticalSpeed = _feel.JumpSpeed;
                     Emit(RunEventKind.Jump);
                 }
                 else if (!hole && H - ground > 0.5f)
@@ -176,7 +241,7 @@ namespace Slidventure.Core
                     bool top = _ramp != null && S >= _ramp.S + _ramp.HalfLength;
                     Grounded = false;
                     _tuck = 0f;
-                    VerticalSpeed = top ? Tuning.RampLaunch : 0f;
+                    VerticalSpeed = !top ? 0f : _ramp.Kind == ItemKind.Launch ? Tuning.LaunchSpeed : Tuning.RampLaunch;
                     if (top) Emit(RunEventKind.RampLaunch);
                 }
                 else if (hole)
@@ -218,7 +283,7 @@ namespace Slidventure.Core
             {
                 var it = items[i];
                 if (it.S > S + 40f) break;
-                if (it.Used || it.Passed || it.Kind == ItemKind.Gap || it.Kind == ItemKind.Ramp) continue;
+                if (it.Used || it.Passed || it.Kind == ItemKind.Gap || it.Kind == ItemKind.Ramp || it.Kind == ItemKind.Launch) continue;
 
                 float reach = it.HalfLength + Tuning.RiderHalfLength;
                 float ds = S - it.S;
@@ -250,15 +315,17 @@ namespace Slidventure.Core
 
                 if (H >= it.Top || H + height <= it.Bottom) continue;
 
-                if (it.IsBig && overlap > Tuning.ClipDepth) { it.Used = true; Finish(RunEnd.Crashed, it); return; }
+                if (it.IsBig && overlap > _feel.ClipDepth) { it.Used = true; Finish(RunEnd.Crashed, it); return; }
 
                 it.Used = true;
                 if (it.IsBig)
                 {
                     // A side scrape: bounce off instead of ending the run.
                     float away = dx >= 0f ? 1f : -1f;
-                    SideSpeed = away * 6f;
-                    TargetX = X + away * 0.7f;
+                    SideSpeed = away * (_feel.Bouncy ? 8.5f : 6f);
+                    TargetX = X + away * (_feel.Bouncy ? 1.1f : 0.7f);
+                    // Rubber does not mind a scrape.
+                    if (_feel.Bouncy) { Emit(RunEventKind.Bounce, 0, it); continue; }
                 }
                 SmallHit(it);
             }

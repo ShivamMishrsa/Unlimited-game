@@ -17,15 +17,8 @@ namespace Slidventure.Core
         public const float StumbleSlow = 0.75f;
         public const float StumbleRecover = 0.8f;     // seconds to get back to full speed
 
-        // Steering
-        public const float SteerSpeed = 10f;
-        public const float SteerGain = 12f;
-        public const float SteerSmooth = 14f;
-        public const float AirSteer = 0.7f;
-
-        // Jump and tuck
+        // Jump and tuck (steering and jumping per ride are in RideFeel)
         public const float Gravity = 26f;
-        public const float JumpSpeed = 9.9f;
         public const float DiveSpeed = 22f;
         public const float JumpBuffer = 0.14f;
         public const float TuckTime = 0.8f;
@@ -36,10 +29,26 @@ namespace Slidventure.Core
         public const float RampLaunch = 11f;
         public const float TrickTime = 0.5f;
 
+        // Places and the launches between them
+        public const float PlaceSeconds = 40f;        // how long one place lasts
+        public const float GlideSeconds = 12f;
+        public const float MesaSeconds = 9f;          // sliding between two glides
+        public const float LaunchLength = 6.4f;
+        public const float LaunchHeight = 1.6f;
+        public const float LaunchSpeed = 12.5f;
+
+        // Kite. Heights are of the rider's feet above the track line.
+        public const float KiteCruise = 2.7f;
+        public const float KiteHigh = 5.1f;
+        public const float KiteLow = 0.6f;
+        public const float KiteHold = 0.95f;          // how long a rise or dive lasts
+        public const float KiteSpring = 9.5f;
+        public const float ArchBottom = 3.3f;        // dive under it
+        public const float WallTop = 3.9f;            // rise over it
+
         // Rider hit box
         public const float RiderHalfWidth = 0.38f;
         public const float RiderHalfLength = 0.5f;
-        public const float ClipDepth = 0.28f;         // a side scrape thinner than this is only a small hit
 
         // Danger
         public const float DangerStart = 17f;         // two early hits are survivable, a third is not
@@ -60,8 +69,6 @@ namespace Slidventure.Core
         public const int NearMissPoints = 25;
         public const int TrickPoints = 100;
         public const float NearMissGap = 0.55f;
-
-        public static float JumpAirTime => 2f * JumpSpeed / Gravity;
 
         /// <summary>Cruising speed depends only on distance, so obstacles can be spaced for it in advance.</summary>
         public static float SpeedAt(float s) =>
