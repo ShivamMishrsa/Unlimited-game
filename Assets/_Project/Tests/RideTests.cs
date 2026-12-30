@@ -265,6 +265,73 @@ namespace Slidventure.Tests
         }
 
         [Test]
+        public void SteeringOffTheSideOfARampDoesNotLaunch()
+        {
+            var ramp = new TrackItem { Kind = ItemKind.Ramp, S = 20f, X = 0f, HalfWidth = 1.35f, HalfLength = Tuning.RampLength / 2f, Top = Tuning.RampHeight };
+            var sim = EmptyRun(ramp);
+            Ride(sim, 18f);
+            sim.TargetX = 4.5f;
+            float top = 0f;
+            while (sim.S < 30f) { sim.Step(Dt); top = Mathf.Max(top, sim.H); }
+            Assert.Greater(top, 0.3f, "never got onto the ramp");
+            Assert.Less(top, Tuning.RampHeight);
+            Assert.AreEqual(0, Count(sim, RunEventKind.RampLaunch));
+        }
+
+        [Test]
+        public void PassingCloseToABlockIsANearMiss()
+        {
+            var sim = EmptyRun(Block(20f, 1.3f));
+            Ride(sim, 40f);
+            Assert.AreEqual(1, sim.NearMisses);
+            Assert.AreEqual(0, sim.SmallHits);
+            sim = EmptyRun(Block(20f, 3f));
+            Ride(sim, 40f);
+            Assert.AreEqual(0, sim.NearMisses);
+        }
+
+        [Test]
+        public void DangerCanBeSurvivedTwiceButNotThreeTimes()
+        {
+            var sim = EmptyRun(Bump(20f, 0f), Bump(45f, 0f));
+            Ride(sim, 100f);
+            Assert.IsFalse(sim.Over);
+            sim = EmptyRun(Bump(20f, 0f), Bump(45f, 0f), Bump(70f, 0f));
+            Ride(sim, 150f);
+            Assert.AreEqual(RunEnd.Caught, sim.End);
+        }
+
+        [Test]
+        public void RandomControlsNeverBreakTheRules()
+        {
+            for (int seed = 0; seed < 400; seed++)
+            {
+                var rng = new System.Random(seed);
+                var sim = NewRun(seed);
+                var bot = new AutoRider();
+                int score = 0;
+                while (!sim.Over && sim.S < 3000f)
+                {
+                    // Mostly sensible riding with sudden random moves, so that runs last long enough to matter.
+                    if (rng.NextDouble() < 0.97) bot.Drive(sim);
+                    if (rng.NextDouble() < 0.02) sim.Jump();
+                    if (rng.NextDouble() < 0.02) sim.Tuck();
+                    if (rng.NextDouble() < 0.05) sim.Trick();
+                    if (rng.NextDouble() < 0.03) sim.TargetX = (float)rng.NextDouble() * 12f - 6f;
+                    sim.Step((float)rng.NextDouble() * 0.05f);
+                    Assert.IsFalse(float.IsNaN(sim.S + sim.X + sim.H + sim.Speed + sim.DangerDistance), "seed " + seed);
+                    Assert.LessOrEqual(Mathf.Abs(sim.X), Tuning.HalfWidth + 0.001f);
+                    Assert.GreaterOrEqual(sim.Score, score);
+                    Assert.Less(sim.H, 12f);
+                    if (!sim.Over) Assert.Greater(sim.H, -0.6f);
+                    Assert.Less(sim.Course.Items.Count, 600, "items pile up");
+                    score = sim.Score;
+                    sim.Events.Clear();
+                }
+            }
+        }
+
+        [Test]
         public void ResetStartsAFreshRun()
         {
             var sim = EmptyRun(Block(20f, 0f));

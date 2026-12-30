@@ -49,6 +49,7 @@ namespace Slidventure.Core
 
         public float TargetX { get => _targetX; set => _targetX = Mathf.Clamp(value, -Tuning.HalfWidth, Tuning.HalfWidth); }
 
+        TrackItem _ramp;
         float _targetX, _jumpBuffer, _tuck, _trick, _stumble, _grace, _clean, _dangerGoal;
         double _score;
         int _oldBest;
@@ -72,6 +73,7 @@ namespace Slidventure.Core
             _targetX = _tuck = _stumble = _grace = _clean = 0f;
             _jumpBuffer = -1f;
             _trick = -1f;
+            _ramp = null;
         }
 
         // ---- Controls ----
@@ -143,7 +145,10 @@ namespace Slidventure.Core
                 if (along < 0f || along > it.HalfLength * 2f) continue;
                 if (it.Kind == ItemKind.Gap && along > 0.3f && along < it.HalfLength * 2f - 0.3f) return float.NaN;
                 if (it.Kind == ItemKind.Ramp && Mathf.Abs(X - it.X) < it.HalfWidth + 0.2f)
+                {
                     ground = it.Top * along / (it.HalfLength * 2f);
+                    _ramp = it;
+                }
             }
             return ground;
         }
@@ -167,11 +172,12 @@ namespace Slidventure.Core
                 }
                 else if (!hole && H - ground > 0.5f)
                 {
-                    // Rode off the top of a ramp.
+                    // Off the top of a ramp is a launch; off its side is only a small drop.
+                    bool top = _ramp != null && S >= _ramp.S + _ramp.HalfLength;
                     Grounded = false;
                     _tuck = 0f;
-                    VerticalSpeed = Tuning.RampLaunch;
-                    Emit(RunEventKind.RampLaunch);
+                    VerticalSpeed = top ? Tuning.RampLaunch : 0f;
+                    if (top) Emit(RunEventKind.RampLaunch);
                 }
                 else if (hole)
                 {

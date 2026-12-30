@@ -9,7 +9,7 @@ namespace Slidventure.Game
         Transform _lean, _body, _head, _armL, _armR, _sled;
         readonly Transform[] _scarf = new Transform[4];
         TrailRenderer[] _tracks;
-        float _roll, _pitch, _tuck, _squash, _yaw, _endTime;
+        float _roll, _pitch, _tuck, _squash, _yaw, _endTime, _h;
         Vector3 _endVelocity, _endSpin;
         int _trickKind;
         bool _landed;
@@ -124,7 +124,7 @@ namespace Slidventure.Game
 
         public void Restart()
         {
-            _roll = _pitch = _tuck = _squash = _yaw = 0f;
+            _roll = _pitch = _tuck = _squash = _yaw = _h = 0f;
             _endTime = -1f;
             _landed = false;
             _lean.localPosition = Vector3.zero;
@@ -152,7 +152,9 @@ namespace Slidventure.Game
             var frame = path.At(sim.S);
             if (sim.Over) { Tumble(sim, frame, dt); return; }
 
-            Feet = frame.Point(sim.X, sim.H);
+            // Getting onto a ramp from the side is a step in the rules, but should look smooth.
+            _h = sim.Grounded && sim.H > _h ? Mathf.MoveTowards(_h, sim.H, dt * 9f + sim.Speed * dt * 0.3f) : sim.H;
+            Feet = frame.Point(sim.X, _h);
             transform.SetPositionAndRotation(Feet, frame.Rotation);
 
             float blend = 1f - Mathf.Exp(-14f * dt);
