@@ -1,4 +1,4 @@
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || SLIDVENTURE_DEMO
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -33,6 +33,7 @@ namespace Slidventure.Game
             _part = args[i + 1];
             _folder = args[i + 2];
             Directory.CreateDirectory(_folder);
+            SaveData.ReadOnly = true;
             _game.FixedSeed = 5;
             if (_part == "touch") { StartCoroutine(Touch()); return; }
             _game.Bot = new AutoRider { DoTricks = _part == "ride" };
@@ -139,6 +140,15 @@ namespace Slidventure.Game
             yield return Shot("08-trick-wide");
             while (!_sim.Grounded) yield return null;
             Log($"trick finished: {_sim.Tricks == 1}, hits {_sim.SmallHits}");
+
+            _game.Pause();
+            float at = _sim.S;
+            yield return new WaitForSeconds(0.4f);
+            Log("pause stops the ride: " + (_sim.S == at));
+            yield return Shot("08-paused-wide");
+            yield return Stroke(low, low, 0.05f);
+            yield return new WaitForSeconds(0.2f);
+            Log("tap continues the ride: " + (_sim.S > at));
 
             yield return Stroke(low + new Vector2(0f, 0.2f), low, 0.1f);
             Log("swipe down tucks: " + _sim.Tucked);

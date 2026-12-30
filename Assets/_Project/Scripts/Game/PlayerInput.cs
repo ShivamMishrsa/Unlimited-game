@@ -14,6 +14,8 @@ namespace Slidventure.Game
 
         public bool Pressed { get; private set; }     // any press that started this frame
 
+        public bool Back { get; private set; }        // Android back button, or Escape
+
         public void Reset() => _gestures.Reset();
 
         /// <summary>A finger always wins over a mouse, even if the mouse moved last.</summary>
@@ -40,6 +42,7 @@ namespace Slidventure.Game
                 gesture = _gestures.Update(down, at, Time.unscaledTime, width);
             }
             var keys = Keyboard.current;
+            Back = keys != null && keys.escapeKey.wasPressedThisFrame;
             if (keys != null && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame)) Pressed = true;
             if (!riding) return;
 

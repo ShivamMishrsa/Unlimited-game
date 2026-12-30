@@ -14,7 +14,7 @@ namespace Slidventure.Game
         Font _font;
         Sprite _round, _dot, _edge;
         RectTransform _safe;
-        GameObject _play, _title, _over;
+        GameObject _play, _title, _over, _paused;
         Text _score, _multiplier, _coins, _distance, _overHead, _overScore, _overBest, _overNote, _overStats, _again, _start;
         RectTransform _dangerBall, _multiplierChip, _overCard;
         Image _dangerFill, _frost;
@@ -41,6 +41,10 @@ namespace Slidventure.Game
             BuildPlay();
             BuildTitle();
             BuildOver();
+            _paused = Group("Paused", _safe).gameObject;
+            Label("Text", _paused.transform, 130, Color.white, new Vector2(0.5f, 0.56f), Vector2.zero, new Vector2(900, 150)).text = "Paused";
+            Label("Hint", _paused.transform, 76, Sun, new Vector2(0.5f, 0.47f), Vector2.zero, new Vector2(900, 100)).text = "Tap to go on";
+            _paused.SetActive(false);
         }
 
         // ---- Building blocks ----
@@ -185,6 +189,8 @@ namespace Slidventure.Game
             foreach (var p in _popups) { p.Age = 9f; p.Text.enabled = false; }
             _frostFlash = 0f;
         }
+
+        public void ShowPaused(bool on) => _paused.SetActive(on);
 
         public void ShowOver(RunSimulation sim, int oldBestScore, float oldBestDistance)
         {

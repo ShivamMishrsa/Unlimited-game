@@ -7,7 +7,7 @@ namespace Slidventure.Game
     /// <summary>Builds the scene, then runs the loop: title, ride, game over, ride again.</summary>
     public sealed class GameBootstrap : MonoBehaviour
     {
-        enum State { Title, Riding, Over }
+        enum State { Title, Riding, Paused, Over }
 
         const float OverDelay = 0.75f;        // time to watch the crash
         const float TapDelay = 0.3f;          // stops an accidental restart
@@ -59,7 +59,7 @@ namespace Slidventure.Game
             _camera.Restart(true);
             _state = State.Title;
             _hud.ShowTitle();
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if UNITY_EDITOR || SLIDVENTURE_DEMO
             gameObject.AddComponent<DemoMode>();
 #endif
         }
@@ -134,8 +134,10 @@ namespace Slidventure.Game
             {
                 case State.Title:
                     if (_input.Pressed) StartRun();
+                    else if (_input.Back) Application.Quit();
                     break;
                 case State.Riding:
+                    if (_input.Back) { Pause(); return; }
                     Bot?.Drive(Sim);
                     Sim.Step(dt);
                     HandleEvents();
@@ -146,12 +148,27 @@ namespace Slidventure.Game
                         SaveData.AddRun(Sim.Score, Sim.S, Sim.Coins);
                     }
                     break;
+                case State.Paused:
+                    if (!_input.Pressed) return;
+                    _state = State.Riding;
+                    _hud.ShowPaused(false);
+                    break;
                 case State.Over:
                     if (!_overShown && _stateTime > OverDelay) { _overShown = true; _hud.ShowOver(Sim, _oldBestScore, _oldBestDistance); }
                     if (_overShown && _stateTime > OverDelay + TapDelay && _input.Pressed) StartRun();
                     break;
             }
             Show(dt);
+        }
+
+        /// <summary>A phone call or another app must not cost the player a run.</summary>
+        void OnApplicationPause(bool paused) { if (paused) Pause(); }
+
+        public void Pause()
+        {
+            if (_state != State.Riding) return;
+            _state = State.Paused;
+            _hud.ShowPaused(true);
         }
 
         void Show(float dt)
