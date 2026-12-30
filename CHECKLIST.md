@@ -146,7 +146,7 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [ ] Signing key made and backed up safely outside the repo (the script is ready and tested: `Tools/make_signing_key.ps1`)
 - [x] Icon, screenshots, video and [description](Docs/Store/google-play.md)
 - [ ] Data safety form and content rating (answers are written; to be filled in at the Play Console)
-- [ ] Release file (.aab) built for the required Android version (the build command is written; trial with a throwaway key is running)
+- [x] Release file (.aab) builds for the required Android version (tried with a throwaway key; the public one needs your own key)
 - [ ] 15-20 testers invited ([message](Docs/Store/testers.md) is ready)
 - [ ] Closed test: at least 12 testers for 14 days in a row
 - [ ] Tester problems fixed
