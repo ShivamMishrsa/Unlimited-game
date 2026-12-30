@@ -2,7 +2,7 @@
 
 An endless 3D downhill game for Android and iPhone, made in Unity. "Slidventure" is a working name.
 
-**Status:** Stage 2, all three rides, is built. It still needs a test on a real phone and with friends. See [CHECKLIST.md](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
+**Status:** Stage 2, all three rides, is built. It has been played on a phone; the test with friends is still to do. See [CHECKLIST.md](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
 
 <p>
 <img src="Docs/Screenshots/title.png" width="180"> <img src="Docs/Screenshots/ride.png" width="180"> <img src="Docs/Screenshots/trick.png" width="180"> <img src="Docs/Screenshots/tube.png" width="180"> <img src="Docs/Screenshots/kite.png" width="180"> <img src="Docs/Screenshots/link.png" width="180"> <img src="Docs/Screenshots/hint.png" width="180"> <img src="Docs/Screenshots/snowball.png" width="180"> <img src="Docs/Screenshots/game-over.png" width="180">
@@ -25,7 +25,7 @@ A run starts in a random place and changes place about every 40 seconds, with no
 |---|---|---|---|
 | Snow | Sled | Quick and sharp | Snowball |
 | River | Tube | Slippery, and bounces off side scrapes | Wave |
-| Canyon | Kite, with short sled parts | Floats. Swipe up to rise over walls, down to dive under arches, tap after a rise for a trick | Storm |
+| Canyon | Kite, with short sled parts | Follows your finger. Drag up to fly over walls and down to pass under arches; it stays at that height. Tap after a rise for a trick | Storm |
 
 The first time a ride needs a gesture, the game slows down and shows a picture of it.
 

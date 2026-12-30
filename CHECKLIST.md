@@ -5,8 +5,8 @@
 | Stage | Done |
 |---|---|
 | 0. Before we start | ✅ |
-| 1. Core ride | 🔨 Built, needs phone and friends test |
-| 2. All 3 rides | 🔨 Built, needs phone and friends test |
+| 1. Core ride | 🔨 Built, needs friends test |
+| 2. All 3 rides | 🔨 Built, controls being tuned from phone test |
 | 3. Snow Mountain, finished | ⬜ |
 | 4. Other 8 worlds | ⬜ |
 | 5. Progress | ⬜ |
@@ -45,7 +45,7 @@
 - [x] Score, multiplier and saved best score
 - [x] Best-distance flag on the slope
 - [x] Game over screen and one-tap restart in under a second
-- [ ] Runs on the Android test phone
+- [x] Runs on the Android test phone
 - [ ] **Gate: 5-10 friends replay without being asked**
 
 ## Stage 2: All 3 rides (grey shapes)
