@@ -17,6 +17,11 @@ namespace Slidventure.Game
         int _next, _coinRow;
         float _lastCoin = -9f;
         public int Played { get; private set; }
+#if UNITY_EDITOR || SLIDVENTURE_DEMO
+        /// <summary>For films: every sound that starts, and how loud each loop is now.</summary>
+        public System.Action<string, float, float> Heard;
+        public IEnumerable<AudioSource> Loops { get { foreach (var s in GetComponents<AudioSource>()) if (s.loop && s.clip != null && s.volume > 0.01f) yield return s; } }
+#endif
 
         public void Init()
         {
@@ -52,6 +57,9 @@ namespace Slidventure.Game
             s.clip = clip; s.volume = volume; s.pitch = pitch;
             s.Play();
             Played++;
+#if UNITY_EDITOR || SLIDVENTURE_DEMO
+            Heard?.Invoke(name, volume, pitch);
+#endif
         }
 
         /// <summary>Coins taken one after another climb up the scale.</summary>

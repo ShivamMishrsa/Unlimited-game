@@ -1,0 +1,179 @@
+"""Makes the finished store pictures and films from the raw ones of the self-playing game.
+
+Raw pictures:  Slidventure.exe -batchmode -demo posters <shots>   and   -demo film-<world> <shots>   for all nine worlds
+Finished ones: python make_store.py <shots> <out> [--name "Slidventure"] [--only pictures|films]
+
+Needs: pip install pillow numpy imageio-ffmpeg
+"""
+import argparse, os, subprocess, tempfile, wave
+from concurrent.futures import ThreadPoolExecutor
+import numpy as np
+from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+FONT = os.path.join(ROOT, "Assets/_Project/Resources/GameFont.ttf")
+AUDIO = os.path.join(ROOT, "Assets/_Project/Resources/Audio")
+FPS, RATE = 30, 44100
+INK, SUN, WHITE = (18, 41, 82), (255, 204, 41), (255, 255, 255)
+
+ICON = "icon-e2"
+WIDE = "wide-2"
+# Caption, world, picture number, colour behind it.
+SCREENS = [
+    ("Outrun the snowball!", "snow", 262, (74, 150, 232)),
+    ("Glide the cliffs", "canyon", 4, (204, 104, 60)),
+    ("Float the rivers", "jungle", 102, (40, 140, 96)),
+    ("Escape the lava", "volcano", 252, (196, 72, 44)),
+    ("Ride the rooftops", "town", 52, (64, 104, 150)),
+    ("Flip in the air", "icecave", 226, (52, 92, 190)),
+    ("Fly the neon city", "city", 4, (92, 60, 170)),
+    ("Jump sky islands", "sky", 26, (150, 110, 214)),
+]
+# World, first picture, how many.
+FILMS = {
+    "worlds": [("snow", 130, 40), ("canyon", 0, 40), ("volcano", 255, 40), ("jungle", 85, 40), ("city", 0, 40), ("dunes", 215, 40), ("town", 40, 40), ("icecave", 205, 40), ("sky", 5, 40)],
+    "danger": [("snow", 215, 75), ("volcano", 215, 75), ("jungle", 215, 75), ("dunes", 215, 75), ("city", 215, 60)],
+    "rides": [("snow", 60, 120), ("jungle", 80, 120), ("canyon", 0, 60), ("city", 0, 60)],
+}
+LINES = {"worlds": "9 worlds. No finish line.", "danger": "Something is right behind you!", "rides": "Slide. Float. Fly."}
+
+
+def text(img, words, centre, size, fill=WHITE, tilt=0, widest=None):
+    font = ImageFont.truetype(FONT, size)
+    while widest and font.getlength(words) > widest:
+        size -= 2
+        font = ImageFont.truetype(FONT, size)
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    edge = max(2, size // 14)
+    d.text((centre[0], centre[1] + size // 12), words, font=font, anchor="mm", fill=INK, stroke_width=edge, stroke_fill=INK)
+    d.text(centre, words, font=font, anchor="mm", fill=fill, stroke_width=edge, stroke_fill=INK)
+    if tilt:
+        layer = layer.rotate(tilt, center=centre, resample=Image.BICUBIC)
+    img.paste(layer, (0, 0), layer)
+
+
+def frame(shots, world, n):
+    return Image.open(os.path.join(shots, f"film-{world}", f"{n:04d}.jpg")).convert("RGB")
+
+
+def screen(shots, out, prefix, size, n, caption, world, number, colour):
+    w, h = size
+    top = np.array(colour) * 0.72
+    ramp = np.linspace(0, 1, h)[:, None]
+    back = (top * (1 - ramp) + np.minimum(255, np.array(colour) * 1.25) * ramp).astype(np.uint8)
+    img = Image.fromarray(np.repeat(back[:, None, :], w, axis=1))
+    shot = frame(shots, world, number)
+    sw = int(w * 0.86)
+    shot = shot.resize((sw, sw * shot.height // shot.width), Image.LANCZOS)
+    y = max(int(h * 0.145), h - shot.height - int(h * 0.03))
+    mask = Image.new("L", shot.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, shot.width - 1, shot.height - 1), 48, fill=255)
+    rim = 12
+    ImageDraw.Draw(img).rounded_rectangle((w // 2 - sw // 2 - rim, y - rim, w // 2 + sw // 2 + rim, y + shot.height + rim), 58, fill=WHITE)
+    img.paste(shot, (w // 2 - sw // 2, y), mask)
+    text(img, caption, (w // 2, y // 2), 128, SUN if n % 2 else WHITE, 1.5, w * 0.9)
+    img.save(os.path.join(out, f"{prefix}-{n}.png"))
+
+
+def pictures(shots, out, name):
+    icon = Image.open(os.path.join(shots, ICON + ".png")).convert("RGB")
+    icon.resize((512, 512), Image.LANCZOS).save(os.path.join(out, "icon-512.png"))
+    icon.save(os.path.join(out, "icon-1024.png"))
+    wide = Image.open(os.path.join(shots, WIDE + ".png")).convert("RGB").resize((1024, 500), Image.LANCZOS)
+    text(wide, name, (800, 150), 100, WHITE, 3, 410)
+    text(wide, "Outrun everything!", (800, 235), 48, SUN, 3, 400)
+    wide.save(os.path.join(out, "feature-1024x500.png"))
+    with ThreadPoolExecutor(4) as pool:
+        jobs = [pool.submit(screen, shots, out, p, s, i + 1, *S) for p, s in (("phone", (1080, 1920)), ("iphone", (1290, 2796))) for i, S in enumerate(SCREENS)]
+        for j in jobs: j.result()
+
+
+# ---- Films ----
+
+_clips = {}
+
+
+def clip(name):
+    if name not in _clips:
+        with wave.open(os.path.join(AUDIO, name + ".wav")) as f:
+            data = np.frombuffer(f.readframes(f.getnframes()), dtype=np.int16).astype(np.float32) / 32768
+            if f.getnchannels() == 2: data = data.reshape(-1, 2).mean(axis=1)
+            if f.getframerate() != RATE:
+                data = np.interp(np.arange(0, len(data), f.getframerate() / RATE), np.arange(len(data)), data)
+            _clips[name] = data
+    return _clips[name]
+
+
+def sound(shots, parts):
+    total = sum(n for _, _, n in parts)
+    step = RATE // FPS
+    mix = np.zeros((total + 1) * step, np.float32)
+    at = 0
+    for world, first, count in parts:
+        loops = {}
+        with open(os.path.join(shots, f"film-{world}", "sounds.txt"), encoding="utf-8") as f:
+            for line in f:
+                kind, n, name, *rest = line.split()
+                n = int(n) - first
+                if not 0 <= n < count: continue
+                if kind == "L":
+                    loops.setdefault(name, np.zeros(count, np.float32))[n] = float(rest[0])
+                else:
+                    c, pitch = clip(name), float(rest[1])
+                    c = np.interp(np.arange(0, len(c), pitch), np.arange(len(c)), c) * float(rest[0])
+                    s = (at + n) * step
+                    c = c[: len(mix) - s]
+                    mix[s:s + len(c)] += c
+        for name, volume in loops.items():
+            if name == "music": continue
+            c = np.resize(clip(name), count * step)
+            mix[at * step:(at + count) * step] += c * np.repeat(volume, step)
+        at += count
+    mix += np.resize(clip("music"), len(mix)) * 0.5
+    fade = RATE // 2
+    mix[-fade:] *= np.linspace(1, 0, fade)
+    return np.tanh(mix * 0.75) * 0.89  # Loud moments bend instead of crackling.
+
+
+def film(shots, out, title, name):
+    import imageio_ffmpeg
+    parts = FILMS[title]
+    with tempfile.TemporaryDirectory() as tmp:
+        wav = os.path.join(tmp, "a.wav")
+        with wave.open(wav, "wb") as f:
+            f.setnchannels(1); f.setsampwidth(2); f.setframerate(RATE)
+            f.writeframes((sound(shots, parts) * 32767).astype(np.int16).tobytes())
+        size = (1080, 1920)
+        # The line at the start, and the name at the end.
+        start, end = Image.new("RGBA", size, (0, 0, 0, 0)), Image.new("RGBA", size, (0, 0, 0, 0))
+        text(start, LINES[title], (540, 455), 92, SUN, 2, 960)
+        text(end, name, (540, 1520), 150, WHITE, 3, 960)
+        text(end, "Free to play", (540, 1680), 76, SUN, 3, 900)
+        total, done = sum(n for _, _, n in parts), 0
+        cmd = [imageio_ffmpeg.get_ffmpeg_exe(), "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "1080x1920", "-r", str(FPS), "-i", "-",
+               "-i", wav, "-c:v", "libx264", "-preset", "fast", "-crf", "20", "-pix_fmt", "yuv420p", "-threads", "3", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart",
+               os.path.join(out, f"video-{title}.mp4")]
+        pipe = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+        for world, first, count in parts:
+            for n in range(first, first + count):
+                img = frame(shots, world, n)
+                if done < 2 * FPS: img.paste(start, (0, 0), start)
+                if done >= total - 2 * FPS: img.paste(end, (0, 0), end)
+                pipe.stdin.write(img.tobytes())
+                done += 1
+        pipe.stdin.close()
+        if pipe.wait() != 0: raise SystemExit("ffmpeg failed")
+    print(f"video-{title}.mp4  {total / FPS:.1f} s")
+
+
+if __name__ == "__main__":
+    a = argparse.ArgumentParser()
+    a.add_argument("shots"); a.add_argument("out"); a.add_argument("--name", default="Slidventure"); a.add_argument("--only", choices=["pictures", "films"])
+    a = a.parse_args()
+    os.makedirs(a.out, exist_ok=True)
+    if a.only != "films": pictures(a.shots, a.out, a.name)
+    if a.only != "pictures":
+        with ThreadPoolExecutor(2) as pool:
+            for j in [pool.submit(film, a.shots, a.out, t, a.name) for t in FILMS]: j.result()
+    print("done:", os.path.abspath(a.out))

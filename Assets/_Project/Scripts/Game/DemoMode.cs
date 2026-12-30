@@ -11,10 +11,10 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Slidventure.Game
 {
     /// <summary>
-    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|extras|riders|skins|menus|money|store|child|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
+    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|extras|riders|skins|menus|money|store|child|film-<world>|posters|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
     /// The parts do not depend on each other, so they can run at the same time.
     /// </summary>
-    public sealed class DemoMode : MonoBehaviour
+    public sealed partial class DemoMode : MonoBehaviour
     {
         GameBootstrap _game;
         RunSimulation _sim;
@@ -54,6 +54,8 @@ namespace Slidventure.Game
             if (_part == "skins") { StartCoroutine(SkinTour()); return; }
             if (_part == "menus") { StartCoroutine(Menus()); return; }
             if (_part.StartsWith("save")) { StartCoroutine(Saving()); return; }
+            if (_part.StartsWith("film")) { StartCoroutine(Film()); return; }
+            if (_part == "posters") { StartCoroutine(Posters()); return; }
             if (_part == "money") { StartCoroutine(MoneyAds()); return; }
             if (_part == "store") { StartCoroutine(RealShop()); return; }
             if (_part == "child") { StartCoroutine(Child()); return; }
@@ -92,23 +94,25 @@ namespace Slidventure.Game
         }
 
         /// <summary>A picture without a window: the camera draws the game and the texts into memory.</summary>
-        void Hidden(string path)
+        void Hidden(string path, int width = 450, int height = 975, bool texts = true)
         {
             var cam = Camera.main;
             var canvas = FindFirstObjectByType<Hud>().GetComponent<Canvas>();
-            var target = new RenderTexture(450, 975, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
             var old = cam.targetTexture;
             cam.targetTexture = target;
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = cam;
             canvas.planeDistance = cam.nearClipPlane + 0.05f;
+            canvas.enabled = texts;
             Canvas.ForceUpdateCanvases();
             cam.Render();
+            canvas.enabled = true;
             RenderTexture.active = target;
             var tex = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
             tex.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
             RenderTexture.active = null;
-            File.WriteAllBytes(path, tex.EncodeToPNG());
+            File.WriteAllBytes(path, path.EndsWith(".jpg") ? tex.EncodeToJPG(93) : tex.EncodeToPNG());
             cam.targetTexture = old;
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             Canvas.ForceUpdateCanvases();
