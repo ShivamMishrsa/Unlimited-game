@@ -6,7 +6,7 @@
 |---|---|
 | 0. Before we start | ✅ |
 | 1. Core ride | 🔨 Built, needs phone and friends test |
-| 2. All 3 rides | ⬜ |
+| 2. All 3 rides | 🔨 Built, needs phone and friends test |
 | 3. Snow Mountain, finished | ⬜ |
 | 4. Other 8 worlds | ⬜ |
 | 5. Progress | ⬜ |
@@ -50,10 +50,10 @@
 
 ## Stage 2: All 3 rides (grey shapes)
 
-- [ ] Tube: drifting, bouncing, hop and duck
-- [ ] Kite: open, glide, rise, dive and land
-- [ ] Safe links between rides with no loading screen
-- [ ] Picture hint the first time each ride is used
+- [x] Tube: drifting, bouncing, hop and duck
+- [x] Kite: open, glide, rise, dive and land
+- [x] Safe links between rides with no loading screen
+- [x] Picture hint the first time each ride is used
 - [ ] **Gate: all three rides are fun and easy to learn**
 
 ## Stage 3: Snow Mountain, finished
