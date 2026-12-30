@@ -1,0 +1,234 @@
+using System.Collections.Generic;
+using Slidventure.Core;
+using UnityEngine;
+
+namespace Slidventure.Game
+{
+    /// <summary>Builds the mountain around the track in reusable pieces that are moved ahead of the rider.</summary>
+    public sealed class SlopeView : MonoBehaviour
+    {
+        const float Length = 40f;
+        const float RowStep = 2.5f;
+        static readonly float[] Cols = { -36f, -25f, -17f, -11.5f, -7.6f, -5.6f, -3.4f, -1.15f, 1.15f, 3.4f, 5.6f, 7.6f, 11.5f, 17f, 25f, 36f };
+
+        sealed class Piece { public GameObject Go; public Mesh Mesh; public int Index; }
+
+        readonly List<Piece> _pieces = new List<Piece>();
+        readonly Stack<Piece> _free = new Stack<Piece>();
+        readonly LowPolyMesh _build = new LowPolyMesh();
+        readonly List<float> _rows = new List<float>();
+        readonly List<TrackItem> _gaps = new List<TrackItem>();
+        LowPolyMesh[] _trees;
+        LowPolyMesh _rock, _cabin;
+        TrackPath _path;
+        CourseGenerator _course;
+        Material _material;
+        int _next;
+        float _seed;
+
+        public void Init(TrackPath path, CourseGenerator course, Material material)
+        {
+            _path = path; _course = course; _material = material;
+            _trees = new[] { Models.PineTree(), Models.PineTree(4f), Models.PineTree(-5f) };
+            _rock = new LowPolyMesh().Ball(Vector3.zero, new Vector3(1.2f, 0.9f, 1f), 1, Models.Rock, 0.16f, Models.Snow, 0.4f);
+            _cabin = Models.Cabin();
+        }
+
+        public void Restart(int seed)
+        {
+            foreach (var p in _pieces) { p.Go.SetActive(false); _free.Push(p); }
+            _pieces.Clear();
+            _next = -1;
+            _seed = seed % 1000 * 1.37f;
+        }
+
+        /// <summary>Adds missing pieces. During play at most one per frame, so there is never a stutter.</summary>
+        public void Follow(float s, bool all)
+        {
+            while (_pieces.Count > 0 && (_pieces[0].Index + 1) * Length < s - 30f)
+            {
+                _pieces[0].Go.SetActive(false);
+                _free.Push(_pieces[0]);
+                _pieces.RemoveAt(0);
+            }
+            // Obstacles must already exist this far ahead, because gaps are cut into the mesh.
+            while ((_next + 1) * Length < s + Tuning.ViewAhead - 15f)
+            {
+                Build(_next++);
+                if (!all) break;
+            }
+        }
+
+        void Build(int index)
+        {
+            Piece piece;
+            if (_free.Count > 0) piece = _free.Pop();
+            else
+            {
+                var go = new GameObject("Slope");
+                go.transform.SetParent(transform, false);
+                piece = new Piece { Go = go, Mesh = new Mesh { name = "Slope" } };
+                piece.Mesh.MarkDynamic();
+                go.AddComponent<MeshFilter>().sharedMesh = piece.Mesh;
+                go.AddComponent<MeshRenderer>().sharedMaterial = _material;
+            }
+            piece.Index = index;
+            _pieces.Add(piece);
+
+            float s0 = index * Length, s1 = s0 + Length;
+            var origin = _path.At(s0).Pos;
+            _build.Clear();
+            _build.At = Matrix4x4.Translate(-origin);
+            AddGround(s0, s1);
+            AddScenery(index, s0, s1, origin);
+            _build.WriteTo(piece.Mesh);
+            piece.Go.transform.position = origin;
+            piece.Go.SetActive(true);
+        }
+
+        void AddGround(float s0, float s1)
+        {
+            _gaps.Clear();
+            foreach (var it in _course.Items)
+                if (it.Kind == ItemKind.Gap && it.S + it.HalfLength > s0 && it.S - it.HalfLength < s1) _gaps.Add(it);
+
+            _rows.Clear();
+            for (float s = s0; s < s1 + 0.01f; s += RowStep) _rows.Add(s);
+            foreach (var g in _gaps)
+            {
+                float a = g.S - g.HalfLength, b = g.S + g.HalfLength;
+                AddRow(a, s0, s1); AddRow(a + 0.02f, s0, s1); AddRow(b - 0.02f, s0, s1); AddRow(b, s0, s1);
+            }
+            _rows.Sort();
+
+            var f0 = _path.At(_rows[0]);
+            for (int r = 0; r + 1 < _rows.Count; r++)
+            {
+                float a = _rows[r], b = _rows[r + 1];
+                var f1 = _path.At(b);
+                bool hole = InGap((a + b) * 0.5f), wall = b - a < 0.05f && (InGap(a) || InGap(b));
+                for (int c = 0; c + 1 < Cols.Length; c++)
+                {
+                    float xa = Cols[c], xb = Cols[c + 1];
+                    Vector3 p00 = f0.Point(xa, Height(c, a)), p01 = f0.Point(xb, Height(c + 1, a));
+                    Vector3 p10 = f1.Point(xa, Height(c, b)), p11 = f1.Point(xb, Height(c + 1, b));
+                    bool inner = Mathf.Abs((xa + xb) * 0.5f) < 9f;
+                    if ((hole || wall) && inner)
+                    {
+                        // Ice walls get darker towards the bottom, which makes the drop easy to see.
+                        var lip = (c & 1) == 0 ? Models.Ice : Models.C(0xA5E2F8);
+                        if (!wall) _build.Quad(p00, p10, p11, p01, Models.IceDark);
+                        else if (InGap(b)) _build.Quad(p00, p10, p11, p01, lip, Models.IceDark);
+                        else _build.Quad(p00, p10, p11, p01, Models.IceDark, lip);
+                        continue;
+                    }
+                    if (((c + (int)(a / RowStep)) & 1) == 0)
+                    {
+                        Face(p00, p10, p11, c, a); Face(p00, p11, p01, c, a);
+                    }
+                    else
+                    {
+                        Face(p00, p10, p01, c, a); Face(p01, p10, p11, c, a);
+                    }
+                }
+                f0 = f1;
+            }
+        }
+
+        void AddRow(float s, float s0, float s1) { if (s > s0 && s < s1) _rows.Add(s); }
+
+        void Face(Vector3 a, Vector3 b, Vector3 c, int col, float s)
+        {
+            Color32 color;
+            if (col >= 5 && col <= 9)
+            {
+                // Groomed run: soft stripes across it make the speed easy to feel.
+                color = ((int)Mathf.Floor(s / 5f) & 1) == 0 ? Models.Snow : Models.C(0xE9F1FD);
+            }
+            else
+            {
+                float up = Vector3.Cross(b - a, c - a).normalized.y;
+                color = up < 0.62f ? Models.Rock : up < 0.8f ? Models.C(0xCFDFF5) : Models.SnowWarm;
+            }
+            _build.Tri(a, b, c, color);
+        }
+
+        bool InGap(float s)
+        {
+            foreach (var g in _gaps) if (Mathf.Abs(s - g.S) < g.HalfLength - 0.01f) return true;
+            return false;
+        }
+
+        float Height(int col, float s)
+        {
+            float x = Cols[col], ax = Mathf.Abs(x);
+            float h = ax < 5.7f ? 0f : SideHeight(x, s, col);
+            if (InGap(s))
+            {
+                if (ax < 8f) return -9f;
+                if (ax < 12f) return h - 4f;
+            }
+            return h;
+        }
+
+        /// <summary>Banks near the run, then hills on one side and sometimes an open valley on the other.</summary>
+        float SideHeight(float x, float s, int col)
+        {
+            float ax = Mathf.Abs(x), side = x < 0 ? -1f : 1f;
+            if (ax < 8f) return 0.75f + 0.35f * Noise(s * 0.21f + col * 7f);
+            float open = Mathf.PerlinNoise(s / 170f + _seed, side * 7.7f + 20f) * 2.3f - 0.75f;
+            float out01 = (ax - 7.6f) / 28f;
+            float rise = 0.9f + open * (out01 * 7f + out01 * out01 * 13f);
+            return rise + (0.8f + out01 * 4.5f) * Noise(s * 0.13f + col * 13.7f);
+        }
+
+        float Noise(float t) => Mathf.PerlinNoise(t + 100f, _seed + 0.37f) * 2f - 1f;
+
+        float SurfaceHeight(float x, float s)
+        {
+            for (int c = 0; c + 1 < Cols.Length; c++)
+                if (x <= Cols[c + 1])
+                {
+                    float r = Mathf.Floor(s / RowStep) * RowStep, k = (x - Cols[c]) / (Cols[c + 1] - Cols[c]), t = (s - r) / RowStep;
+                    float a = Mathf.Lerp(SideHeight(Cols[c], r, c), SideHeight(Cols[c + 1], r, c + 1), k);
+                    float b = Mathf.Lerp(SideHeight(Cols[c], r + RowStep, c), SideHeight(Cols[c + 1], r + RowStep, c + 1), k);
+                    return Mathf.Lerp(a, b, t);
+                }
+            return 0f;
+        }
+
+        void AddScenery(int index, float s0, float s1, Vector3 origin)
+        {
+            var rng = new System.Random(index * 7919 + (int)(_seed * 100f));
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+
+            int cabinSide = rng.NextDouble() < 0.22 ? (rng.Next(2) * 2 - 1) : 0;
+            float cabinS = R(s0 + 8f, s1 - 8f);
+            if (cabinSide != 0 && !NearGap(cabinS, 5f)) Put(_cabin, cabinS, 13.5f * cabinSide, R(-25f, 25f) - 60f * cabinSide, 1.15f, -0.5f);
+
+            for (int i = 0; i < 24; i++)
+            {
+                float s = R(s0, s1), side = rng.Next(2) * 2 - 1;
+                float x = side * (i < 9 ? R(8f, 12.5f) : R(12f, 33f));
+                if (NearGap(s, 1.5f) || (cabinSide == side && Mathf.Abs(s - cabinS) < 6f && Mathf.Abs(x) < 19f)) continue;
+                if (i % 6 == 5) Put(_rock, s, x, R(0f, 360f), R(0.7f, 1.7f), 0.1f);
+                else Put(_trees[rng.Next(3)], s, x, R(0f, 360f), R(1.15f, 2.3f), -0.15f);
+            }
+
+            void Put(LowPolyMesh model, float s, float x, float turn, float scale, float sink)
+            {
+                var f = _path.At(s);
+                // Trees stand straight up, not at right angles to the slope.
+                var pos = f.Point(x, SurfaceHeight(x, s) + sink) - origin;
+                var rot = Quaternion.LookRotation(Vector3.ProjectOnPlane(f.Fwd, Vector3.up)) * Quaternion.Euler(0, turn, 0);
+                _build.Append(model, Matrix4x4.TRS(pos, rot, Vector3.one * scale));
+            }
+        }
+
+        bool NearGap(float s, float margin)
+        {
+            foreach (var g in _gaps) if (Mathf.Abs(s - g.S) < g.HalfLength + margin) return true;
+            return false;
+        }
+    }
+}

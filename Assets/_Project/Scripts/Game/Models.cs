@@ -1,0 +1,278 @@
+using UnityEngine;
+
+namespace Slidventure.Game
+{
+    /// <summary>Colours and models. Everything is made in code, so there are no third-party art licences.</summary>
+    public static class Models
+    {
+        public static Color32 C(int hex, byte lit = 255) => new Color32((byte)(hex >> 16), (byte)(hex >> 8), (byte)hex, lit);
+
+        public static readonly Color32 Snow = C(0xF4F8FF), SnowShade = C(0xDCE9FA), SnowWarm = C(0xFFFDF8);
+        public static readonly Color32 Ice = C(0x7CCBEF), IceDeep = C(0x1F6FB4), IceDark = C(0x123F78);
+        public static readonly Color32 Rock = C(0x7E8BA6), RockDark = C(0x5F6B87);
+        public static readonly Color32 Pine = C(0x1F7A63), PineLight = C(0x2E9A78), PineDark = C(0x17604F);
+        public static readonly Color32 Wood = C(0xA8683A), WoodDark = C(0x7C4826), WoodLight = C(0xE3AE74);
+        public static readonly Color32 Red = C(0xE8413C), Orange = C(0xFF8A1F), Yellow = C(0xFFC928), White = C(0xFFFFFF);
+        public static readonly Color32 Gold = C(0xFFC21A, 150), GoldEdge = C(0xF09A00, 190);
+        public static readonly Color32 Teal = C(0x12A5B5), Navy = C(0x23406E), Skin = C(0xF2B58A), Purple = C(0x7A4BE0);
+
+        public static LowPolyMesh PineTree(float lean = 0f)
+        {
+            var m = new LowPolyMesh();
+            m.Place(Vector3.zero, new Vector3(0, 0, lean));
+            m.Cone(Vector3.zero, 0.2f, 0.15f, 0.6f, 6, WoodDark);
+            float y = 0.4f, r = 0.95f;
+            for (int i = 0; i < 3; i++)
+            {
+                float h = 1.05f - i * 0.1f;
+                m.Cone(new Vector3(0, y, 0), r, 0f, h, 7, i == 1 ? PineLight : Pine, PineDark, i * 0.5f);
+                // Snow lies on the upper part of every layer.
+                m.Cone(new Vector3(0, y + h * 0.5f, 0), r * 0.56f, 0f, h * 0.56f, 7, Snow, SnowShade, i * 0.5f);
+                y += h * 0.58f;
+                r *= 0.77f;
+            }
+            return m;
+        }
+
+        public static LowPolyMesh Boulder() =>
+            new LowPolyMesh().Ball(new Vector3(0, 0.85f, 0), new Vector3(0.95f, 1.25f, 0.8f), 1, Rock, 0.13f, Snow, 0.5f);
+
+        public static LowPolyMesh Snowman()
+        {
+            var m = new LowPolyMesh();
+            m.Ball(new Vector3(0, 0.5f, 0), Vector3.one * 0.68f, 1, Snow);
+            m.Ball(new Vector3(0, 1.32f, 0), Vector3.one * 0.48f, 1, Snow);
+            m.Ball(new Vector3(0, 1.95f, 0), Vector3.one * 0.35f, 1, Snow);
+            m.Cone(new Vector3(0, 1.58f, 0), 0.42f, 0.38f, 0.16f, 8, Red);
+            m.Box(new Vector3(0.25f, 1.42f, -0.4f), new Vector3(0.14f, 0.45f, 0.08f), Red);
+            m.Cone(new Vector3(0, 2.18f, 0), 0.42f, 0.42f, 0.06f, 8, Navy);
+            m.Cone(new Vector3(0, 2.22f, 0), 0.27f, 0.25f, 0.36f, 8, Navy);
+            for (int k = -1; k <= 1; k += 2)
+            {
+                m.Box(new Vector3(0.12f * k, 2.02f, -0.32f), Vector3.one * 0.07f, Navy);
+                m.Place(new Vector3(0.42f * k, 1.4f, 0), new Vector3(0, 0, -58f * k));
+                m.Cone(Vector3.zero, 0.05f, 0.03f, 0.65f, 5, WoodDark);
+                m.Place(Vector3.zero);
+            }
+            m.Place(new Vector3(0, 1.94f, -0.32f), new Vector3(-90, 0, 0));
+            m.Cone(Vector3.zero, 0.08f, 0f, 0.38f, 6, Orange);
+            return m;
+        }
+
+        public static LowPolyMesh LogPile()
+        {
+            var m = new LowPolyMesh();
+            for (int row = 0; row < 3; row++)
+                for (int i = 0; i < 3 - row; i++)
+                {
+                    m.Place(new Vector3((i - (2 - row) * 0.5f) * 0.6f, 0.32f + row * 0.55f, -0.62f), new Vector3(90, 0, 0));
+                    m.Cone(Vector3.zero, 0.31f, 0.31f, 1.24f, 8, (i + row) % 2 == 0 ? Wood : WoodDark, WoodLight);
+                }
+            m.Place(Vector3.zero);
+            m.Ball(new Vector3(0, 1.75f, 0), new Vector3(0.42f, 0.18f, 0.6f), 1, Snow);
+            return m;
+        }
+
+        public static LowPolyMesh Bump(int variant)
+        {
+            var m = new LowPolyMesh();
+            switch (variant)
+            {
+                case 0:
+                    m.Cone(Vector3.zero, 0.55f, 0.42f, 0.42f, 9, WoodDark, WoodLight);
+                    m.Cone(new Vector3(0, 0.421f, 0), 0.26f, 0.26f, 0.01f, 9, Wood, Wood);
+                    m.Ball(new Vector3(0.4f, 0.05f, 0.1f), new Vector3(0.4f, 0.2f, 0.4f), 1, Snow);
+                    break;
+                case 1:
+                    m.Ball(new Vector3(0, 0.1f, 0), new Vector3(0.62f, 0.42f, 0.5f), 1, RockDark, 0.12f, Snow, 0.75f);
+                    break;
+                case 2:
+                    m.Place(new Vector3(0, 0.22f, 0), new Vector3(12, 25, 8));
+                    m.Box(Vector3.zero, new Vector3(0.9f, 0.5f, 0.8f), Wood);
+                    m.Box(new Vector3(0, 0, -0.42f), new Vector3(0.94f, 0.13f, 0.05f), WoodLight);
+                    m.Box(new Vector3(0, 0.27f, 0), new Vector3(0.8f, 0.07f, 0.7f), Snow);
+                    break;
+                default:
+                    m.Ball(new Vector3(-0.22f, 0.05f, 0), new Vector3(0.42f, 0.38f, 0.4f), 1, Rock, 0.1f);
+                    m.Ball(new Vector3(0.3f, 0.02f, 0.1f), new Vector3(0.34f, 0.3f, 0.36f), 1, RockDark, 0.1f, Snow, 0.7f);
+                    break;
+            }
+            return m;
+        }
+
+        /// <summary>A gate across the whole slope with only a low space under it.</summary>
+        public static LowPolyMesh LowBar()
+        {
+            var m = new LowPolyMesh();
+            for (int k = -1; k <= 1; k += 2)
+            {
+                m.Cone(new Vector3(5.5f * k, -0.3f, 0), 0.3f, 0.24f, 3.2f, 7, WoodDark, WoodLight);
+                m.Ball(new Vector3(5.5f * k, 2.95f, 0), new Vector3(0.45f, 0.22f, 0.45f), 1, Snow);
+                m.Ball(new Vector3(5.5f * k, 0f, 0), new Vector3(0.8f, 0.4f, 0.8f), 1, Snow);
+            }
+            m.Place(new Vector3(-5.6f, 1.2f, 0), new Vector3(0, 0, -90));
+            m.Cone(Vector3.zero, 0.26f, 0.24f, 11.2f, 8, Wood, WoodLight);
+            m.Place(new Vector3(-5.6f, 2.45f, 0), new Vector3(0, 0, -90));
+            m.Cone(Vector3.zero, 0.17f, 0.17f, 11.2f, 7, WoodDark, WoodLight);
+            m.Place(Vector3.zero);
+            const int n = 12;
+            for (int i = 0; i < n; i++)
+            {
+                float w = 10.4f / n, x = -5.2f + w * i, mid = x + w * 0.5f;
+                var c = i % 2 == 0 ? Red : White;
+                m.Quad(new Vector3(x, 1.45f, -0.05f), new Vector3(x, 2.4f, -0.05f), new Vector3(x + w, 2.4f, -0.05f), new Vector3(x + w, 1.45f, -0.05f), c);
+                m.Quad(new Vector3(x + w, 1.45f, 0.05f), new Vector3(x + w, 2.4f, 0.05f), new Vector3(x, 2.4f, 0.05f), new Vector3(x, 1.45f, 0.05f), c);
+                // Down arrows say "duck".
+                m.Tri(new Vector3(x + 0.14f, 2.2f, -0.08f), new Vector3(x + w - 0.14f, 2.2f, -0.08f), new Vector3(mid, 1.6f, -0.08f), i % 2 == 0 ? White : Red);
+            }
+            for (int i = 0; i < 17; i++)
+            {
+                float x = -4.8f + i * 0.6f, len = 0.16f + 0.12f * Mathf.Abs(Mathf.Sin(i * 2.3f));
+                m.Place(new Vector3(x, 1.02f, 0), new Vector3(180, 0, 0));
+                m.Cone(Vector3.zero, 0.07f, 0f, len, 5, Ice);
+            }
+            m.Place(Vector3.zero);
+            m.Box(new Vector3(0, 2.66f, 0), new Vector3(10.6f, 0.12f, 0.4f), Snow, 0.96f);
+            return m;
+        }
+
+        /// <summary>A log lying along the slope; it rolls from side to side.</summary>
+        public static LowPolyMesh RollingLog()
+        {
+            var m = new LowPolyMesh();
+            m.Place(new Vector3(0, 0, -1.3f), new Vector3(90, 0, 0));
+            m.Cone(Vector3.zero, 0.64f, 0.64f, 2.6f, 10, Wood, WoodLight);
+            m.Cone(new Vector3(0, -0.012f, 0), 0.36f, 0.36f, 2.624f, 10, WoodDark, WoodDark);
+            m.Cone(new Vector3(0, 0.35f, 0), 0.67f, 0.67f, 0.22f, 10, Red);
+            m.Cone(new Vector3(0, 2.03f, 0), 0.67f, 0.67f, 0.22f, 10, Red);
+            m.Place(Vector3.zero);
+            m.Box(new Vector3(0.62f, 0.2f, 0.1f), new Vector3(0.3f, 0.16f, 0.16f), WoodDark);
+            return m;
+        }
+
+        public static LowPolyMesh Ramp(float halfWidth, float length, float height)
+        {
+            var m = new LowPolyMesh();
+            float z0 = -length * 0.5f, z1 = length * 0.5f, w = halfWidth;
+            const int planks = 9;
+            for (int i = 0; i < planks; i++)
+            {
+                float a = i / (float)planks, b = (i + 1) / (float)planks;
+                var c = i % 2 == 0 ? WoodLight : Wood;
+                m.Quad(P(-w, a), P(-w, b), P(w, b), P(w, a), c);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                // Arrows that point up the ramp.
+                float a = 0.14f + i * 0.27f, d = 0.14f;
+                Vector3 up = Vector3.up * 0.03f;
+                m.Quad(P(-w * 0.7f, a) + up, P(-w * 0.7f, a + d) + up, P(0, a + d * 2f) + up, P(0, a + d) + up, Orange);
+                m.Quad(P(0, a + d) + up, P(0, a + d * 2f) + up, P(w * 0.7f, a + d) + up, P(w * 0.7f, a) + up, Orange);
+            }
+            m.Tri(new Vector3(-w, -0.2f, z0), new Vector3(-w, -0.2f, z1), new Vector3(-w, height, z1), WoodDark);
+            m.Tri(new Vector3(w, -0.2f, z0), new Vector3(w, height, z1), new Vector3(w, -0.2f, z1), WoodDark);
+            m.Quad(new Vector3(w, -0.2f, z1), new Vector3(w, height, z1), new Vector3(-w, height, z1), new Vector3(-w, -0.2f, z1), WoodDark);
+            return m;
+
+            Vector3 P(float x, float t) => new Vector3(x, height * t + 0.02f, Mathf.Lerp(z0, z1, t));
+        }
+
+        public static LowPolyMesh GapFlags()
+        {
+            var m = new LowPolyMesh();
+            for (int k = -1; k <= 1; k += 2)
+            {
+                float x = 5.3f * k;
+                m.Cone(new Vector3(x, -0.2f, 0), 0.07f, 0.06f, 2.5f, 6, White);
+                m.Tri(new Vector3(x, 2.25f, 0), new Vector3(x - 0.95f * k, 1.9f, 0), new Vector3(x, 1.5f, 0), C(0xFF7A10, 110));
+                m.Tri(new Vector3(x, 2.25f, 0), new Vector3(x, 1.5f, 0), new Vector3(x - 0.95f * k, 1.9f, 0), C(0xFF7A10, 110));
+            }
+            return m;
+        }
+
+        public static LowPolyMesh Coin()
+        {
+            var m = new LowPolyMesh();
+            m.Place(new Vector3(0, 0, -0.06f), new Vector3(90, 0, 0));
+            m.Cone(Vector3.zero, 0.36f, 0.36f, 0.12f, 14, GoldEdge, Gold);
+            m.Cone(new Vector3(0, -0.025f, 0), 0.2f, 0.2f, 0.17f, 6, GoldEdge, C(0xFFE680, 90));
+            return m;
+        }
+
+        public static LowPolyMesh Orb()
+        {
+            var m = new LowPolyMesh();
+            m.Ball(Vector3.zero, Vector3.one * 0.4f, 1, C(0xFF7A1A, 40));
+            for (int i = 0; i < 6; i++)
+            {
+                m.Place(Vector3.zero, new Vector3(0, 0, i * 60f));
+                m.Cone(new Vector3(0, 0.42f, 0), 0.15f, 0f, 0.3f, 4, C(0xFFD23A, 20));
+            }
+            return m;
+        }
+
+        public static LowPolyMesh BestFlag()
+        {
+            var m = new LowPolyMesh();
+            for (int k = -1; k <= 1; k += 2)
+                m.Cone(new Vector3(5.4f * k, -0.3f, 0), 0.14f, 0.1f, 5.2f, 6, White);
+            const int n = 14;
+            for (int i = 0; i < n; i++)
+            {
+                float w = 10.6f / n, x = -5.3f + w * i;
+                for (int r = 0; r < 2; r++)
+                    m.Box(new Vector3(x + w * 0.5f, 4.2f + r * 0.5f, 0), new Vector3(w, 0.5f, 0.08f), (i + r) % 2 == 0 ? Purple : Yellow);
+            }
+            return m;
+        }
+
+        /// <summary>A far mountain with a snowy top.</summary>
+        public static LowPolyMesh Mountain(int seed)
+        {
+            var m = new LowPolyMesh();
+            var rng = new System.Random(seed);
+            const int sides = 9;
+            float[] radius = { 1f, 0.62f, 0.3f }, height = { 0f, 0.42f, 0.74f };
+            var p = new Vector3[3, sides];
+            for (int r = 0; r < 3; r++)
+                for (int i = 0; i < sides; i++)
+                {
+                    float a = i / (float)sides * Mathf.PI * 2f, k = radius[r] * (0.82f + 0.36f * (float)rng.NextDouble());
+                    p[r, i] = new Vector3(Mathf.Cos(a) * k, height[r] + (r == 0 ? 0f : 0.12f * (float)(rng.NextDouble() - 0.5)), Mathf.Sin(a) * k);
+                }
+            var top = new Vector3(0.05f, 1.05f, 0f);
+            for (int i = 0; i < sides; i++)
+            {
+                int j = (i + 1) % sides;
+                m.Quad(p[0, i], p[1, i], p[1, j], p[0, j], i % 2 == 0 ? C(0x8FB1D9) : C(0x7FA3CF));
+                m.Quad(p[1, i], p[2, i], p[2, j], p[1, j], i % 3 == 0 ? C(0x9DBCE0) : C(0xE6F1FC));
+                m.Tri(p[2, i], top, p[2, j], C(0xFAFDFF));
+            }
+            return m;
+        }
+
+        /// <summary>A small mountain cabin with lit windows.</summary>
+        public static LowPolyMesh Cabin()
+        {
+            var m = new LowPolyMesh();
+            m.Box(new Vector3(0, 1f, 0), new Vector3(3.4f, 2.6f, 3f), Wood);
+            for (int i = 0; i < 4; i++) m.Box(new Vector3(0, 0.2f + i * 0.6f, 0), new Vector3(3.5f, 0.1f, 3.1f), WoodDark);
+            Vector3 a = new Vector3(-2.2f, 2.1f, -1.9f), b = new Vector3(0, 4f, -1.9f), c = new Vector3(2.2f, 2.1f, -1.9f), z = new Vector3(0, 0, 3.8f);
+            m.Quad(a, a + z, b + z, b, Snow);
+            m.Quad(b, b + z, c + z, c, SnowShade);
+            m.Tri(a + Vector3.forward * 0.4f, b + Vector3.forward * 0.4f, c + Vector3.forward * 0.4f, WoodLight);
+            m.Tri(c + z * 0.9f, b + z * 0.9f, a + z * 0.9f, WoodLight);
+            m.Quad(c, c + z, a + z, a, WoodDark);
+            m.Box(new Vector3(1.1f, 3.5f, 0.6f), new Vector3(0.55f, 1.6f, 0.55f), RockDark);
+            m.Box(new Vector3(1.1f, 4.35f, 0.6f), new Vector3(0.7f, 0.18f, 0.7f), Snow);
+            var glow = C(0xFFD35C, 20);
+            for (int k = -1; k <= 1; k += 2)
+            {
+                m.Box(new Vector3(0.95f * k, 1.2f, -1.52f), new Vector3(0.7f, 0.7f, 0.06f), glow);
+                m.Box(new Vector3(1.72f * k, 1.2f, 0), new Vector3(0.06f, 0.7f, 0.9f), glow);
+            }
+            m.Box(new Vector3(0, 0.75f, -1.53f), new Vector3(0.75f, 1.5f, 0.06f), Red);
+            return m;
+        }
+    }
+}
