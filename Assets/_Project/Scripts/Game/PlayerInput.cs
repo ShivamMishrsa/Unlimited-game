@@ -1,0 +1,59 @@
+using Slidventure.Core;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace Slidventure.Game
+{
+    /// <summary>Touch on phones; mouse or keyboard on a computer (arrows or WASD, E for tricks).</summary>
+    public sealed class PlayerInput
+    {
+        // Dragging across this part of the screen crosses the whole slope.
+        const float FullSlopeDrag = 0.62f;
+
+        readonly GestureReader _gestures = new GestureReader();
+
+        public bool Pressed { get; private set; }     // any press that started this frame
+
+        public void Reset() => _gestures.Reset();
+
+        /// <summary>A finger always wins over a mouse, even if the mouse moved last.</summary>
+        static Pointer ActivePointer()
+        {
+            var touch = Touchscreen.current;
+            if (touch != null && (touch.press.isPressed || touch.press.wasPressedThisFrame || touch.press.wasReleasedThisFrame)) return touch;
+            return Mouse.current != null ? (Pointer)Mouse.current : touch;
+        }
+
+        public void Update(RunSimulation sim, bool riding, float dt)
+        {
+            Pressed = false;
+            var gesture = Gesture.None;
+            var pointer = ActivePointer();
+            if (pointer != null)
+            {
+                bool down = pointer.press.isPressed;
+                Pressed = pointer.press.wasPressedThisFrame;
+                Vector2 at = pointer.position.ReadValue();
+                float width = Mathf.Min(Screen.width, Screen.height);
+                // A very quick tap can start and end inside one frame.
+                if (Pressed && !down) _gestures.Update(true, at, Time.unscaledTime, width);
+                gesture = _gestures.Update(down, at, Time.unscaledTime, width);
+            }
+            var keys = Keyboard.current;
+            if (keys != null && (keys.spaceKey.wasPressedThisFrame || keys.enterKey.wasPressedThisFrame)) Pressed = true;
+            if (!riding) return;
+
+            if (_gestures.Drag != 0f) sim.TargetX += _gestures.Drag / FullSlopeDrag * Tuning.HalfWidth * 2f;
+            if (gesture == Gesture.SwipeUp) sim.Jump();
+            else if (gesture == Gesture.SwipeDown) sim.Tuck();
+            else if (gesture == Gesture.Tap) sim.Trick();
+
+            if (keys == null) return;
+            float side = (keys.rightArrowKey.isPressed || keys.dKey.isPressed ? 1f : 0f) - (keys.leftArrowKey.isPressed || keys.aKey.isPressed ? 1f : 0f);
+            if (side != 0f) sim.TargetX = sim.X + side * 1.1f;
+            if (keys.upArrowKey.wasPressedThisFrame || keys.wKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame) sim.Jump();
+            if (keys.downArrowKey.wasPressedThisFrame || keys.sKey.wasPressedThisFrame) sim.Tuck();
+            if (keys.eKey.wasPressedThisFrame) sim.Trick();
+        }
+    }
+}
