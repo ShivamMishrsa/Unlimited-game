@@ -1,0 +1,172 @@
+# Slidventure: Build Checklist
+
+`[ ]` = not done, `[x]` = done. Work from top to bottom. A stage is finished only when its **Gate** is ticked.
+
+| Stage | Done |
+|---|---|
+| 0. Before we start | ⬜ |
+| 1. Core ride | ⬜ |
+| 2. All 3 rides | ⬜ |
+| 3. Snow Mountain, finished | ⬜ |
+| 4. Other 8 worlds | ⬜ |
+| 5. Progress | ⬜ |
+| 6. Money and privacy | ⬜ |
+| 7. Android release | ⬜ |
+| 8. iPhone release | ⬜ |
+| 9. Paid ads | ⬜ |
+
+## Stage 0: Before we start
+
+- [x] Game plan agreed and saved as PDF
+- [x] GitHub repo ready
+- [ ] Final plan checked by owner
+- [ ] "Slidventure" searched on Google Play and the App Store
+- [ ] Trademarks checked
+- [ ] Repo set to private, or decided to keep it public
+- [ ] Test phone models confirmed (Android and iPhone)
+- [ ] Owner says "start"
+
+## Stage 1: Core ride (grey shapes)
+
+- [ ] Unity project created and pushed
+- [ ] Endless slope built from reusable pieces
+- [ ] Sled moves downhill, and speed rises to a limit
+- [ ] Drag to steer
+- [ ] Swipe up to jump
+- [ ] Swipe down to tuck
+- [ ] Tap in the air for a trick
+- [ ] Camera follows, and pulls back when danger is close
+- [ ] Obstacles: small bump, big block, low bar, gap, moving
+- [ ] Always at least one safe path
+- [ ] Danger chases: small hits bring it closer, clean riding pushes it back
+- [ ] Boost orb pushes the danger back
+- [ ] Big hit or being caught ends the run
+- [ ] Coins
+- [ ] Score, multiplier and saved best score
+- [ ] Best-distance flag on the slope
+- [ ] Game over screen and one-tap restart in under a second
+- [ ] Runs on the Android test phone
+- [ ] **Gate: 5-10 friends replay without being asked**
+
+## Stage 2: All 3 rides (grey shapes)
+
+- [ ] Tube: drifting, bouncing, hop and duck
+- [ ] Kite: open, glide, rise, dive and land
+- [ ] Safe links between rides with no loading screen
+- [ ] Picture hint the first time each ride is used
+- [ ] **Gate: all three rides are fun and easy to learn**
+
+## Stage 3: Snow Mountain, finished
+
+- [ ] Art style and colours chosen
+- [ ] Snow models, sky, light and snow effects
+- [ ] Growing snowball
+- [ ] Ramps and frozen lakes
+- [ ] Risky shortcuts with more coins
+- [ ] Kai model and animations
+- [ ] Music and sound effects
+- [ ] Main menu, pause and settings (sound, vibration)
+- [ ] Licence list for every free pack used
+
+**Power-ups**
+
+- [ ] Magnet
+- [ ] Shield
+- [ ] Rocket
+- [ ] Double Score
+- [ ] Giant
+- [ ] Ghost
+- [ ] Slow Motion
+- [ ] Freeze
+
+- [ ] **Gate: looks good and runs smoothly on a cheap phone**
+
+## Stage 4: Other 8 worlds
+
+For each world: art, danger, obstacles, special feature, sound, gentle opening, phone test.
+
+- [ ] Desert Dunes (sled, sandstorm)
+- [ ] Volcano (sled, lava flow)
+- [ ] Rainy Town (tube, flood wave)
+- [ ] Jungle River (tube, stampeding elephants)
+- [ ] Ice Cave (tube, collapsing cave)
+- [ ] Canyon Cliffs (kite, dark storm)
+- [ ] Sky Islands (kite, thunder cloud)
+- [ ] Neon City Night (kite, giant drone)
+- [ ] Random first world and random order, never the same twice in a row
+- [ ] **Gate: every world looks good and runs smoothly on a cheap phone**
+
+## Stage 5: Progress
+
+**Characters and their powers**
+
+- [ ] Kai
+- [ ] Luna
+- [ ] Max
+- [ ] Zuri
+- [ ] Pip the penguin
+- [ ] Bolt the robot
+- [ ] Yuki the yeti
+- [ ] Coco the red panda
+
+**Systems**
+
+- [ ] Shop for characters and ride skins
+- [ ] Sled, tube and kite skins
+- [ ] Power-up upgrades, 5 levels each
+- [ ] Missions, 3 at a time, raising the score multiplier
+- [ ] 2 special missions that unlock characters
+- [ ] Daily challenge, same slope for everyone
+- [ ] 7-day reward that pauses if a day is missed
+- [ ] World stamps and their special skin
+- [ ] Saving on the phone
+- [ ] Google Play Games leaderboard and cloud save
+- [ ] Coin prices balanced from real play
+- [ ] **Gate: nothing is lost after closing the game**
+
+## Stage 6: Money and privacy (test mode)
+
+- [ ] Rewarded ads: revive, double coins, free power-up, extra gift
+- [ ] Full-screen ads only between runs, with limits
+- [ ] Purchases: Remove Ads, starter pack, coin packs
+- [ ] Current Google and Apple rules for children checked
+- [ ] Age question, with child-safe ads for under-13s
+- [ ] Consent screen for Europe and the UK
+- [ ] Privacy policy online
+- [ ] Analytics: next-day return, runs per day, ads watched, earnings
+- [ ] No keys or passwords in the repo
+- [ ] **Gate: every ad and purchase works in test mode**
+
+## Stage 7: Android release
+
+- [ ] Google Play developer account (US$25) and identity check
+- [ ] AdMob account
+- [ ] Signing key made and backed up safely outside the repo
+- [ ] Icon, screenshots, video and description
+- [ ] Data safety form and content rating
+- [ ] Release file (.aab) built for the required Android version
+- [ ] 15-20 testers invited
+- [ ] Closed test: at least 12 testers for 14 days in a row
+- [ ] Tester problems fixed
+- [ ] Live ads switched on
+- [ ] **Gate: Google approves it and the game is live**
+
+## Stage 8: iPhone release
+
+- [ ] Mac or cloud Mac service arranged
+- [ ] Apple developer account (US$99 a year)
+- [ ] Apple leaderboard and cloud save
+- [ ] Apple tracking permission
+- [ ] Ads and purchases working on iPhone
+- [ ] Tested on a real iPhone
+- [ ] App Store page
+- [ ] **Gate: Apple approves it and the game is live**
+
+## Stage 9: Paid ads
+
+- [ ] 10-15 second vertical gameplay videos
+- [ ] Google Ads account
+- [ ] Separate campaigns for India and the US
+- [ ] Small test: ₹300-500 a day, ₹3,000-5,000 in total
+- [ ] Cost per install compared with earnings per player
+- [ ] **Gate: spend more only if players earn more than they cost**
