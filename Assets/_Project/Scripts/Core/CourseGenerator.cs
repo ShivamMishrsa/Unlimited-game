@@ -12,6 +12,7 @@ namespace Slidventure.Core
     {
         public const float Corridor = 1.3f;           // clear space on each side of the safe line
         const float SafeLimit = 3.5f;
+        public const float RailHalf = 1.5f;
 
         public readonly List<TrackItem> Items = new List<TrackItem>(256);
         public readonly List<Row> Rows = new List<Row>(64);
@@ -19,13 +20,23 @@ namespace Slidventure.Core
         /// <summary>Stretches in order; the first one always covers the rider or is just behind.</summary>
         public readonly List<Span> Spans = new List<Span>(8);
 
+        /// <summary>Frozen lakes: x is where one starts, y where it ends.</summary>
+        public readonly List<Vector2> Lakes = new List<Vector2>(4);
+
+        public bool IsIce(float s)
+        {
+            for (int i = 0; i < Lakes.Count; i++) if (s > Lakes[i].x && s < Lakes[i].y) return true;
+            return false;
+        }
+
         struct Plan { public RideKind Ride; public PlaceKind Place; public float Seconds; public bool NewPlace; }
 
         readonly Queue<Plan> _plans = new Queue<Plan>();
         System.Random _rng;
         Span _span;
         PlaceKind _lastPlace;
-        float _nextS, _safeX, _lastS;
+        float _nextS, _safeX, _lastS, _nextPowerS;
+        int _lastPower;
         int _rowsLeft, _rowsInSpan;
         RowKind _lastKind;
 
@@ -36,6 +47,9 @@ namespace Slidventure.Core
             Items.Clear();
             Rows.Clear();
             Spans.Clear();
+            Lakes.Clear();
+            _lastPower = -1;
+            _nextPowerS = Tuning.PowerFirst;
             _plans.Clear();
             var place = first ?? (PlaceKind)_rng.Next(3);
             // A run always starts on the ground, so the canyon begins with a short run-up.
@@ -114,6 +128,7 @@ namespace Slidventure.Core
             int n = 0;
             while (n < Rows.Count && Rows[n].S + Rows[n].HalfLength < s) n++;
             if (n > 0) Rows.RemoveRange(0, n);
+            while (Lakes.Count > 0 && Lakes[0].y < s - 60f) Lakes.RemoveAt(0);
             while (Spans.Count > 1 && Spans[0].End < s - 60f) Spans.RemoveAt(0);
         }
 
@@ -155,7 +170,7 @@ namespace Slidventure.Core
             float reaction = Mathf.Lerp(1.35f, 0.82f, d) * (_span.Ride == RideKind.Tube ? 1.3f : _span.Ride == RideKind.Kite ? 1.08f : 1f);
             bool kite = _span.Ride == RideKind.Kite;
             var kind = PickKind(kite);
-            float half = 1.5f;
+            float half = 1.5f, oldSafeX = _safeX;
 
             switch (kind)
             {
@@ -169,6 +184,10 @@ namespace Slidventure.Core
                 case RowKind.Wall:
                     half = 0.5f;
                     Add(new TrackItem { Kind = ItemKind.Wall, S = s, HalfWidth = 20f, HalfLength = half, Bottom = -99f, Top = Tuning.WallTop });
+                    break;
+                case RowKind.Tunnel:
+                    half = Mathf.Round(v * 0.42f / RailHalf) * RailHalf;
+                    AddTunnel(s, half);
                     break;
                 case RowKind.Gap:
                     half = Mathf.Clamp(v * 0.32f, 4.5f, 10f) * 0.5f;
@@ -187,6 +206,7 @@ namespace Slidventure.Core
             }
 
             AddCoins(kind, s, half, v);
+            if (s > _nextPowerS && (kind == RowKind.Blocks || kind == RowKind.Bumps || kind == RowKind.Moving)) AddPower((_lastS + s - half) * 0.5f, (oldSafeX + _safeX) * 0.5f, v);
             Rows.Add(new Row { Kind = kind, S = s, SafeX = _safeX, HalfLength = half });
 
             _rowsLeft--;
@@ -197,8 +217,38 @@ namespace Slidventure.Core
             _nextS = s + half + v * (reaction + (aerial ? 0.6f : 0f));
         }
 
+        void AddPower(float s, float x, float v)
+        {
+            int kind = _rng.Next(Powers.Count - (_lastPower < 0 ? 0 : 1));
+            if (_lastPower >= 0 && kind >= _lastPower) kind++;      // never the same twice in a row
+            _lastPower = kind;
+            _nextPowerS = s + v * (Tuning.PowerEvery + Rand(0f, Tuning.PowerExtra));
+            Add(new TrackItem { Kind = ItemKind.Power, Variant = kind, S = s, X = x, H = CoinHeight + 0.45f, HalfWidth = 0.8f, HalfLength = 0.6f });
+        }
+
+        /// <summary>A narrow tunnel full of gems on one side; the safe path is the open slope beside it.</summary>
+        void AddTunnel(float s, float half)
+        {
+            float side = _safeX >= 0f ? 1f : -1f;
+            _safeX = side * Mathf.Clamp(Mathf.Abs(_safeX), 1.5f, 3.2f);
+            float middle = -side * 2.9f;
+            // Short pieces, so the walls follow the bends.
+            for (int i = 0; i < Mathf.RoundToInt(half / RailHalf); i++)
+                for (int k = 0; k < 2; k++)
+                    Add(new TrackItem
+                    {
+                        Kind = ItemKind.Rail, Variant = k, S = s - half + RailHalf * (2 * i + 1), X = middle + (k == 0 ? -1f : 1f) * Tuning.TunnelRail,
+                        HalfWidth = 0.3f, HalfLength = RailHalf, Top = 2.6f
+                    });
+            for (int i = 0; i < 6; i++)
+                Add(new TrackItem { Kind = ItemKind.Coin, Variant = 1, Coins = Tuning.GemCoins, S = s + half * (i / 2.5f - 1f) * 0.85f, X = middle, H = 0.6f, HalfWidth = 0.55f, HalfLength = 0.5f });
+            // A few coins show the way in.
+            for (int i = 0; i < 3; i++) AddCoin(s - half - 3f - i * 2.4f, middle, 0.55f);
+        }
+
         RowKind PickKind(bool kite)
         {
+            if (_span.Place == PlaceKind.Snow && _rowsInSpan > 2 && _lastKind != RowKind.Tunnel && Chance(0.13f)) return RowKind.Tunnel;
             for (int attempt = 0; attempt < 8; attempt++)
             {
                 float r = (float)_rng.NextDouble();
@@ -298,11 +348,24 @@ namespace Slidventure.Core
                     AddCoin(s + i * v * 0.095f, _safeX, Mathf.Lerp(turn, CoinHeight, Mathf.Clamp01(Mathf.Abs(i) / 2f - 1f)));
                 return;
             }
-            if (!Chance(0.75f)) return;
+            if (kind == RowKind.Tunnel || !Chance(0.75f)) return;
             // A line from the last clear path to this one.
             float from = Mathf.Max(_lastS + 5f, s - v * 0.75f), to = s + half * 0.5f;
             int n = Mathf.Clamp((int)((to - from) / 2.3f), 3, 9);
             for (int i = 0; i < n; i++) AddCoin(Mathf.Lerp(from, to, i / (n - 1f)), _safeX, CoinHeight);
+        }
+
+        void AddLake(float start, float length)
+        {
+            Lakes.Add(new Vector2(start - 4f, start + length - 2f));
+            // Broken ice near the banks, always clear of the line of coins.
+            for (int i = 0; i < 4; i++)
+            {
+                float s = start + length * (0.2f + 0.2f * i), x = (i % 2 == 0 ? -1f : 1f) * Rand(2.6f, 4.2f);
+                bool clear = Mathf.Abs(x - _safeX) > 0.62f + Corridor;
+                foreach (var it in Items) if (it.Kind >= ItemKind.Coin && Mathf.Abs(it.S - s) < 5f && Mathf.Abs(it.X - x) < 1.5f) clear = false;
+                if (clear) Add(new TrackItem { Kind = ItemKind.Bump, Variant = 4, S = s, X = x, HalfWidth = 0.62f, HalfLength = 0.5f, Top = 0.45f });
+            }
         }
 
         float CoinHeight => _span.Ride == RideKind.Kite ? Tuning.KiteCruise + 0.7f : 0.55f;
@@ -313,7 +376,8 @@ namespace Slidventure.Core
         void AddCalm()
         {
             float v = Tuning.SpeedAt(_nextS), d = Tuning.DifficultyAt(_nextS);
-            float length = v * 2.4f, start = _nextS;
+            bool lake = _span.Place == PlaceKind.Snow && _span.Ride == RideKind.Sled && _span.End - _nextS > v * 5.5f && Chance(0.6f);
+            float length = v * (lake ? 3.4f : 2.4f), start = _nextS;
             float phase = Rand(0f, 6.28f), swing = Rand(0.8f, 2f);
             int n = (int)(length / 2.6f);
             for (int i = 0; i < n; i++)
@@ -324,6 +388,7 @@ namespace Slidventure.Core
                     Add(new TrackItem { Kind = ItemKind.Orb, S = start + i * 2.6f, X = x, H = CoinHeight + 0.2f, HalfWidth = 0.75f, HalfLength = 0.6f });
                 else if (i % 7 != 6) AddCoin(start + i * 2.6f, x, CoinHeight);
             }
+            if (lake) AddLake(start, length);
             Rows.Add(new Row { Kind = RowKind.Calm, S = start + length * 0.5f, SafeX = _safeX, HalfLength = length * 0.5f });
             _lastS = start + length;
             _nextS = _lastS + v * 0.9f;

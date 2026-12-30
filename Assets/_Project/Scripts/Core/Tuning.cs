@@ -50,6 +50,24 @@ namespace Slidventure.Core
         public const float RiderHalfWidth = 0.32f;
         public const float RiderHalfLength = 0.5f;
 
+        // Power-ups
+        public const float PowerFirst = 110f;         // metres before the first one
+        public const float PowerEvery = 13f;          // seconds between two, at least
+        public const float PowerExtra = 7f;           // and up to this much more
+        public const float RocketSpeed = 1.6f;
+        public const float RocketHeight = 3.6f;
+        public const float SlowScale = 0.6f;
+        public const float GiantReach = 0.55f;        // extra half width
+        public const float SafeAfterRocket = 1.7f;    // nothing can hurt while landing
+        public const float SafeAfterPower = 0.8f;
+        public const int SmashPoints = 50;
+
+        // Frozen lakes and tunnels
+        public const float IceSpeed = 1.12f;
+        public const float IceGain = 6f, IceSmooth = 3.6f;
+        public const float TunnelRail = 1.55f;        // from the middle of the tunnel to the middle of its wall
+        public const int GemCoins = 5;
+
         // Danger
         public const float DangerStart = 17f;         // two early hits are survivable, a third is not
         public const float DangerNear = 14f;          // closer than this it can be seen on screen

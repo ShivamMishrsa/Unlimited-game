@@ -660,6 +660,252 @@ namespace Slidventure.Tests
         }
     }
 
+    public class PowerTests
+    {
+        const float Dt = 1f / 60f;
+
+        static RunSimulation Empty(params TrackItem[] items)
+        {
+            var sim = new RunSimulation();
+            sim.Reset(1, 0, PlaceKind.Snow);
+            sim.Course.Items.Clear();
+            sim.Course.Lakes.Clear();
+            sim.Course.Items.AddRange(items);
+            return sim;
+        }
+
+        static TrackItem Block(float s, float x = 0f) => new TrackItem { Kind = ItemKind.Block, S = s, X = x, HalfWidth = 0.7f, HalfLength = 0.6f, Top = 2.3f };
+        static TrackItem Gap(float s) => new TrackItem { Kind = ItemKind.Gap, S = s, HalfWidth = 20f, HalfLength = 3f };
+        static TrackItem Coin(float s, float x) => new TrackItem { Kind = ItemKind.Coin, S = s, X = x, H = 0.55f, HalfWidth = 0.55f, HalfLength = 0.5f };
+        static void Ride(RunSimulation sim, float toS) { while (!sim.Over && sim.S < toS) sim.Step(Dt); }
+        static int Count(RunSimulation sim, RunEventKind kind) => sim.Events.Count(e => e.Kind == kind);
+
+        [Test]
+        public void TouchingAPowerUpStartsItAndItEndsOnTime()
+        {
+            foreach (PowerKind kind in System.Enum.GetValues(typeof(PowerKind)))
+            {
+                var sim = Empty(new TrackItem { Kind = ItemKind.Power, Variant = (int)kind, S = 15f, H = 1f, HalfWidth = 0.8f, HalfLength = 0.6f });
+                Ride(sim, 17f);
+                Assert.IsTrue(sim.Has(kind), kind + " did not start");
+                if (kind == PowerKind.Shield) continue;
+                float left = Powers.SecondsOf(kind);
+                for (float t = 0f; t < left - 0.4f; t += Dt) sim.Step(Dt);
+                Assert.IsTrue(sim.Has(kind), kind + " ended too early");
+                for (int i = 0; i < 30; i++) sim.Step(Dt);
+                Assert.IsFalse(sim.Has(kind), kind + " did not end");
+                Assert.AreEqual(1, Count(sim, RunEventKind.PowerEnded));
+            }
+        }
+
+        [Test]
+        public void MagnetPullsCoinsFromTheWholeSlope()
+        {
+            var with = Empty(Coin(40f, 4f), Coin(44f, -4f));
+            with.Give(PowerKind.Magnet);
+            Ride(with, 60f);
+            Assert.AreEqual(2, with.Coins);
+            var without = Empty(Coin(40f, 4f), Coin(44f, -4f));
+            Ride(without, 60f);
+            Assert.AreEqual(0, without.Coins);
+        }
+
+        [Test]
+        public void ShieldSavesOneCrashAndOneFall()
+        {
+            var sim = Empty(Block(25f), Block(70f));
+            sim.Give(PowerKind.Shield);
+            Ride(sim, 50f);
+            Assert.IsFalse(sim.Over);
+            Assert.IsFalse(sim.HasShield);
+            Assert.AreEqual(1, Count(sim, RunEventKind.Rescue));
+            Ride(sim, 90f);
+            Assert.AreEqual(RunEnd.Crashed, sim.End);
+
+            sim = Empty(Gap(25f));
+            sim.Give(PowerKind.Shield);
+            Ride(sim, 50f);
+            Assert.IsFalse(sim.Over, "shield did not save from the gap");
+            Assert.IsTrue(sim.Grounded);
+        }
+
+        [Test]
+        public void RocketFliesSafelyOverEverythingAndLandsSafely()
+        {
+            var items = Enumerable.Range(2, 30).Select(i => i % 3 == 0 ? Gap(i * 10f) : Block(i * 10f)).ToArray();
+            var sim = Empty(items);
+            sim.Give(PowerKind.Rocket);
+            float start = sim.S;
+            bool landed = false;
+            for (float t = 0f; t < Powers.SecondsOf(PowerKind.Rocket) + Tuning.SafeAfterRocket - 0.1f; t += Dt)
+            {
+                sim.Step(Dt);
+                Assert.IsFalse(sim.Over, $"{sim.End} after {t:0.0} s");
+                landed |= !sim.Flying && sim.Grounded;
+            }
+            Assert.IsTrue(landed);
+            Assert.AreEqual(0, sim.SmallHits);
+            Assert.Greater(sim.S - start, 90f);
+        }
+
+        [Test]
+        public void DoubleScoreDoublesDistanceAndCoins()
+        {
+            var one = Empty(Coin(20f, 0f)); Ride(one, 40f);
+            var two = Empty(Coin(20f, 0f)); two.Give(PowerKind.DoubleScore); Ride(two, 40f);
+            Assert.AreEqual(one.Score * 2, two.Score, 3);
+            Assert.AreEqual(one.Coins, two.Coins);
+        }
+
+        [Test]
+        public void GiantSmashesAndGhostPassesThrough()
+        {
+            var giant = Empty(Block(25f));
+            giant.Give(PowerKind.Giant);
+            Ride(giant, 40f);
+            Assert.IsFalse(giant.Over);
+            Assert.AreEqual(1, Count(giant, RunEventKind.Smash));
+            Assert.IsTrue(giant.Events.Any(e => e.Kind == RunEventKind.Smash && e.Points > 0));
+
+            var ghost = Empty(Block(25f), Gap(45f));
+            ghost.Give(PowerKind.Ghost);
+            Ride(ghost, 60f);
+            Assert.IsFalse(ghost.Over);
+            Assert.AreEqual(0, Count(ghost, RunEventKind.Smash) + ghost.SmallHits + ghost.NearMisses);
+        }
+
+        [Test]
+        public void GhostNeverEndsOverAGap()
+        {
+            for (int k = 0; k < 40; k++)
+            {
+                var sim = Empty();
+                sim.Give(PowerKind.Ghost);
+                while (sim.PowerLeft(PowerKind.Ghost) > 0.06f) sim.Step(Dt);
+                sim.Course.Items.Clear();
+                sim.Course.Items.Add(Gap(sim.S + 3f + k * 0.25f));
+                Ride(sim, sim.S + 25f);
+                // A gap that starts after the ghost and its safe moment is over still needs a jump.
+                if (k < 24) Assert.IsFalse(sim.Over, "gap " + k);
+            }
+        }
+
+        [Test]
+        public void SlowMotionSlowsTheSlopeButNotTheSteering()
+        {
+            float Metres(bool slow, out float x)
+            {
+                var sim = Empty();
+                if (slow) sim.Give(PowerKind.SlowMotion);
+                for (int i = 0; i < 60; i++) sim.Step(Dt);
+                float from = sim.S;
+                sim.TargetX = 4f;
+                for (int i = 0; i < 12; i++) sim.Step(Dt);
+                x = sim.X;
+                return sim.S - from;
+            }
+            float normal = Metres(false, out float xNormal), slowed = Metres(true, out float xSlow);
+            Assert.AreEqual(Tuning.SlowScale, slowed / normal, 0.05f);
+            Assert.AreEqual(xNormal, xSlow, 0.05f);
+        }
+
+        [Test]
+        public void FreezeStopsTheDanger()
+        {
+            var sim = Empty();
+            sim.Give(PowerKind.Freeze);
+            for (int i = 0; i < 4; i++)
+            {
+                sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Bump, S = sim.S + 6f, HalfWidth = 0.6f, HalfLength = 0.5f, Top = 0.45f });
+                for (int k = 0; k < 75; k++) sim.Step(Dt);
+            }
+            Assert.AreEqual(4, sim.SmallHits);
+            Assert.IsFalse(sim.Over);
+            Assert.Greater(sim.DangerDistance, Tuning.DangerStart);
+        }
+
+        [Test]
+        public void TunnelsHoldGemsAndCanBeRiddenBothWays()
+        {
+            int found = 0;
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var sim = new RunSimulation();
+                sim.Reset(seed, 0, PlaceKind.Snow);
+                var row = sim.Course.Rows.FirstOrDefault(r => r.Kind == RowKind.Tunnel);
+                for (int i = 0; row.HalfLength == 0f && i < 20; i++)
+                {
+                    sim.Course.ExtendTo(150f + i * 30f);
+                    row = sim.Course.Rows.FirstOrDefault(r => r.Kind == RowKind.Tunnel);
+                }
+                if (row.HalfLength == 0f) continue;
+                found++;
+                var rails = sim.Course.Items.Where(i => i.Kind == ItemKind.Rail).Take(2).ToArray();
+                float middle = (rails[0].X + rails[1].X) * 0.5f;
+                Assert.Greater(Mathf.Abs(middle - row.SafeX), Tuning.TunnelRail + 0.3f + CourseGenerator.Corridor, "safe path is too close to the tunnel");
+                // Only the tunnel is kept, and the rider goes for the gems.
+                sim.Course.Items.RemoveAll(i => i.Kind != ItemKind.Rail && i.Kind != ItemKind.Coin);
+                sim.TargetX = middle;
+                Ride(sim, row.S + row.HalfLength + 2f);
+                Assert.IsFalse(sim.Over);
+                Assert.AreEqual(0, sim.SmallHits);
+                Assert.GreaterOrEqual(sim.Coins, 6 * Tuning.GemCoins);
+            }
+            Assert.Greater(found, 25);
+        }
+
+        [Test]
+        public void IceIsSlipperyAndOnlyInTheSnow()
+        {
+            float Overshoot(bool ice)
+            {
+                var sim = Empty();
+                if (ice) sim.Course.Lakes.Add(new Vector2(-5f, 200f));
+                sim.TargetX = 2f;
+                float top = 0f;
+                for (int i = 0; i < 120; i++) { sim.Step(Dt); top = Mathf.Max(top, sim.X); }
+                return top - 2f;
+            }
+            Assert.Greater(Overshoot(true), Overshoot(false) + 0.15f);
+
+            int lakes = 0;
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var c = new CourseGenerator();
+                c.Reset(seed);
+                c.ExtendTo(4000f);
+                foreach (var lake in c.Lakes)
+                {
+                    lakes++;
+                    Assert.AreEqual(PlaceKind.Snow, c.SpanAt(lake.x).Place);
+                    Assert.AreEqual(PlaceKind.Snow, c.SpanAt(lake.y).Place);
+                    Assert.IsFalse(c.Items.Any(i => i.Kind == ItemKind.Gap && i.S + i.HalfLength > lake.x && i.S - i.HalfLength < lake.y), "gap in a lake");
+                }
+            }
+            Assert.Greater(lakes, 10);
+        }
+
+        [Test]
+        public void EveryPowerUpAppearsAndNeverTwiceInARow()
+        {
+            var seen = new System.Collections.Generic.HashSet<int>();
+            for (int seed = 0; seed < 10; seed++)
+            {
+                var c = new CourseGenerator();
+                c.Reset(seed);
+                c.ExtendTo(6000f);
+                var all = c.Items.Where(i => i.Kind == ItemKind.Power).ToArray();
+                Assert.Greater(all.Length, 6);
+                for (int i = 0; i < all.Length; i++)
+                {
+                    seen.Add(all[i].Variant);
+                    if (i > 0) Assert.AreNotEqual(all[i - 1].Variant, all[i].Variant);
+                }
+            }
+            Assert.AreEqual(Powers.Count, seen.Count);
+        }
+    }
+
     public class GestureTests
     {
         const float W = 1000f;
