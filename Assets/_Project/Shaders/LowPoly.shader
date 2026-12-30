@@ -2,7 +2,11 @@
 // Vertex alpha is "how lit": 1 = normal, 0 = glows with its own colour.
 Shader "Slidventure/LowPoly"
 {
-    Properties { _HazeAmount ("Haze amount", Range(0, 1)) = 1 }
+    Properties
+    {
+        _HazeAmount ("Haze amount", Range(0, 1)) = 1
+        _Tint ("Tint", Color) = (1, 1, 1, 1)
+    }
     SubShader
     {
         Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
@@ -19,6 +23,7 @@ Shader "Slidventure/LowPoly"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
             CBUFFER_START(UnityPerMaterial)
+                half4 _Tint;
                 half _HazeAmount;
             CBUFFER_END
             half4 _SlideHaze;       // rgb colour
@@ -40,7 +45,7 @@ Shader "Slidventure/LowPoly"
                 o.world = TransformObjectToWorld(v.pos.xyz);
                 o.pos = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(v.normal);
-                o.color = half4(SRGBToLinear(v.color.rgb), v.color.a);   // vertex colours are written as sRGB
+                o.color = half4(SRGBToLinear(v.color.rgb) * _Tint.rgb, v.color.a);   // vertex colours are written as sRGB
                 return o;
             }
 
@@ -71,6 +76,7 @@ Shader "Slidventure/LowPoly"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
             CBUFFER_START(UnityPerMaterial)
+                half4 _Tint;
                 half _HazeAmount;
             CBUFFER_END
             float3 _LightDirection;

@@ -14,7 +14,7 @@ namespace Slidventure.Game
         public static readonly Color32 Wood = C(0xA8683A), WoodDark = C(0x7C4826), WoodLight = C(0xE3AE74);
         public static readonly Color32 Red = C(0xE8413C), Orange = C(0xFF8A1F), Yellow = C(0xFFC928), White = C(0xFFFFFF);
         public static readonly Color32 Gold = C(0xFFC21A, 150), GoldEdge = C(0xF09A00, 190);
-        public static readonly Color32 Teal = C(0x12A5B5), Navy = C(0x23406E), Skin = C(0xF2B58A), Purple = C(0x7A4BE0);
+        public static readonly Color32 Teal = C(0x12A5B5), Navy = C(0x23406E), Skin = C(0xF2B58A), Purple = C(0x7A4BE0), StoneGrey = C(0xC9D2DE);
 
         public static LowPolyMesh PineTree(float lean = 0f)
         {
@@ -101,12 +101,13 @@ namespace Slidventure.Game
         }
 
         /// <summary>A gate across the whole slope with only a low space under it.</summary>
-        public static LowPolyMesh LowBar()
+        public static LowPolyMesh LowBar(bool snowy = true)
         {
             var m = new LowPolyMesh();
             for (int k = -1; k <= 1; k += 2)
             {
                 m.Cone(new Vector3(5.5f * k, -0.3f, 0), 0.3f, 0.24f, 3.2f, 7, WoodDark, WoodLight);
+                if (!snowy) continue;
                 m.Ball(new Vector3(5.5f * k, 2.95f, 0), new Vector3(0.45f, 0.22f, 0.45f), 1, Snow);
                 m.Ball(new Vector3(5.5f * k, 0f, 0), new Vector3(0.8f, 0.4f, 0.8f), 1, Snow);
             }
@@ -125,6 +126,7 @@ namespace Slidventure.Game
                 // Down arrows say "duck".
                 m.Tri(new Vector3(x + 0.14f, 2.2f, -0.08f), new Vector3(x + w - 0.14f, 2.2f, -0.08f), new Vector3(mid, 1.6f, -0.08f), i % 2 == 0 ? White : Red);
             }
+            if (!snowy) return m;
             for (int i = 0; i < 17; i++)
             {
                 float x = -4.8f + i * 0.6f, len = 0.16f + 0.12f * Mathf.Abs(Mathf.Sin(i * 2.3f));
@@ -252,19 +254,20 @@ namespace Slidventure.Game
         }
 
         /// <summary>A small mountain cabin with lit windows.</summary>
-        public static LowPolyMesh Cabin()
+        public static LowPolyMesh Cabin(bool snowy = true)
         {
+            Color32 roof = snowy ? Snow : C(0xD9553F), roofShade = snowy ? SnowShade : C(0xC4452F);
             var m = new LowPolyMesh();
             m.Box(new Vector3(0, 1f, 0), new Vector3(3.4f, 2.6f, 3f), Wood);
             for (int i = 0; i < 4; i++) m.Box(new Vector3(0, 0.2f + i * 0.6f, 0), new Vector3(3.5f, 0.1f, 3.1f), WoodDark);
             Vector3 a = new Vector3(-2.2f, 2.1f, -1.9f), b = new Vector3(0, 4f, -1.9f), c = new Vector3(2.2f, 2.1f, -1.9f), z = new Vector3(0, 0, 3.8f);
-            m.Quad(a, a + z, b + z, b, Snow);
-            m.Quad(b, b + z, c + z, c, SnowShade);
+            m.Quad(a, a + z, b + z, b, roof);
+            m.Quad(b, b + z, c + z, c, roofShade);
             m.Tri(a + Vector3.forward * 0.4f, b + Vector3.forward * 0.4f, c + Vector3.forward * 0.4f, WoodLight);
             m.Tri(c + z * 0.9f, b + z * 0.9f, a + z * 0.9f, WoodLight);
             m.Quad(c, c + z, a + z, a, WoodDark);
             m.Box(new Vector3(1.1f, 3.5f, 0.6f), new Vector3(0.55f, 1.6f, 0.55f), RockDark);
-            m.Box(new Vector3(1.1f, 4.35f, 0.6f), new Vector3(0.7f, 0.18f, 0.7f), Snow);
+            m.Box(new Vector3(1.1f, 4.35f, 0.6f), new Vector3(0.7f, 0.18f, 0.7f), roof);
             var glow = C(0xFFD35C, 20);
             for (int k = -1; k <= 1; k += 2)
             {

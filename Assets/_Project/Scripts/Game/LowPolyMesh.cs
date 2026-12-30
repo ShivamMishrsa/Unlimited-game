@@ -87,6 +87,28 @@ namespace Slidventure.Game
             return this;
         }
 
+        /// <summary>A ring lying flat. Colours repeat around it.</summary>
+        public LowPolyMesh Ring(Vector3 centre, float radius, float thick, int around, int sides, params Color32[] colors)
+        {
+            Vector3 P(int i, int j)
+            {
+                float a = i / (float)around * Mathf.PI * 2f, b = j / (float)sides * Mathf.PI * 2f;
+                float r = radius + Mathf.Cos(b) * thick;
+                return centre + new Vector3(Mathf.Cos(a) * r, Mathf.Sin(b) * thick, Mathf.Sin(a) * r);
+            }
+            for (int i = 0; i < around; i++)
+                for (int j = 0; j < sides; j++)
+                    Quad(P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), colors[i * colors.Length / around % colors.Length]);
+            return this;
+        }
+
+        /// <summary>A flat triangle that can be seen from both sides.</summary>
+        public void Sheet(Vector3 a, Vector3 b, Vector3 c, Color32 color)
+        {
+            Tri(a, b, c, color);
+            Tri(a, c, b, color);
+        }
+
         static readonly float G = (1f + Mathf.Sqrt(5f)) / 2f;
         static readonly Vector3[] IcoV =
         {
