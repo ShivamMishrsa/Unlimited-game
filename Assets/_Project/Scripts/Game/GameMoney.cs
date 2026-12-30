@@ -8,7 +8,7 @@ namespace Slidventure.Game
     public sealed partial class GameBootstrap
     {
         /// <summary>The page for the stores and for players. It must move to a public place before the repo becomes private.</summary>
-        const string PolicyAddress = "https://github.com/ShivamMishrsa/Unlimited-game/blob/main/Docs/privacy-policy.md";
+        const string DraftPolicy = "https://github.com/ShivamMishrsa/Unlimited-game/blob/main/Docs/privacy-policy.md";
 
         /// <summary>Lets a test skip the waiting time between two ads.</summary>
         public float ClockShift;
@@ -165,19 +165,19 @@ namespace Slidventure.Game
         {
             var p = Products.Of(id);
             if (p == null || Shop.Busy) return;
-            if (TestMode.On) _hud.AskTestPurchase(p, Shop.PriceOf(id), () => Shop.Buy(id));
+            if (!LiveSettings.Now.realShop) _hud.AskTestPurchase(p, Shop.PriceOf(id), () => Shop.Buy(id));
             else Shop.Buy(id);
         }
 
         void Restore() => Shop.Restore(ok => _hud.Tell(ok ? "Done" : "Sorry", ok ? "Everything you bought is here." : "The shop is not reachable now."));
 
-        void ShowPrivacy(bool told) => _hud.ShowPrivacy(told, told && Ads.HasChoices, () => Application.OpenURL(PolicyAddress), Ads.ShowChoices);
+        void ShowPrivacy(bool told) => _hud.ShowPrivacy(told, told && Ads.HasChoices, () => Application.OpenURL(LiveSettings.Now.policyAddress != "" ? LiveSettings.Now.policyAddress : DraftPolicy), Ads.ShowChoices);
 
         void ShowNumbers()
         {
             var u = SaveData.Now.Usage;
             string text = $"Days played: {u.Days}\nCame back the next day: {(u.NextDay ? "yes" : "no")}\nRuns: {SaveData.Now.Runs}, today {u.RunsToday}, most in a day {u.MostRunsInADay}\nAds chosen: {u.RewardAds}\nAds between runs: {u.FullAds}\nEstimated ad money: {u.AdMoney:0.0000} {u.AdCurrency}\nPurchases: {u.Purchases}\n\nAge group: {Group}\nAds: {Ads.Report}\nShop: {(Shop.Ready ? "open" : "closed")}";
-            _hud.ShowNumbers(text, TestMode.On ? AskAgain : (Action)null);
+            _hud.ShowNumbers(text, !LiveSettings.Now.realShop ? AskAgain : (Action)null);
         }
 
         /// <summary>Only in test builds, to try the game as a child, a teenager and an adult.</summary>

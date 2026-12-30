@@ -23,3 +23,6 @@
 google-services.json
 GoogleService-Info.plist
 /.utmp/
+# Made for a release build only
+live-settings.json*
+release.json

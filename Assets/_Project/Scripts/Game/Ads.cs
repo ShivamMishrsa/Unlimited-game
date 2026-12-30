@@ -9,14 +9,29 @@ using GoogleMobileAds.Ump.Api;
 
 namespace Slidventure.Game
 {
-    /// <summary>Test ads and a pretend shop, until the store accounts exist. A real build sets SLIDVENTURE_LIVE.</summary>
-    public static class TestMode
+    /// <summary>
+    /// What is real in this build. Without the private release settings everything is a test: Google's test ads
+    /// and a pretend shop. The release build puts a small file in, which never goes into the repo.
+    /// </summary>
+    [Serializable]
+    public sealed class LiveSettings
     {
-#if SLIDVENTURE_LIVE
-        public static bool On => false;
-#else
-        public static bool On => true;
-#endif
+        public bool realShop, realAds;
+        public string rewardUnit = "", fullUnit = "", policyAddress = "";
+
+        static LiveSettings _now;
+        public static LiveSettings Now
+        {
+            get
+            {
+                if (_now != null) return _now;
+                var file = Resources.Load<TextAsset>("live-settings");
+                return _now = file == null ? new LiveSettings() : JsonUtility.FromJson<LiveSettings>(file.text);
+            }
+        }
+
+        /// <summary>For the small line in the settings.</summary>
+        public string Note => realAds && realShop ? "" : realShop ? " (test ads)" : realAds ? " (test shop)" : " (test ads, test shop)";
     }
 
     /// <summary>Where ads come from. Without internet or consent it is simply never ready, and the game goes on.</summary>
@@ -42,15 +57,14 @@ namespace Slidventure.Game
     /// <summary>Google's ads, and Google's consent question for Europe and the UK.</summary>
     public sealed class GoogleAds : IAds
     {
-#if SLIDVENTURE_LIVE
-#error Live ad units are not set. They come with the AdMob account, and never go into the public repo.
-#endif
         // Google's own units for testing. They never earn money and are safe to press.
 #if UNITY_ANDROID
-        const string RewardUnit = "ca-app-pub-3940256099942544/5224354917", FullUnit = "ca-app-pub-3940256099942544/1033173712";
+        const string TestReward = "ca-app-pub-3940256099942544/5224354917", TestFull = "ca-app-pub-3940256099942544/1033173712";
 #else
-        const string RewardUnit = "ca-app-pub-3940256099942544/1712485313", FullUnit = "ca-app-pub-3940256099942544/4411468910";
+        const string TestReward = "ca-app-pub-3940256099942544/1712485313", TestFull = "ca-app-pub-3940256099942544/4411468910";
 #endif
+        static string RewardUnit => LiveSettings.Now.realAds ? LiveSettings.Now.rewardUnit : TestReward;
+        static string FullUnit => LiveSettings.Now.realAds ? LiveSettings.Now.fullUnit : TestFull;
         const float Fresh = 55 * 60f;           // Google's ads are good for one hour
         const float FirstWait = 15f, LongestWait = 240f, AskAgain = 60f;
 

@@ -114,7 +114,7 @@ namespace Slidventure.Game
                 _productPrices[i].text = has ? "Yours" : price ?? "...";
                 _productButtons[i].color = has || price == null ? Grey : Green;
             }
-            _coinsNote.text = open ? TestMode.On ? "Test shop: no real money is used." : "These cost real money." : "The shop needs the internet.";
+            _coinsNote.text = open ? !LiveSettings.Now.realShop ? "Test shop: no real money is used." : "These cost real money." : "The shop needs the internet.";
         }
 
         public void RefreshAll() => RefreshPage();

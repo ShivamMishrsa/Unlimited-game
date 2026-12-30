@@ -177,7 +177,7 @@ namespace Slidventure.Game
             _close = Wide("Done", new Vector2(0, -710), new Vector2(700, 170), green, 84, Tap.Close);
             var version = MakeButton("Version", card.transform, top, new Vector2(0, -890), new Vector2(700, 60), Color.clear, Tap.Numbers);
             version.Try = () => ++_versionTaps % 5 == 0;
-            Label("Text", version.R, 36, Soft, mid, Vector2.zero, new Vector2(700, 60), TextAnchor.MiddleCenter, false).text = "Version " + Application.version + (TestMode.On ? " (test ads, test shop)" : "");
+            Label("Text", version.R, 36, Soft, mid, Vector2.zero, new Vector2(700, 60), TextAnchor.MiddleCenter, false).text = "Version " + Application.version + LiveSettings.Now.Note;
             _version = version.R.gameObject;
             _menu.SetActive(false);
 

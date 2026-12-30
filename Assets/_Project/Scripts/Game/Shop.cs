@@ -35,7 +35,7 @@ namespace Slidventure.Game
             {
                 if (_store == null)
                 {
-                    _name = TestMode.On ? PretendStore : UnityIAPServices.GetDefaultStore();
+                    _name = !LiveSettings.Now.realShop ? PretendStore : UnityIAPServices.GetDefaultStore();
                     _store = new PurchasingController(_name);
                     _store.OnStoreConnected += store => _store.FetchProducts(Definitions(), _name);
                     _store.OnStoreDisconnected += (store, why) => { Ready = _connecting = false; Stop("The shop is not reachable now."); Debug.LogWarning("[Shop] " + why.Message); };
@@ -83,7 +83,7 @@ namespace Slidventure.Game
         {
             if (!Ready) { done(false); return; }
             // The pretend store cannot restore, but it can list what was bought.
-            if (TestMode.On) { _store.FetchPurchases(_name); done(true); return; }
+            if (!LiveSettings.Now.realShop) { _store.FetchPurchases(_name); done(true); return; }
             _store.RestoreTransactions((store, ok, error) => { if (ok) _store.FetchPurchases(_name); done(ok); }, _name);
         }
 
