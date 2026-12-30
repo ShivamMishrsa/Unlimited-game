@@ -139,6 +139,48 @@ def sounds():
     save("rumble", band(n, 35, 130, True) * (1 + .3 * np.sin(2*np.pi*np.arange(len(n))/len(n)*11)), .8, 0)
     t = t_(1.5); save("rocket", band(noise(1.5), 120, 1800, True) + .25 * np.sign(np.sin(2*np.pi*82*t)), .5, 0)
 
+# ---- the worlds: one loop each, and what their dangers sound like ----
+def worlds():
+    sec = 8.0; total = int(sec * R); turn = 2 * np.pi * np.arange(total) / total
+    def loop(name, bed, *parts, peak=.6):
+        out = np.array(bed, float)
+        for at, vol, x in parts:                       # tails run over the end into the start
+            np.add.at(out, (int(at * R) + np.arange(len(x))) % total, vol * x)
+        save(name, out, peak, 0)
+    def unit(x): return x / np.abs(x).max()
+    def bed(lo, hi, wave=0., times=2): return unit(band(noise(sec), lo, hi, True)) * (1 + wave * np.sin(turn * times))
+    def chirp(f0, f1, d): return sweep(f0, f1, d) * np.sin(np.linspace(0, np.pi, int(d * R)))
+    def echo(x, gap=.23, n=4, keep=.45):
+        return mix(len(x) / R + gap * n, *[(i * gap, keep ** i, x) for i in range(n)])
+    pick = np.random.default_rng(21)
+    loop("amb-snow", bed(300, 900, .5) * .5, *[(a, .05, bell(m, 1.2, .4)) for a, m in ((1, 98), (1.4, 95), (4.6, 100), (5.1, 93))])
+    shake = [(i * .5 + (.25 if i % 4 == 3 else 0), .3, band(noise(.09), 4000, 11000) * env(int(.09*R), .02, .08)) for i in range(16)]
+    drum = [(i, .5, sweep(190, 120, .25) * env(int(.25*R), .002, .2)) for i in (0, 1.5, 2, 4, 5.5, 6, 7)]
+    loop("amb-dunes", bed(350, 1500, .55, 3) * .4, *shake, *drum)
+    loop("amb-volcano", bed(30, 120, .35, 5) * .8 + bed(200, 700, .3) * .12, *[(pick.uniform(0, 7.8), pick.uniform(.15, .4), sweep(pick.uniform(90, 160), pick.uniform(220, 380), .13) * env(int(.13*R), .02, .12)) for _ in range(34)])
+    loop("amb-town", bed(1200, 9000, .12, 3) * .5 + bed(300, 900) * .1, *[(pick.uniform(0, 7.9), pick.uniform(.05, .2), chirp(pick.uniform(900, 1900), pick.uniform(2000, 2800), .035)) for _ in range(70)],
+         (3.2, .5, band(noise(2.4), 35, 160) * env(int(2.4*R), .3, 1.6) * 8))
+    birds = []
+    for at, f in ((.4, 2300), (1.9, 3100), (3.3, 1900), (4.4, 2700), (6.1, 3300), (7, 2100)):
+        for k in range(int(pick.integers(2, 5))): birds.append((at + k * .13, .22, chirp(f, f * pick.uniform(.8, 1.35), .09)))
+    loop("amb-jungle", bed(4200, 6500) * .16 * (1 + np.sign(np.sin(turn * 96)) * .5) + bed(400, 1400, .3) * .16, *birds, *[(a, .25, sweep(170, 130, .16) * env(int(.16*R), .02, .14)) for a in (2.6, 2.85, 5.2, 5.45, 5.7)])
+    loop("amb-cave", bed(80, 300, .5) * .35, *[(a, .4, echo(chirp(f, f * 1.5, .06))) for a, f in ((.3, 1300), (1.7, 1750), (2.9, 1150), (4.4, 1500), (5.2, 2000), (6.8, 1300))], *[(a, .06, bell(m, 1.6, .5)) for a, m in ((1, 86), (4, 91), (6, 89))])
+    cry = mix(.8, (0, 1, sweep(2300, 1500, .7) * env(int(.7*R), .04, .9, 2)))
+    loop("amb-canyon", bed(220, 900, .6) * .6, (2, .14, echo(cry, .34)), (6.2, .1, echo(cry, .34)))
+    loop("amb-sky", bed(600, 2400, .5) * .16, (0, .11, pad((74, 81, 86), 4.0)), (4, .11, pad((71, 78, 83), 4.0)), *[(i * .5 + .25, .12, bell(m, 1., .4)) for i, m in enumerate((86, 90, 93, 98, 95, 93, 90, 88, 83, 86, 90, 95, 93, 90, 86, 83))])
+    hum = sum(np.sin(turn * round(f * sec)) / k for k, f in enumerate((55, 110, 165, 220), 1))
+    cars = [(a, .35, band(noise(1.8), 250, 1100) * np.sin(np.linspace(0, np.pi, int(1.8*R))) ** 3 * 3) for a in (.5, 3.1, 5.9)]
+    loop("amb-city", hum * .12 * (1 + .4 * np.sin(turn * 4)), *cars, *[(i * .25, .1, pluck(m, .2)) for i, m in enumerate((50, 57, 62, 57, 50, 57, 65, 57, 48, 55, 60, 55, 48, 55, 64, 55) * 2)])
+
+    t = t_(.95); f = 330 + 190 * np.minimum(1, t / .2) + 28 * np.sin(2*np.pi*23*t)
+    p = 2 * np.pi * np.cumsum(f) / R
+    save("trumpet", np.tanh(2.2 * sum(np.sin(p * h) / h ** .6 for h in range(1, 8))) * env(len(t), .05, 1.1, 2.5) + .2 * band(noise(.95), 700, 3500), .6, .1)
+    save("thunder", band(noise(1.9), 40, 420) * env(int(1.9*R), .02, 1.5, 3.4) + .35 * band(noise(1.9), 400, 4500) * env(int(1.9*R), .004, .35, 5), .8, .2)
+    save("crack", mix(.9, *[(a, v, band(noise(.3), 900, 8000) * env(int(.3*R), .001, .12, 5)) for a, v in ((0, 1), (.07, .6), (.12, .8), (.3, .4))], (.05, 1.3, band(noise(.8), 50, 260) * env(int(.8*R), .02, .6))), .7)
+    t = t_(1.0); save("siren", np.tanh(1.5 * np.sin(2 * np.pi * np.cumsum(np.where((t * 4).astype(int) % 2 == 0, 740, 990)) / R)) * np.minimum(1, (1.0 - t) / .15), .35, .05)
+    save("mud", mix(.4, (0, 1, sweep(260, 85, .3) * env(int(.3*R), .03, .28)), (0, .6, band(noise(.35), 250, 1400) * env(int(.35*R), .03, .25))), .55)
+    save("boing", sweep(180, 520, .45, .6) * (1 + .6 * np.sin(2*np.pi*19*t_(.45)))[:int(.45*R)] * env(int(.45*R), .005, .42), .6)
+
 os.makedirs(OUT, exist_ok=True)
-sounds(); music()
+sounds(); music(); worlds()
 print(sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".wav")) // 1024, "KB")
