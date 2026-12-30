@@ -60,6 +60,8 @@ namespace Slidventure.Core
         public const float GiantReach = 0.55f;        // extra half width
         public const float SafeAfterRocket = 1.7f;    // nothing can hurt while landing
         public const float SafeAfterPower = 0.8f;
+        public const float SafeAfterRevive = 2.5f;
+        public const float ReviveFrom = 100f;         // shorter runs are quicker to start again
         public const int SmashPoints = 50;
 
         // Frozen lakes and tunnels

@@ -47,6 +47,14 @@ namespace Slidventure.Core
         public float DailyDistance;
         public bool DailyPaid;
 
+        public int BirthYear;                           // 0 = not asked yet
+        public bool NoAds, HasStarter;
+        public int RunsSinceAd;
+        public int ExtraDay = -1;                       // the day of the last extra gift
+        public int NextPower = -1;                      // a free power-up that waits for the next normal run
+        public List<string> Receipts = new List<string>();
+        public Usage Usage = new Usage();
+
         // ---- Characters, skins and upgrades ----
 
         public CharacterKind Who => (CharacterKind)Rider;
@@ -129,6 +137,68 @@ namespace Slidventure.Core
             return coins;
         }
 
+        // ---- Rewards for an ad that the player chose to watch ----
+
+        public const int ExtraGift = 150;
+
+        /// <summary>One extra gift a day, after the normal one.</summary>
+        public bool ExtraReady(int today) => !GiftReady(today) && (today > ExtraDay || ExtraDay > today + 1);
+
+        public int TakeExtra(int today)
+        {
+            if (!ExtraReady(today)) return 0;
+            ExtraDay = today;
+            Coins += ExtraGift;
+            return ExtraGift;
+        }
+
+        /// <summary>A shield is not in here: Kai already has one.</summary>
+        static readonly PowerKind[] FreePowers = { PowerKind.Magnet, PowerKind.Rocket, PowerKind.DoubleScore, PowerKind.Giant };
+
+        public PowerKind WinPower(int dice)
+        {
+            var kind = FreePowers[(int)((uint)dice % FreePowers.Length)];
+            NextPower = (int)kind;
+            return kind;
+        }
+
+        public PowerKind? UsePower()
+        {
+            if (NextPower < 0) return null;
+            var kind = (PowerKind)NextPower;
+            NextPower = -1;
+            return kind;
+        }
+
+        // ---- Real purchases ----
+
+        const int ReceiptsKept = 100;
+
+        /// <summary>
+        /// Gives what was bought. A store may report one purchase again, for example when the phone switched off
+        /// in the middle, so each receipt counts only once. False means there is no such product.
+        /// </summary>
+        public bool Grant(string productId, string receipt)
+        {
+            var p = Products.Of(productId);
+            if (p == null) return false;
+            if (!string.IsNullOrEmpty(receipt))
+            {
+                if (Receipts.Contains(receipt)) return true;
+                Receipts.Add(receipt);
+                if (Receipts.Count > ReceiptsKept) Receipts.RemoveAt(0);
+            }
+            if (p.Once && HasProduct(p)) return true;
+            NoAds |= p.NoAds;
+            if (p.Id == Products.Starter) HasStarter = true;
+            Coins += p.Coins;
+            if (p.Rider.HasValue) { Owned |= 1 << (int)p.Rider.Value; Choose(p.Rider.Value); }
+            Usage.Purchases++;
+            return true;
+        }
+
+        public bool HasProduct(Product p) => p.Id == Products.RemoveAds ? NoAds : p.Id == Products.Starter && HasStarter;
+
         // ---- Daily challenge ----
 
         /// <summary>The same number for everyone in the world on one day.</summary>
@@ -160,6 +230,7 @@ namespace Slidventure.Core
             var stats = sim.Stats;
             var report = new RunReport { Set = Set };
             Runs++;
+            RunsSinceAd++;
             Coins += sim.Coins;
             BestScore = Mathf.Max(BestScore, sim.Score);
             BestDistance = Mathf.Max(BestDistance, sim.S);
@@ -224,6 +295,8 @@ namespace Slidventure.Core
             }
             for (int i = 0; i < Levels.Length; i++) Levels[i] = Mathf.Clamp(Levels[i], 0, Powers.MaxLevel);
             if (Rider < 0 || Rider >= Characters.Count || !Owns(Who)) Rider = 0;
+            Receipts = Receipts ?? new List<string>(); Usage = Usage ?? new Usage();
+            if (NextPower >= Powers.Count) NextPower = -1;
             Coins = Mathf.Max(0, Coins); Set = Mathf.Max(0, Set); GiftsTaken = Mathf.Max(0, GiftsTaken);
         }
 

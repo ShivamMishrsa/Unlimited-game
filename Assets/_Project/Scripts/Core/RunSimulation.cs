@@ -5,7 +5,7 @@ namespace Slidventure.Core
 {
     public enum RunEnd { None, Crashed, Fell, Caught }
 
-    public enum RunEventKind { RideChanged, Rise, Bounce, Jump, Dive, Tuck, RampLaunch, Land, SmallHit, TrickStart, TrickDone, TrickFailed, NearMiss, Coin, Orb, PowerUp, PowerEnded, Mud, Smash, Rescue, MultiplierUp, NewBest, Ended }
+    public enum RunEventKind { RideChanged, Rise, Bounce, Jump, Dive, Tuck, RampLaunch, Land, SmallHit, TrickStart, TrickDone, TrickFailed, NearMiss, Coin, Orb, PowerUp, PowerEnded, Mud, Smash, Rescue, MultiplierUp, NewBest, Ended, Revived }
 
     public struct RunEvent
     {
@@ -75,6 +75,8 @@ namespace Slidventure.Core
         public int NearMisses { get; private set; }
         public RunEnd End { get; private set; }
         public bool Over => End != RunEnd.None;
+        /// <summary>One second chance per run, and only for a ride that was worth something.</summary>
+        public bool CanRevive => Over && !_revived && S >= Tuning.ReviveFrom;
 
         public float TargetX { get => _targetX; set => _targetX = Mathf.Clamp(value, -SideLimit, SideLimit); }
 
@@ -91,7 +93,7 @@ namespace Slidventure.Core
         float _targetX, _jumpBuffer, _tuck, _trick, _stumble, _grace, _clean, _dangerGoal, _dangerMax;
         double _score;
         int _oldBest;
-        bool _bestAnnounced, _tuckOnLand, _glideTrick;
+        bool _bestAnnounced, _tuckOnLand, _glideTrick, _revived;
 
         public void Reset(int seed, int bestScore = 0, PlaceKind? firstPlace = null, Kit kit = null)
         {
@@ -111,7 +113,7 @@ namespace Slidventure.Core
             _targetH = Tuning.KiteCruise;
             _overGap = 0f;
             _level = 0;
-            _glideTrick = false;
+            _glideTrick = _revived = false;
             Events.Clear();
             S = X = H = SideSpeed = VerticalSpeed = Time = 0f;
             Speed = Tuning.StartSpeed;
@@ -178,6 +180,30 @@ namespace Slidventure.Core
             }
             _trick = 0f;
             Emit(RunEventKind.TrickStart);
+        }
+
+        /// <summary>Goes on from the place of the crash. For a moment nothing can hurt, so the obstacle is passed.</summary>
+        public bool Revive()
+        {
+            if (!CanRevive) return false;
+            _revived = true;
+            End = RunEnd.None;
+            _safe = Tuning.SafeAfterRevive;
+            _stumble = _tuck = _mud = _clean = _overGap = SideSpeed = 0f;
+            _trick = _jumpBuffer = -1f;
+            _tuckOnLand = false;
+            _targetX = X;
+            Multiplier = 1;
+            DangerDistance = _dangerGoal = Tuning.DangerStart + Kit.DangerExtra;
+            if (!Gliding)
+            {
+                // A small hop, which also brings the rider out of a gap.
+                H = Mathf.Max(H, 0f);
+                Grounded = false;
+                VerticalSpeed = Tuning.RampLaunch;
+            }
+            Emit(RunEventKind.Revived);
+            return true;
         }
 
         // ---- Simulation ----
