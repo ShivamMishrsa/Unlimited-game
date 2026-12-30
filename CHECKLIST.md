@@ -9,7 +9,7 @@
 | 2. All 3 rides | 🔨 Built, controls being tuned from phone test |
 | 3. Snow Mountain, finished | 🔨 Built, needs phone test |
 | 4. Other 8 worlds | 🔨 Built, needs phone test |
-| 5. Progress | ⬜ |
+| 5. Progress | 🔨 Built, leaderboard and cloud save open, needs phone test |
 | 6. Money and privacy | ⬜ |
 | 7. Android release | ⬜ |
 | 8. iPhone release | ⬜ |
@@ -100,29 +100,29 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 
 **Characters and their powers**
 
-- [ ] Kai
-- [ ] Luna
-- [ ] Max
-- [ ] Zuri
-- [ ] Pip the penguin
-- [ ] Bolt the robot
-- [ ] Yuki the yeti
-- [ ] Coco the red panda
+- [x] Kai
+- [x] Luna
+- [x] Max
+- [x] Zuri
+- [x] Pip the penguin
+- [x] Bolt the robot
+- [x] Yuki the yeti
+- [x] Coco the red panda
 
 **Systems**
 
-- [ ] Shop for characters and ride skins
-- [ ] Sled, tube and kite skins
-- [ ] Power-up upgrades, 5 levels each
-- [ ] Missions, 3 at a time, raising the score multiplier
-- [ ] 2 special missions that unlock characters
-- [ ] Daily challenge, same slope for everyone
-- [ ] 7-day reward that pauses if a day is missed
-- [ ] World stamps and their special skin
-- [ ] Saving on the phone
-- [ ] Google Play Games leaderboard and cloud save
-- [ ] Coin prices balanced from real play
-- [ ] **Gate: nothing is lost after closing the game**
+- [x] Shop for characters and ride skins
+- [x] Sled, tube and kite skins
+- [x] Power-up upgrades, 5 levels each
+- [x] Missions, 3 at a time, raising the score multiplier
+- [x] 2 special missions that unlock characters
+- [x] Daily challenge, same slope for everyone
+- [x] 7-day reward that pauses if a day is missed
+- [x] World stamps and their special skin
+- [x] Saving on the phone
+- [ ] Google Play Games leaderboard and cloud save (needs the Google Play developer account and the final app ID)
+- [ ] Coin prices balanced from real play (first prices are set from simulated runs)
+- [ ] **Gate: nothing is lost after closing the game** (passed on the PC, still to check on a phone)
 
 ## Stage 6: Money and privacy (test mode)
 

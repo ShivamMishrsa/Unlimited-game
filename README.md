@@ -2,7 +2,7 @@
 
 An endless 3D downhill game for Android and iPhone, made in Unity. "Slidventure" is a working name.
 
-**Status:** Stage 4 is built: all nine worlds, each with its own look, danger, sound and special feature. It still needs a test on a cheap phone and with friends. See [CHECKLIST.md](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
+**Status:** Stage 5 is built: riders, shop, missions, daily gift and challenge, and saving. The online leaderboard and cloud save are still to do, and it needs a test on a cheap phone and with friends. See [CHECKLIST.md](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
 
 <p>
 <img src="Docs/Screenshots/world-dunes.png" width="180"> <img src="Docs/Screenshots/world-volcano.png" width="180"> <img src="Docs/Screenshots/world-town.png" width="180"> <img src="Docs/Screenshots/world-jungle.png" width="180"> <img src="Docs/Screenshots/world-icecave.png" width="180"> <img src="Docs/Screenshots/world-canyon.png" width="180"> <img src="Docs/Screenshots/world-sky.png" width="180"> <img src="Docs/Screenshots/world-city.png" width="180">
@@ -38,6 +38,32 @@ A run starts in a random world and moves to another about every 40 seconds, with
 | Neon City | Kite and sled | Giant drone | Gliding from roof to roof |
 
 The sled is quick and sharp. The tube is slippery and bounces off side scrapes. The kite follows your finger: drag up to fly over walls and down to pass under arches, and it stays at that height. Tap after a rise for a trick.
+
+## Progress
+
+<p>
+<img src="Docs/Screenshots/shop.png" width="180"> <img src="Docs/Screenshots/missions.png" width="180"> <img src="Docs/Screenshots/daily.png" width="180"> <img src="Docs/Screenshots/coco.png" width="180">
+</p>
+
+Eight riders, each with one small power:
+
+| Rider | Power | How to get |
+|---|---|---|
+| Kai | Starts with a shield | Free |
+| Luna | Tricks give 20% more points | 1,000 coins |
+| Pip | Steers better on ice and water | 2,000 coins |
+| Max | Power-ups last 20% longer | 3,000 coins |
+| Zuri | Finds more gems and shortcuts | 4,000 coins |
+| Bolt | Always pulls in close coins | 6,000 coins |
+| Yuki | Danger starts further behind | Ride 3,000 m in the snow |
+| Coco | Falls slowly after jumps | Do 100 tricks |
+
+- **Shop:** riders, four colours for each ride, and five upgrades for each power-up.
+- **Missions:** three at a time. Finishing all three raises all points by 0.1, up to x3.
+- **World stamps:** ride 300 m in a world for its stamp. All nine give the Rainbow rides.
+- **Daily gift:** seven gifts in a row. A missed day does not reset it.
+- **Daily challenge:** the same slope for everyone, without rider powers or upgrades.
+- **Saving:** one file with a backup, written after every run and purchase, and when the game goes to the background.
 
 The first time a ride needs a gesture, the game slows down and shows a picture of it.
 
@@ -77,4 +103,4 @@ If a phone cannot keep up, `Quality.cs` lowers the drawing sharpness and shadow 
 
 ## Self-playing test
 
-The Windows build can play itself and save screenshots: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-` or `special-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `hints-snow`, `hints-jungle`, `hints-canyon`).
+The Windows build can play itself and save screenshots: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-` or `special-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `menus`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`).
