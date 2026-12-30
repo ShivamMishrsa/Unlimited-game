@@ -139,6 +139,7 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening, 
 
 ## Stage 7: Android release
 
+- [ ] Final game name chosen, and checked on both stores and for trademarks ("Slidventure" is a working name)
 - [ ] GitHub repo made private
 - [ ] Google Play developer account (US$25) and identity check
 - [ ] AdMob account
