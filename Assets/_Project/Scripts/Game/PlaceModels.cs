@@ -11,8 +11,16 @@ namespace Slidventure.Game
         public static readonly Color32 Water = C(0x2FB3DC, 215), WaterLight = C(0x45C3E6, 215), Foam = C(0xD8F6FF, 200), WaterDeep = C(0x0F5C8C);
         public static readonly Color32 Grass = C(0x74BF4B), GrassDark = C(0x5CA840), Leaf = C(0x3F9B45), LeafLight = C(0x66B84A), Shore = C(0xD9CB9A), Stone = C(0x8F8C86), StoneDark = C(0x6B6A6B);
         public static readonly Color32 Sand = C(0xF0C07E), SandDark = C(0xE6AF69), Clay = C(0xD5743A), ClayDark = C(0xB2532B), ClayLight = C(0xE89A57), Cream = C(0xF2CE98), Cactus = C(0x4C9A57);
-        // Everything that can be hit in the air is slate, so it stands out from the orange canyon.
-        static readonly Color32 Slate = C(0x5A6284), SlateLight = C(0x7A84A8), SlateDark = C(0x434A68), Chalk = C(0xF1EEE4);
+
+        /// <summary>Colours of everything that can be hit in the air. Each set stands out from its own world.</summary>
+        public sealed class AirSet
+        {
+            public Color32 Main, Light, Dark, Trim;
+            public static readonly AirSet Slate = new AirSet { Main = C(0x5A6284), Light = C(0x7A84A8), Dark = C(0x434A68), Trim = C(0xF1EEE4) };
+            public static readonly AirSet Plum = new AirSet { Main = C(0x7A55B8), Light = C(0x9A78D4), Dark = C(0x5E3E98), Trim = C(0xFFD25A) };
+            public static readonly AirSet Neon = new AirSet { Main = C(0xE0479E, 170), Light = C(0xFF74BE, 170), Dark = C(0xB03486, 190), Trim = C(0xFFF06A, 10) };
+            public static AirSet Of(PlaceKind place) => place == PlaceKind.Sky ? Plum : place == PlaceKind.City ? Neon : Slate;
+        }
 
         public static Color32 Strata(float height)
         {
@@ -133,7 +141,7 @@ namespace Slidventure.Game
         }
 
         /// <summary>A tower of rock layers, wider at the foot.</summary>
-        public static LowPolyMesh Spire(float foot, float top, float radius, int seed, bool slate = false)
+        public static LowPolyMesh Spire(float foot, float top, float radius, int seed, AirSet set = null)
         {
             var m = new LowPolyMesh();
             var rng = new System.Random(seed);
@@ -145,10 +153,10 @@ namespace Slidventure.Game
                 // Never wider than the hit box where the rider can be.
                 float grow = 1f + Mathf.Max(0f, -y - 3f) * 0.045f;
                 float r0 = radius * grow * (0.86f + 0.14f * (float)rng.NextDouble()), r1 = radius * grow * (0.84f + 0.14f * (float)rng.NextDouble());
-                m.Cone(new Vector3(0, y, 0), r0, r1, h, 8, !slate ? Strata(y + h * 0.5f + seed * 2.6f) : (band++ % 3) == 0 ? SlateLight : band % 3 == 0 ? SlateDark : Slate, slate ? Chalk : Cream, seed * 0.4f + y);
+                m.Cone(new Vector3(0, y, 0), r0, r1, h, 8, set == null ? Strata(y + h * 0.5f + seed * 2.6f) : (band++ % 3) == 0 ? set.Light : band % 3 == 0 ? set.Dark : set.Main, set != null ? set.Trim : Cream, seed * 0.4f + y);
                 y += h;
             }
-            m.Cone(new Vector3(0, top, 0), radius * 1.05f, radius * 0.8f, 0.4f, 8, slate ? Chalk : Cream, slate ? Chalk : Sand);
+            m.Cone(new Vector3(0, top, 0), radius * 1.05f, radius * 0.8f, 0.4f, 8, set != null ? set.Trim : Cream, set != null ? set.Trim : Sand);
             return m;
         }
 
@@ -200,20 +208,20 @@ namespace Slidventure.Game
         }
 
         /// <summary>A stone bridge high up: fly under it.</summary>
-        public static LowPolyMesh Arch()
+        public static LowPolyMesh Arch(AirSet set)
         {
             var m = new LowPolyMesh();
             float low = Tuning.ArchBottom;
             for (int i = 0; i < 9; i++)
             {
                 float x = -8.8f + i * 2.2f, edge = Mathf.Abs(i - 4) / 4f;
-                m.Box(new Vector3(x, low + 1f + edge * 0.2f, 0), new Vector3(2.22f, 2f + edge * 0.4f, 1.5f), i % 2 == 0 ? Slate : SlateLight);
-                m.Box(new Vector3(x, low + 2.25f + edge * 0.4f, 0), new Vector3(2.22f, 0.35f, 1.8f), Chalk);
+                m.Box(new Vector3(x, low + 1f + edge * 0.2f, 0), new Vector3(2.22f, 2f + edge * 0.4f, 1.5f), i % 2 == 0 ? set.Main : set.Light);
+                m.Box(new Vector3(x, low + 2.25f + edge * 0.4f, 0), new Vector3(2.22f, 0.35f, 1.8f), set.Trim);
             }
             for (int k = -1; k <= 1; k += 2)
             {
                 m.Place(new Vector3(8.8f * k, 0, 0));
-                m.Append(Spire(-40f, low + 2.6f, 1.7f, 5 + k, true), m.At);
+                m.Append(Spire(-40f, low + 2.6f, 1.7f, 5 + k, set), m.At);
             }
             m.Place(Vector3.zero);
             Arrows(m, low + 0.95f, -0.8f, false);
@@ -221,7 +229,7 @@ namespace Slidventure.Game
         }
 
         /// <summary>A rock wall across the canyon: fly over it.</summary>
-        public static LowPolyMesh Wall()
+        public static LowPolyMesh Wall(AirSet set)
         {
             var m = new LowPolyMesh();
             float top = Tuning.WallTop;
@@ -232,7 +240,7 @@ namespace Slidventure.Game
                 for (int b = 0; b < 4; b++)
                 {
                     float h = b == 0 ? 2.4f : b == 1 ? 3f : b == 2 ? 6f : 28f;
-                    m.Box(new Vector3(x, y + bump - h * 0.5f, 0), new Vector3(2.42f, h, 1f + b * 0.25f), b == 0 ? (i % 2 == 0 ? SlateLight : Chalk) : b == 1 ? Slate : SlateDark);
+                    m.Box(new Vector3(x, y + bump - h * 0.5f, 0), new Vector3(2.42f, h, 1f + b * 0.25f), b == 0 ? (i % 2 == 0 ? set.Light : set.Trim) : b == 1 ? set.Main : set.Dark);
                     y -= h;
                 }
             }
@@ -297,7 +305,7 @@ namespace Slidventure.Game
 
         public static Color32 RideColor(RideKind ride) => ride == RideKind.Sled ? Models.Red : ride == RideKind.Tube ? C(0x18B4D8) : Models.Orange;
 
-        public static LowPolyMesh Launch(RideKind next, PlaceKind to)
+        public static LowPolyMesh Launch(RideKind next)
         {
             var m = new LowPolyMesh();
             float len = Tuning.LaunchLength, top = Tuning.LaunchHeight, w = 5.7f;
@@ -377,7 +385,7 @@ namespace Slidventure.Game
 
         // ---- Dangers ----
 
-        public static LowPolyMesh Wave()
+        public static LowPolyMesh Wave(Color32 a, Color32 b, Color32 crest, Color32 inside, bool debris = false)
         {
             var m = new LowPolyMesh();
             // Side view of a breaking wave, stretched across the river. One unit high.
@@ -389,16 +397,20 @@ namespace Slidventure.Game
                 float ha = 1f + 0.09f * Mathf.Sin(i * 1.9f), hb = 1f + 0.09f * Mathf.Sin((i + 1) * 1.9f);
                 for (int k = 0; k + 1 < p.Length; k++)
                 {
-                    var c = k == 2 || k == 3 ? Foam : k > 3 ? WaterDeep : (i + k) % 2 == 0 ? Water : WaterLight;
+                    var c = k == 2 || k == 3 ? crest : k > 3 ? inside : (i + k) % 2 == 0 ? a : b;
                     m.Quad(new Vector3(xa, p[k].y * ha, p[k].x), new Vector3(xa, p[k + 1].y * ha, p[k + 1].x), new Vector3(xb, p[k + 1].y * hb, p[k + 1].x), new Vector3(xb, p[k].y * hb, p[k].x), c);
                 }
-                m.Ball(new Vector3((xa + xb) * 0.5f, 0.98f * ha, 0.42f), new Vector3(0.36f, 0.17f, 0.24f), 1, Foam, 0.1f);
-                m.Ball(new Vector3((xa + xb) * 0.5f, 0.02f, 0.5f), new Vector3(0.4f, 0.16f, 0.35f), 1, Foam, 0.1f);
+                m.Ball(new Vector3((xa + xb) * 0.5f, 0.98f * ha, 0.42f), new Vector3(0.36f, 0.17f, 0.24f), 1, crest, 0.1f);
+                m.Ball(new Vector3((xa + xb) * 0.5f, 0.02f, 0.5f), new Vector3(0.4f, 0.16f, 0.35f), 1, crest, 0.1f);
             }
+            if (debris)
+                for (int i = 0; i < 6; i++)
+                    m.Place(new Vector3(-2.3f + i * 0.92f, 0.75f + (i % 2) * 0.25f, -0.25f + (i % 3) * 0.2f), new Vector3(i * 40f, i * 25f, 20f - i * 9f)).Box(Vector3.zero, i % 2 == 0 ? new Vector3(0.38f, 0.34f, 0.34f) : new Vector3(0.75f, 0.09f, 0.18f), i % 3 == 0 ? Models.Red : Models.WoodLight);
+            m.Place(Vector3.zero);
             return m;
         }
 
-        public static LowPolyMesh Storm()
+        public static LowPolyMesh Storm(Color32 light, Color32 dark, Color32 top)
         {
             var m = new LowPolyMesh();
             var rng = new System.Random(12);
@@ -406,7 +418,7 @@ namespace Slidventure.Game
             {
                 float a = i / 15f * Mathf.PI * 2f, r = i % 3 == 0 ? 0.5f : 1.25f;
                 var at = new Vector3(Mathf.Cos(a) * r * 1.5f, 0.15f + 0.35f * (float)rng.NextDouble(), Mathf.Sin(a) * r * 0.6f);
-                m.Ball(at, new Vector3(0.75f, 0.55f, 0.6f), 1, i % 2 == 0 ? C(0x4B4F68) : C(0x3A3D55), 0.08f, C(0x7A7F9C), 0.55f);
+                m.Ball(at, new Vector3(0.75f, 0.55f, 0.6f), 1, i % 2 == 0 ? light : dark, 0.08f, top, 0.55f);
             }
             for (int i = 0; i < 4; i++)
             {

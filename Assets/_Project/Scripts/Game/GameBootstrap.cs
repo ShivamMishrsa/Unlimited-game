@@ -20,6 +20,7 @@ namespace Slidventure.Game
         public PlaceKind? FixedPlace;
         public readonly Coach Coach = new Coach();
         public bool IsOver => _state == State.Over && _overShown;
+        public float SetUpSeconds { get; private set; }
         public float LastRestartSeconds { get; private set; }
 
         readonly TrackPath _path = new TrackPath();
@@ -49,6 +50,7 @@ namespace Slidventure.Game
 
         void Awake()
         {
+            float began = Time.realtimeSinceStartup;
             Application.targetFrameRate = 60;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             var lowPoly = Resources.Load<Material>("LowPoly");
@@ -60,6 +62,7 @@ namespace Slidventure.Game
             _world = new GameObject("World").transform;
             _slope = Add<SlopeView>("Slope"); _slope.Init(_path, Sim.Course, lowPoly);
             _items = Add<ItemsView>("Items"); _items.Init(_path, Sim.Course, lowPoly);
+            _items.Landed = OnRockLanded;
             _rider = Add<RiderView>("Rider"); _rider.Init(lowPoly, strip);
             _danger = Add<DangerView>("Danger"); _danger.Init(lowPoly);
             _effects = Add<Effects>("Effects"); _effects.Init(snow);
@@ -75,6 +78,7 @@ namespace Slidventure.Game
             _camera.Restart(true);
             _state = State.Title;
             _hud.ShowTitle();
+            SetUpSeconds = Time.realtimeSinceStartup - began;
 #if UNITY_EDITOR || SLIDVENTURE_DEMO
             gameObject.AddComponent<DemoMode>();
 #endif
@@ -258,9 +262,18 @@ namespace Slidventure.Game
             if (_state == State.Riding)
             {
                 if (Sim.Grounded) _effects.Spray(_rider.Feet, f.Fwd, f.Right, f.Up, Sim.Speed, Sim.SideSpeed, dt);
+                if (Sim.InWind) _effects.Sparkle(_rider.Feet + f.Up * Random.Range(-1f, 3f) + f.Right * Random.Range(-3f, 3f) + f.Fwd * 16f, f.Fwd * (Sim.Speed * -0.6f), 1, Color.white);
                 if (Sim.Flying) _effects.Sparkle(_rider.Feet + f.Up * 0.7f - f.Fwd * 0.5f, f.Fwd * (Sim.Speed * 0.3f) - f.Up * 3f, 2, new Color(1f, 0.62f, 0.15f));
                 if (Sim.DangerCloseness > 0.02f) _effects.SnowballSpray(_danger.Contact + f.Fwd * _danger.Radius * 0.7f, f.Fwd, f.Right, _danger.Radius, Sim.Speed, dt);
             }
+        }
+
+        void OnRockLanded(Vector3 at)
+        {
+            _effects.Burst(at, Vector3.zero, 12, 0.36f);
+            if (_state != State.Riding) return;
+            _camera.Shake(0.3f);
+            _audio.Play("hit", 0.35f, 0.7f);
         }
 
         void KeepNearOrigin(float s)
@@ -291,7 +304,9 @@ namespace Slidventure.Game
                         if (Sim.Span.Place != _place) { _place = Sim.Span.Place; _effects.SetPlace(_place); }
                         _effects.Burst(body, fwd * 0.9f, 26, 0.3f);
                         _hud.Say(Sim.Ride == RideKind.Tube ? "Tube!" : Sim.Ride == RideKind.Kite ? "Fly!" : "Sled!", new Color(1f, 0.82f, 0.2f));
+                        if (Sim.Span.NewPlace) _hud.Say(Worlds.Of(_place).Name, Color.white);
                         break;
+                    case RunEventKind.Mud: _effects.Burst(_rider.Feet, fwd * 0.6f, 14, 0.26f); _camera.Shake(0.4f); _hud.Say("Sinking sand!", new Color(1f, 0.8f, 0.45f)); break;
                     case RunEventKind.Bounce: _camera.Shake(0.45f); _effects.Burst(_rider.Feet, fwd * 0.7f, 8, 0.2f); break;
                     case RunEventKind.Coin: _effects.Sparkle(body, fwd * 0.9f, 4, new Color(1f, 0.85f, 0.25f)); break;
                     case RunEventKind.Orb: _effects.Sparkle(body, fwd * 0.9f, 22, new Color(1f, 0.55f, 0.15f)); _hud.Say("Boost!", new Color(1f, 0.62f, 0.2f)); break;

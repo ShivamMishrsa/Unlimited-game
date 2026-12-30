@@ -68,6 +68,15 @@ namespace Slidventure.Core
         public const float TunnelRail = 1.55f;        // from the middle of the tunnel to the middle of its wall
         public const int GemCoins = 5;
 
+        // Special features of the other worlds
+        public const float HillLength = 9f, HillHeight = 1.3f;      // dunes and waterfalls: a jump across the whole slope
+        public const float DeckTop = 1.6f, DeckHalfWidth = 1.7f;    // rooftops
+        public const float MudSlow = 0.62f, MudDanger = 2f;
+        public const float BounceSpeed = 12f;
+        public const float WindSpeed = 1.25f;
+        public const float BankFrom = 3.4f, BankMid = 5.6f, BankMidHeight = 1.5f, BankSlope = 0.95f;
+        public const float BankExtra = 1.3f;                         // how much further the walls of the cave let the rider go
+
         // Danger
         public const float DangerStart = 17f;         // two early hits are survivable, a third is not
         public const float DangerNear = 14f;          // closer than this it can be seen on screen

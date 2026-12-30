@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Slidventure.Core
 {
-    public enum ItemKind { Bump, Block, LowBar, Wall, Rail, Gap, Moving, Ramp, Launch, Coin, Orb, Power }
+    public enum ItemKind { Bump, Block, LowBar, Wall, Rail, Deck, Gap, Moving, Ramp, Launch, Hill, Mud, Bouncer, Hoop, Coin, Orb, Power }
 
     /// <summary>Anything placed on the slope, in track space.</summary>
     public sealed class TrackItem
@@ -22,11 +22,11 @@ namespace Slidventure.Core
         public float XAt(float time) =>
             Kind == ItemKind.Moving ? SweepCentre + SweepHalf * Mathf.Sin(SweepRate * time + SweepPhase) : X;
 
-        public bool IsBig => Kind == ItemKind.Block || Kind == ItemKind.LowBar || Kind == ItemKind.Wall || Kind == ItemKind.Rail || Kind == ItemKind.Moving;
+        public bool IsBig => Kind == ItemKind.Block || Kind == ItemKind.LowBar || Kind == ItemKind.Wall || Kind == ItemKind.Rail || Kind == ItemKind.Deck || Kind == ItemKind.Moving;
         public bool IsObstacle => Kind <= ItemKind.Moving;
     }
 
-    public enum RowKind { Blocks, Bumps, LowBar, Wall, Gap, RampGap, Moving, Calm, Launch, Tunnel }
+    public enum RowKind { Blocks, Bumps, LowBar, Wall, Gap, RampGap, Moving, Calm, Launch, Tunnel, Hill, Deck }
 
     /// <summary>One line of obstacles and the path through it that is guaranteed to be clear.</summary>
     public struct Row

@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Slidventure.Game
 {
     /// <summary>
-    /// Test builds only. "-demo snow|river|canyon|fail|danger|long|touch|powers|hints-snow|hints-river|hints-canyon folder" plays by itself, saves screenshots and numbers, then quits.
+    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|extras|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
     /// The parts do not depend on each other, so they can run at the same time.
     /// </summary>
     public sealed class DemoMode : MonoBehaviour
@@ -22,6 +22,7 @@ namespace Slidventure.Game
         readonly List<float> _times = new List<float>();
         int _skip;
         bool _measure;
+        int _most;
 
         void Start()
         {
@@ -36,13 +37,15 @@ namespace Slidventure.Game
             SaveData.ReadOnly = true;
             _game.FixedSeed = 5;
             // The title screen was already prepared with a random place; the first run replaces it.
-            _game.FixedPlace = _part == "river" || _part == "hints-river" || _part == "danger" ? PlaceKind.River : _part == "canyon" || _part == "hints-canyon" ? PlaceKind.Canyon : PlaceKind.Snow;
+            _game.FixedPlace = Enum.TryParse(_part.Substring(_part.IndexOf('-') + 1), true, out PlaceKind named) ? named : PlaceKind.Snow;
             if (_part.StartsWith("hints")) _game.FixedSeed = SeedWithEverything(_game.FixedPlace.Value);
             _game.Prepare();
             if (_part == "touch") { StartCoroutine(Touch()); return; }
             if (_part == "powers") { StartCoroutine(AllPowers()); return; }
+            if (_part == "extras") { StartCoroutine(Extras()); return; }
             if (_part.StartsWith("hints")) { StartCoroutine(Hints()); return; }
-            if (_part == "danger") { StartCoroutine(Dangers()); return; }
+            if (_part.StartsWith("special")) { StartCoroutine(Special()); return; }
+            if (_part.StartsWith("danger")) { StartCoroutine(Dangers()); return; }
             bool ride = _part != "long" && _part != "fail";
             _game.Bot = new AutoRider { DoTricks = ride };
             StartCoroutine(ride ? Ride() : _part == "long" ? LongRide() : Fail());
@@ -52,6 +55,12 @@ namespace Slidventure.Game
         {
             // Frames spent on saving a screenshot are not counted.
             if (_skip > 0) { _skip--; return; }
+            if (_measure && Time.frameCount % 30 == 0)
+            {
+                int n = 0;
+                foreach (var f in FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)) if (f.name == "Slope") n += f.sharedMesh.vertexCount;
+                _most = Mathf.Max(_most, n);
+            }
             if (_measure) _times.Add(Time.unscaledDeltaTime * 1000f);
         }
 
@@ -72,7 +81,8 @@ namespace Slidventure.Game
             _game.StartRun();
             _measure = true;
             var kinds = new HashSet<string>();
-            bool trick = false;
+            bool trick = false, fast = false;
+            float later = 0f;
             RideKind before = _sim.Ride;
             // Through this place, over the link, and a little way into the next place.
             var first = _sim.Span.Place;
@@ -94,11 +104,13 @@ namespace Slidventure.Game
                     float d = row.S - row.HalfLength - _sim.S;
                     if (d > 5f && d < 9f && kinds.Add(_sim.Ride + "-" + row.Kind)) { yield return Shot(_part + "-02-" + _sim.Ride + "-" + row.Kind); shot = true; break; }
                 }
+                if (!shot && !fast && _sim.InWind) { fast = true; yield return new WaitForSeconds(0.5f); yield return Shot(_part + "-06-wind"); }
+                if (!shot && _sim.S > later + 170f && _sim.Grounded) { later = _sim.S; yield return Shot(_part + "-07-at-" + (int)_sim.S); }
                 if (!shot && !trick && _sim.InTrick && _sim.TrickProgress > 0.3f) { trick = true; yield return Shot(_part + "-05-trick"); }
                 yield return null;
             }
             _times.Sort();
-            Log($"{_sim.S:0} m, end {_sim.End}, hits {_sim.SmallHits}, score {_sim.Score}; frame median {_times[_times.Count / 2]:0.0} ms, 99% {_times[_times.Count * 99 / 100]:0.0} ms, worst {_times[_times.Count - 1]:0.0} ms");
+            Log($"{_sim.S:0} m, end {_sim.End}, hits {_sim.SmallHits}, score {_sim.Score}; set up in {_game.SetUpSeconds:0.00} s, most slope triangles {_most / 3:N0}; frame median {_times[_times.Count / 2]:0.0} ms, 99% {_times[_times.Count * 99 / 100]:0.0} ms, worst {_times[_times.Count - 1]:0.0} ms");
             Application.Quit();
         }
 
@@ -227,7 +239,7 @@ namespace Slidventure.Game
             Log("BUTTON NOT FOUND: " + label);
         }
 
-        /// <summary>Every power-up, a frozen lake and a tunnel, each seen once.</summary>
+        /// <summary>Every power-up, each seen once.</summary>
         IEnumerator AllPowers()
         {
             _game.Bot = new AutoRider();
@@ -243,6 +255,27 @@ namespace Slidventure.Game
                 Time.timeScale = 1f;
                 if (_sim.Over) break;
             }
+            Log($"powers: end {_sim.End}, {_sim.S:0} m, quality level {_game.QualityLevel}, sounds {_game.SoundsPlayed}");
+            Application.Quit();
+        }
+
+        /// <summary>A frozen lake, a tunnel, a power-up on the slope, and the big snowball late in a run.</summary>
+        IEnumerator Extras()
+        {
+            // A course that starts in the snow, has all of it early, and comes back to the snow later.
+            var course = new CourseGenerator();
+            for (int seed = 1; seed < 5000; seed++)
+            {
+                course.Reset(seed, PlaceKind.Snow);
+                course.ExtendTo(450f);
+                if (course.Lakes.Count == 0 || !course.Items.Exists(i => i.Kind == ItemKind.Rail)) continue;
+                course.ExtendTo(3700f);
+                if (course.Spans.Exists(s => s.NewPlace && s.Place == PlaceKind.Snow && s.Start > 1500f && s.Start < 3500f)) { _game.FixedSeed = seed; break; }
+            }
+            _game.Prepare();
+            _game.Bot = new AutoRider();
+            _game.StartRun();
+            Log($"seed {_game.FixedSeed} found after {Time.realtimeSinceStartup:0.0} s");
             bool lake = false, tunnel = false, pickup = false, big = false;
             Time.timeScale = 2f;
             while (!_sim.Over && _sim.S < 6000f && !(lake && tunnel && pickup && big))
@@ -254,6 +287,7 @@ namespace Slidventure.Game
                     if (!pickup && it.Kind == ItemKind.Power && d > 5f && d < 8f) { pickup = true; yield return Shot("51-pickup"); break; }
                     if (!tunnel && it.Kind == ItemKind.Rail && d > 7f && d < 9f) { tunnel = true; yield return Shot("51-tunnel"); break; }
                 }
+                Time.timeScale = lake && tunnel && pickup && (_sim.S < 1500f || _sim.Span.Place != PlaceKind.Snow) ? 4f : 2f;
                 if (!big && _sim.S > 1500f && _sim.Span.Place == PlaceKind.Snow && !_sim.Flying)
                 {
                     big = true;
@@ -262,7 +296,7 @@ namespace Slidventure.Game
                 }
                 yield return null;
             }
-            Log($"powers: end {_sim.End}, {_sim.S:0} m, lake {lake}, tunnel {tunnel}, pickup {pickup}, big snowball {big}, quality level {_game.QualityLevel}, sounds {_game.SoundsPlayed}");
+            Log($"end {_sim.End}, {_sim.S:0} m, lake {lake}, tunnel {tunnel}, pickup {pickup}, big snowball {big}, quality level {_game.QualityLevel}, sounds {_game.SoundsPlayed}");
             Application.Quit();
         }
 
@@ -270,7 +304,7 @@ namespace Slidventure.Game
         static int SeedWithEverything(PlaceKind place)
         {
             var course = new CourseGenerator();
-            var ride = place == PlaceKind.Snow ? RideKind.Sled : place == PlaceKind.River ? RideKind.Tube : RideKind.Kite;
+            var ride = place == PlaceKind.Snow ? RideKind.Sled : place == PlaceKind.Jungle ? RideKind.Tube : RideKind.Kite;
             for (int seed = 1; seed < 5000; seed++)
             {
                 course.Reset(seed, place);
@@ -298,10 +332,10 @@ namespace Slidventure.Game
             var shots = new HashSet<string>();
             yield return new WaitForSeconds(0.5f);
             {
-                var place = _part == "hints-river" ? PlaceKind.River : _part == "hints-canyon" ? PlaceKind.Canyon : PlaceKind.Snow;
+                var place = _part == "hints-jungle" ? PlaceKind.Jungle : _part == "hints-canyon" ? PlaceKind.Canyon : PlaceKind.Snow;
                 _game.FixedPlace = place;
                 _game.StartRun();
-                var ride = place == PlaceKind.Snow ? RideKind.Sled : place == PlaceKind.River ? RideKind.Tube : RideKind.Kite;
+                var ride = place == PlaceKind.Snow ? RideKind.Sled : place == PlaceKind.Jungle ? RideKind.Tube : RideKind.Kite;
                 float wait = 0f;
                 while (wait < 60f && (_sim.Ride == ride || !_game.Coach.Knows(ride, Hint.Steer)) && !(_game.Coach.Knows(ride, Hint.Up) && _game.Coach.Knows(ride, Hint.Down) && _game.Coach.Knows(ride, Hint.Tap)))
                 {
@@ -352,15 +386,15 @@ namespace Slidventure.Game
             return Hint.None;
         }
 
-        /// <summary>The wave and the storm: seen from close by, and catching the rider.</summary>
+        /// <summary>The danger of one world: seen from close by, and catching the rider.</summary>
         IEnumerator Dangers()
         {
-            foreach (var place in new[] { PlaceKind.River, PlaceKind.Canyon })
+            var place = _game.FixedPlace.Value;
+            bool flies = Places.IsAir(place);
             {
-                _game.FixedPlace = place;
                 _game.Bot = new AutoRider();
                 _game.StartRun();
-                while (_sim.S < 60f || (place == PlaceKind.Canyon && !_sim.Gliding)) yield return null;
+                while (_sim.S < 60f || (flies && !_sim.Gliding)) yield return null;
                 yield return new WaitForSeconds(1.2f);
                 for (int i = 0; !_sim.Over && i < 4; i++)
                 {
@@ -370,6 +404,7 @@ namespace Slidventure.Game
                 }
                 yield return Over("40-" + place + "-caught");
             }
+            if (!flies) { Application.Quit(); yield break; }
             // A crash in the air.
             _game.StartRun();
             while (!_sim.Gliding) yield return null;
@@ -377,6 +412,73 @@ namespace Slidventure.Game
             _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Block, S = _sim.S + 8f, X = _sim.X, HalfWidth = 5f, HalfLength = 0.5f, Bottom = -99f, Top = 99f });
             while (!_sim.Over) yield return null;
             yield return Over("40-air-crash");
+            Application.Quit();
+        }
+
+        /// <summary>Goes where the special things of a world are, instead of the safe way around them.</summary>
+        sealed class Explorer : AutoRider
+        {
+            public override void Drive(RunSimulation sim)
+            {
+                base.Drive(sim);
+                foreach (var it in sim.Course.Items)
+                {
+                    float d = it.S - it.HalfLength - sim.S;
+                    if (it.S + it.HalfLength + 1f < sim.S) continue;
+                    if (d > sim.Speed * 0.9f) break;
+                    if (it.Kind == ItemKind.Mud || it.Kind == ItemKind.Deck || (it.Kind == ItemKind.Ramp && it.Variant == 1)) { sim.TargetX = it.X; return; }
+                    if (it.Kind == ItemKind.Coin && it.Coins > 1 && it.Place == PlaceKind.IceCave) { sim.TargetX = it.X; return; }
+                }
+            }
+        }
+
+        IEnumerator Special()
+        {
+            var place = _game.FixedPlace.Value;
+            // A course where everything special in this world comes early.
+            var course = new CourseGenerator();
+            ItemKind? wanted = place == PlaceKind.Dunes || place == PlaceKind.Jungle ? ItemKind.Hill : place == PlaceKind.Town ? ItemKind.Deck : place == PlaceKind.Sky ? ItemKind.Bouncer : place == PlaceKind.Snow ? ItemKind.Rail : (ItemKind?)null;
+            for (int seed = 1; seed < 3000; seed++)
+            {
+                course.Reset(seed, place);
+                course.ExtendTo(450f);
+                bool has = wanted == null, bar = Places.IsAir(place), rock = place != PlaceKind.Volcano, moving = false;
+                foreach (var it in course.Items)
+                {
+                    if (it.Place != place) continue;
+                    has |= it.Kind == wanted; bar |= it.Kind == ItemKind.LowBar; rock |= it.Kind == ItemKind.Block && it.Variant == 4; moving |= it.Kind == ItemKind.Moving;
+                }
+                if (has && bar && rock && moving) { _game.FixedSeed = seed; break; }
+            }
+            _game.Prepare();
+            _game.Bot = new Explorer();
+            _game.StartRun();
+            var seen = new HashSet<string>();
+            float next = 0f;
+            while (!_sim.Over && _sim.Span.Place == place)
+            {
+                string now = null;
+                if (_sim.InMud) now = "mud";
+                else if (_sim.BankTilt > 0.7f || _sim.BankTilt < -0.7f) now = "wall";
+                else if (_sim.Grounded && !_sim.OnRamp && _sim.H > 1.4f && place == PlaceKind.Town) now = "roof";
+                else foreach (var it in _sim.Course.Items)
+                {
+                    float d = it.S - it.HalfLength - _sim.S;
+                    if (d > 55f) break;
+                    if (it.Kind == ItemKind.Hill && d > 5f && d < 9f) now = "hill";
+                    else if (it.Kind == ItemKind.Hill && d < -it.HalfLength * 2f - 3f && d > -20f && !_sim.Grounded) now = "hill-air";
+                    else if (it.Kind == ItemKind.Deck && d > 8f && d < 14f) now = "roof-ahead";
+                    else if (it.Kind == ItemKind.LowBar && d > 6f && d < 9f) now = "bar";
+                    else if (it.Kind == ItemKind.Moving && d > 6f && d < 9f) now = "moving";
+                    else if (it.Kind == ItemKind.Bouncer && d < -1f && d > -7f) now = "bounce";
+                    else if (it.Kind == ItemKind.Block && it.Variant == 4 && d > 38f && d < 52f) now = "falling";
+                    if (now != null && !seen.Contains(now)) break;
+                }
+                if (now != null && seen.Add(now)) yield return Shot(_part + "-" + now);
+                else if (_sim.S > next) { next = _sim.S + 150f; yield return Shot(_part + "-at-" + (int)_sim.S); }
+                yield return null;
+            }
+            Log($"saw {string.Join(", ", seen)}; end {_sim.End}, hits {_sim.SmallHits}, coins {_sim.Coins}, {_sim.S:0} m");
             Application.Quit();
         }
 

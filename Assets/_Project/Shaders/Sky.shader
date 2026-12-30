@@ -1,9 +1,5 @@
 Shader "Slidventure/Sky"
 {
-    Properties
-    {
-        _Sun ("Sun", Color) = (1, 0.93, 0.75, 1)
-    }
     SubShader
     {
         Tags { "Queue"="Background" "RenderType"="Background" "PreviewType"="Skybox" }
@@ -14,8 +10,9 @@ Shader "Slidventure/Sky"
             #pragma vertex vert
             #pragma fragment frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            half4 _Sun, _SlideHaze, _SlideSkyTop, _SlideSkyMiddle;
+            half4 _SlideDisc, _SlideHaze, _SlideSkyTop, _SlideSkyMiddle;
             float4 _SlideSunDir;
+            half _SlideStars;
             struct Varyings { float4 pos : SV_POSITION; float3 dir : TEXCOORD0; };
             Varyings vert(float4 pos : POSITION)
             {
@@ -30,7 +27,14 @@ Shader "Slidventure/Sky"
                 half3 c = lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, smoothstep(-0.02, 0.22, d.y));
                 c = lerp(c, _SlideSkyTop.rgb, smoothstep(0.15, 0.75, d.y));
                 float s = saturate(dot(d, _SlideSunDir.xyz));
-                c += _Sun.rgb * (smoothstep(0.9975, 0.9985, s) + 0.35 * pow(s, 24));
+                c += _SlideDisc.rgb * (smoothstep(0.9975, 0.9985, s) + 0.35 * pow(s, 24));
+                if (_SlideStars > 0.01)
+                {
+                    // One star in some of the cells of a grid around the sky.
+                    float3 g = d * 46, cell = floor(g), at = frac(g) - 0.5;
+                    float pick = frac(sin(dot(cell, float3(12.99, 78.23, 37.72))) * 43758.5);
+                    c += _SlideStars * step(0.93, pick) * smoothstep(0.16, 0.04, length(at)) * smoothstep(0.08, 0.35, d.y) * (0.5 + 0.5 * frac(pick * 91));
+                }
                 return half4(c, 1);
             }
             ENDHLSL

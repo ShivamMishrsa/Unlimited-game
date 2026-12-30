@@ -48,7 +48,7 @@ namespace Slidventure.Game
         public void Follow(RunSimulation sim, TrackPath path, Vector3 riderFeet, float dt, bool waiting)
         {
             _intro = waiting ? 1f : Mathf.MoveTowards(_intro, 0f, dt / 0.9f);
-            _x = Mathf.Lerp(_x, sim.X * 0.9f, 1f - Mathf.Exp(-12f * dt));
+            _x = Mathf.Lerp(_x, sim.X * Mathf.Lerp(0.9f, 1f, Mathf.Abs(sim.BankTilt)), 1f - Mathf.Exp(-14f * dt));
             _air = Mathf.MoveTowards(_air, sim.Gliding ? 1f : 0f, dt * 1.6f);
             float air = Mathf.SmoothStep(0f, 1f, _air);
             // On the kite the camera goes up and down with the rider, level with the sail and low enough for the bridges.

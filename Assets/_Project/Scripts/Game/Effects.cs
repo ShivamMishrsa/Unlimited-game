@@ -54,19 +54,30 @@ namespace Slidventure.Game
             ps.Emit(p, 1);
         }
 
-        static readonly Color[] SprayColor = { new Color(1f, 1f, 1f, 0.9f), new Color(0.82f, 0.96f, 1f, 0.9f), new Color(0.93f, 0.74f, 0.5f, 0.75f) };
-        static readonly Color[] AirColor = { new Color(1f, 1f, 1f, 0.85f), new Color(1f, 0.98f, 0.7f, 0.5f), new Color(1f, 0.85f, 0.6f, 0.45f) };
-        int _place;
+        World _world = Worlds.All[0];
 
-        /// <summary>Snow in the mountains, pollen by the river, dust in the canyon.</summary>
+        /// <summary>What floats in the air: snow, dust, rain, embers and so on.</summary>
         public void SetPlace(Slidventure.Core.PlaceKind place)
         {
-            _place = (int)place;
-            var main = _snow.main; main.startColor = AirColor[_place];
-            var emission = _snow.emission; emission.rateOverTime = _place == 0 ? 110f : 45f;
+            var w = _world = Worlds.Of(place);
+            bool rain = w.AirKind == AirKind.Rain;
+            var main = _snow.main;
+            main.startColor = w.Air;
+            main.startLifetime = rain ? 0.8f : 3.2f;
+            main.startSize = rain ? new ParticleSystem.MinMaxCurve(0.03f, 0.05f) : w.AirKind == AirKind.Embers ? new ParticleSystem.MinMaxCurve(0.05f, 0.12f) : new ParticleSystem.MinMaxCurve(0.05f, 0.15f);
+            var emission = _snow.emission; emission.rateOverTime = w.AirRate;
+            var vel = _snow.velocityOverLifetime;
+            vel.x = w.AirKind == AirKind.Blown ? new ParticleSystem.MinMaxCurve(-9f, -5f) : new ParticleSystem.MinMaxCurve(-1.2f, 0.4f);
+            vel.y = rain ? new ParticleSystem.MinMaxCurve(-24f, -19f) : w.AirKind == AirKind.Embers ? new ParticleSystem.MinMaxCurve(0.6f, 2.6f) : w.AirKind == AirKind.Blown ? new ParticleSystem.MinMaxCurve(-1.4f, 0.4f) : new ParticleSystem.MinMaxCurve(-3.4f, -2.2f);
+            _embers = w.AirKind == AirKind.Embers;
+            var r = _snow.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = rain ? ParticleSystemRenderMode.Stretch : ParticleSystemRenderMode.Billboard;
+            r.lengthScale = 1f; r.velocityScale = 0.035f;
         }
 
-        public void Snowfall(Vector3 around) => _snow.transform.position = around + Vector3.up * 5f;
+        bool _embers;
+
+        public void Snowfall(Vector3 around) => _snow.transform.position = around + Vector3.up * (_embers ? 0.5f : 5f);
 
         public void Spray(Vector3 pos, Vector3 fwd, Vector3 side, Vector3 up, float speed, float sideSpeed, float dt)
         {
@@ -75,7 +86,7 @@ namespace Slidventure.Game
             {
                 float k = Random.value < 0.5f ? -1f : 1f;
                 Vector3 v = fwd * (speed * 0.45f) + up * Random.Range(1f, 2.6f) - side * (sideSpeed * 0.35f) + side * (k * 1.1f);
-                Emit(_spray, pos + side * (0.28f * k) - fwd * 0.45f, v, 0.7f, 0.17f, 0.5f, SprayColor[_place]);
+                Emit(_spray, pos + side * (0.28f * k) - fwd * 0.45f, v, 0.7f, 0.17f, 0.5f, _world.Spray);
             }
         }
 
@@ -85,13 +96,13 @@ namespace Slidventure.Game
             for (; _dangerDebt >= 1f; _dangerDebt -= 1f)
             {
                 float k = Random.Range(-1f, 1f);
-                Emit(_danger, pos + side * (k * radius * 0.8f), fwd * (speed * 0.7f) + Vector3.up * Random.Range(0.8f, 2.4f) + side * (k * 3f), 0.8f, 0.42f, 0.6f, SprayColor[_place]);
+                Emit(_danger, pos + side * (k * radius * 0.8f), fwd * (speed * 0.7f) + Vector3.up * Random.Range(0.8f, 2.4f) + side * (k * 3f), 0.8f, 0.42f, 0.6f, _world.Spray);
             }
         }
 
         public void Burst(Vector3 pos, Vector3 velocity, int count, float size)
         {
-            for (int i = 0; i < count; i++) Emit(_burst, pos, velocity + Vector3.up * Random.Range(1f, 5f), 3.6f, size, 0.8f, SprayColor[_place]);
+            for (int i = 0; i < count; i++) Emit(_burst, pos, velocity + Vector3.up * Random.Range(1f, 5f), 3.6f, size, 0.8f, _world.Spray);
         }
 
         public void Sparkle(Vector3 pos, Vector3 velocity, int count, Color color)

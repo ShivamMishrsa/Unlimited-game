@@ -7,7 +7,7 @@ namespace Slidventure.Game
     /// <summary>Shows obstacles, coins and orbs with reused objects.</summary>
     public sealed class ItemsView : MonoBehaviour
     {
-        sealed class View { public GameObject Go; public Transform T; public TrackItem Item; public int Model; public Quaternion Rot; public Vector3 Base; public float Roll, LastX; }
+        sealed class View { public GameObject Go; public Transform T; public TrackItem Item; public int Model; public Quaternion Rot; public Vector3 Base; public float Roll, LastX; public Transform Mark; public bool Falling; }
 
         readonly List<View> _live = new List<View>();
         readonly HashSet<TrackItem> _shown = new HashSet<TrackItem>();
@@ -17,7 +17,12 @@ namespace Slidventure.Game
         CourseGenerator _course;
         Material _material;
         Transform _best;
+        Mesh _target;
+        float _riderS;
         float _bestS;
+        /// <summary>Called when a falling rock reaches the ground.</summary>
+        public System.Action<Vector3> Landed;
+        const float FallFrom = 34f, FallAhead = 34f;
 
         public void Init(TrackPath path, CourseGenerator course, Material material)
         {
@@ -26,15 +31,16 @@ namespace Slidventure.Game
             foreach (PlaceKind place in System.Enum.GetValues(typeof(PlaceKind)))
                 foreach (ItemKind kind in System.Enum.GetValues(typeof(ItemKind)))
                     for (int kite = 0; kite < 2; kite++)
-                        for (int variant = 0; variant < 9; variant++)
+                        for (int variant = 0; variant < 8; variant++)
                         {
                             var it = new TrackItem { Kind = kind, Place = place, Ride = kite == 1 ? RideKind.Kite : RideKind.Sled, Variant = variant };
                             int key = Key(it);
-                            if (_meshes.ContainsKey(key) || (kite == 1 && place != PlaceKind.Canyon)) continue;
+                            if (_meshes.ContainsKey(key) || (kite == 1 && !Places.IsAir(place))) continue;
                             _meshes[key] = Make(it).ToMesh(kind + " " + place + " " + variant);
                             _free[key] = new Stack<View>();
                         }
 
+            _target = WorldModels.Target().ToMesh("Target");
             _best = NewObject("Best flag", Models.BestFlag().ToMesh("BestFlag")).transform;
         }
 
@@ -56,7 +62,7 @@ namespace Slidventure.Game
             _best.gameObject.SetActive(false);
         }
 
-        void Recycle(View v) { v.Go.SetActive(false); v.Item = null; _free[v.Model].Push(v); }
+        void Recycle(View v) { v.Go.SetActive(false); v.Item = null; v.Falling = false; if (v.Mark != null) v.Mark.gameObject.SetActive(false); _free[v.Model].Push(v); }
 
         /// <summary>Items with the same key look the same and can share objects.</summary>
         static int Key(TrackItem it)
@@ -69,44 +75,59 @@ namespace Slidventure.Game
                 case ItemKind.Bump: variant = air ? it.Variant % 2 : it.Variant == 4 ? 4 : it.Variant % 4; break;
                 case ItemKind.Rail: variant = it.Variant % 2; place = 0; air = false; break;
                 case ItemKind.Power: variant = it.Variant % Powers.Count; place = 0; air = false; break;
-                case ItemKind.Block: variant = it.Variant % 4; break;
-                case ItemKind.Moving: variant = air ? it.Variant % 2 : 0; if (!air) place = 0; break;
-                case ItemKind.Launch: variant = it.Variant; place = 0; air = false; break;
+                case ItemKind.Block: variant = !air && it.Variant == 4 ? 4 : it.Variant % 4; break;
+                case ItemKind.Deck: variant = it.Variant % 2; place = 0; air = false; break;
+                case ItemKind.Mud: case ItemKind.Bouncer: case ItemKind.Hoop: place = 0; air = false; break;
+                case ItemKind.Moving: variant = air ? it.Variant % 2 : 0; break;
+                case ItemKind.Launch: variant = it.Variant % 3; place = 0; air = false; break;
                 case ItemKind.Coin: variant = Mathf.Min(it.Variant, 1); place = 0; air = false; break;
-                case ItemKind.Ramp: case ItemKind.Gap: place = 0; air = false; break;
-                case ItemKind.Wall: air = true; place = 0; break;
+                case ItemKind.Ramp: variant = it.Variant % 2; place = 0; air = false; break;
+                case ItemKind.Gap: place = 0; air = false; break;
+                case ItemKind.Wall: air = true; break;
             }
             return ((int)it.Kind * 10 + place) * 2 * 10 + (air ? 10 : 0) + variant;
         }
 
         static LowPolyMesh Make(TrackItem it)
         {
-            bool air = it.Ride == RideKind.Kite, snow = it.Place == PlaceKind.Snow, river = it.Place == PlaceKind.River;
+            bool air = it.Ride == RideKind.Kite, snow = it.Place == PlaceKind.Snow;
+            var place = it.Place;
+            var set = PlaceModels.AirSet.Of(place);
             int v = it.Variant;
             switch (it.Kind)
             {
                 case ItemKind.Bump:
-                    return air ? PlaceModels.Bird(v % 2) : snow && v == 4 ? Models.IceHole() : snow ? Models.Bump(v % 4) : river ? PlaceModels.RiverBump(v % 4) : PlaceModels.CanyonBump(v % 4);
+                    if (air) return place == PlaceKind.City ? WorldModels.SmallDrone() : PlaceModels.Bird(v % 2);
+                    if (snow) return v == 4 ? Models.IceHole() : Models.Bump(v % 4);
+                    return place == PlaceKind.Canyon ? PlaceModels.CanyonBump(v % 4) : WorldModels.Bump(place, v % 4);
                 case ItemKind.Block:
-                    if (air) return PlaceModels.Spire(-40f, 13f, 0.88f, v % 4 + 1, true);
-                    if (river) return PlaceModels.RiverBlock(v % 4);
-                    if (!snow) return PlaceModels.CanyonBlock(v % 4);
-                    return v % 4 == 0 ? Models.PineTree() : v % 4 == 1 ? Models.Boulder() : v % 4 == 2 ? Models.Snowman() : Models.LogPile();
-                case ItemKind.LowBar: return air ? PlaceModels.Arch() : Models.LowBar(snow);
+                    if (air) return PlaceModels.Spire(-40f, 13f, 0.88f, v % 4 + 1, set);
+                    if (snow) return v % 4 == 0 ? Models.PineTree() : v % 4 == 1 ? Models.Boulder() : v % 4 == 2 ? Models.Snowman() : Models.LogPile();
+                    return place == PlaceKind.Canyon ? PlaceModels.CanyonBlock(v % 4) : WorldModels.Block(place, place == PlaceKind.Volcano ? v : v % 4);
+                case ItemKind.LowBar: return air ? PlaceModels.Arch(set) : WorldModels.LowBar(place);
                 case ItemKind.Rail: return Models.Rail(v % 2);
+                case ItemKind.Deck: return WorldModels.Deck(v % 2);
+                case ItemKind.Hill: return WorldModels.Hill(place);
+                case ItemKind.Mud: return WorldModels.SinkingSand();
+                case ItemKind.Bouncer: return WorldModels.BouncyCloud();
+                case ItemKind.Hoop: return WorldModels.WindHoop();
                 case ItemKind.Power: return PowerIcons.Pickup((PowerKind)(v % Powers.Count));
-                case ItemKind.Wall: return PlaceModels.Wall();
+                case ItemKind.Wall: return PlaceModels.Wall(set);
                 case ItemKind.Gap: return Models.GapFlags();
-                case ItemKind.Moving: return air ? PlaceModels.Balloon(v % 2) : Models.RollingLog();
-                case ItemKind.Ramp: return Models.Ramp(1.35f, Tuning.RampLength, Tuning.RampHeight);
-                case ItemKind.Launch: return PlaceModels.Launch((RideKind)(v / 3), (PlaceKind)(v % 3));
+                case ItemKind.Moving: return air ? place == PlaceKind.City ? WorldModels.HoloScreen(v % 2) : PlaceModels.Balloon(v % 2) : WorldModels.Roller(place);
+                case ItemKind.Ramp: return v == 1 ? Models.Ramp(Tuning.DeckHalfWidth, Tuning.RampLength, Tuning.DeckTop) : Models.Ramp(1.35f, Tuning.RampLength, Tuning.RampHeight);
+                case ItemKind.Launch: return PlaceModels.Launch((RideKind)(v % 3));
                 case ItemKind.Coin: return v > 0 ? Models.Gem() : Models.Coin();
-                default: return air ? PlaceModels.WindRing() : river ? PlaceModels.RiverOrb() : Models.Orb();
+                default: return air ? PlaceModels.WindRing() : place == PlaceKind.Jungle || place == PlaceKind.Town ? PlaceModels.RiverOrb() : Models.Orb();
             }
         }
 
+        /// <summary>The walls of the ice cave lift everything that lies on them.</summary>
+        float Bank(TrackItem it, float x) => it.Place == PlaceKind.IceCave && it.Ride == RideKind.Tube ? CourseGenerator.Bank(x, _course.BankAmount(it.S)) : 0f;
+
         public void Follow(float s, float time)
         {
+            _riderS = s;
             foreach (var it in _course.Items)
                 if (!it.Used && it.S > s - 20f && it.S < s + 170f && _shown.Add(it)) Show(it);
 
@@ -127,7 +148,7 @@ namespace Slidventure.Game
                 {
                     v.T.rotation = v.Rot * Quaternion.Euler(0, time * 170f + it.S * 14f, 0);
                     // Pulled by the magnet.
-                    if (it.X != v.LastX) { v.LastX = it.X; v.T.position = _path.At(it.S).Point(it.X, it.H); }
+                    if (it.X != v.LastX) { v.LastX = it.X; v.T.position = _path.At(it.S).Point(it.X, it.H + Bank(it, it.X)); }
                 }
                 else if (it.Kind == ItemKind.Power)
                 {
@@ -146,16 +167,18 @@ namespace Slidventure.Game
                     if (it.Ride == RideKind.Kite)
                     {
                         var air = _path.At(it.S);
-                        v.T.SetPositionAndRotation(air.Point(x, Mathf.Sin(time * 1.3f) * 0.25f), air.Rotation * Quaternion.Euler(0, time * 20f, (v.LastX - x) * 60f));
+                        v.T.SetPositionAndRotation(air.Point(x, Mathf.Sin(time * 1.3f) * 0.25f), air.Rotation * Quaternion.Euler(0, it.Place == PlaceKind.City ? 0f : time * 20f, (v.LastX - x) * 60f));
                         v.LastX = x;
                         continue;
                     }
                     v.Roll -= (x - v.LastX) / 0.64f * Mathf.Rad2Deg;
                     v.LastX = x;
                     var f = _path.At(it.S);
-                    v.T.SetPositionAndRotation(f.Point(x, 0.64f), f.Rotation * Quaternion.Euler(0, 0, v.Roll));
+                    v.T.SetPositionAndRotation(f.Point(x, 0.64f + Bank(it, x)), f.Rotation * Quaternion.Euler(0, 0, v.Roll));
                 }
             }
+
+            foreach (var v in _live) Animate(v, s, time);
 
             foreach (var v in _live)
                 if (v.Item.Kind == ItemKind.Bump && v.Item.Ride == RideKind.Kite)
@@ -172,6 +195,37 @@ namespace Slidventure.Game
                 _best.SetPositionAndRotation(f.Pos, f.Rotation);
             }
             if (_best.gameObject.activeSelf != showBest) _best.gameObject.SetActive(showBest);
+        }
+
+        /// <summary>Small movements of the special things in each world.</summary>
+        void Animate(View v, float s, float time)
+        {
+            var it = v.Item;
+            switch (it.Kind)
+            {
+                case ItemKind.Mud: v.T.rotation = v.Rot * Quaternion.Euler(0, -time * 60f, 0); break;
+                case ItemKind.Hoop: v.T.rotation = v.Rot * Quaternion.Euler(0, 0, time * 40f + it.S * 9f); break;
+                case ItemKind.Bouncer:
+                    float after = Mathf.Max(0f, s - it.S) / 9f, wobble = it.Passed && after < 1f ? Mathf.Sin(after * 22f) * (1f - after) * 0.4f : Mathf.Sin(time * 4f) * 0.05f;
+                    v.T.localScale = new Vector3(1f - wobble * 0.4f, 1f + wobble, 1f - wobble * 0.4f);
+                    break;
+                case ItemKind.LowBar:
+                    // Vines swing towards the rider and back; the hanging part stays at the same height.
+                    if (it.Place == PlaceKind.Jungle && it.Ride != RideKind.Kite) v.T.rotation = v.Rot * Quaternion.Euler(Mathf.Sin(time * 2.4f + it.S) * 7f, 0, 0);
+                    break;
+                case ItemKind.Block:
+                    if (!v.Falling) break;
+                    // It has landed long before the rider can reach it.
+                    float left = Mathf.Clamp01((it.S - s - FallAhead) / 26f);
+                    v.T.position = _path.At(it.S).Point(it.X, FallFrom * left);
+                    v.T.rotation = v.Rot * Quaternion.Euler(left * 300f, 0, left * 200f);
+                    v.Mark.localScale = Vector3.one * (1f + 0.12f * Mathf.Sin(time * 14f));
+                    if (left > 0f) break;
+                    v.Falling = false;
+                    v.Mark.gameObject.SetActive(false);
+                    Landed?.Invoke(v.T.position);
+                    break;
+            }
         }
 
         void Show(TrackItem it)
@@ -197,7 +251,20 @@ namespace Slidventure.Game
             if (it.Kind == ItemKind.Block && !air)
                 rot = Quaternion.LookRotation(Vector3.ProjectOnPlane(f.Fwd, Vector3.up)) * Quaternion.Euler(0, it.Variant == 2 && it.Place == PlaceKind.Snow ? 0f : it.S * 40f % 30f - 15f, 0);
             else if (it.Kind == ItemKind.Bump && !air) rot *= Quaternion.Euler(0, it.S * 57f % 360f, 0);
-            v.T.SetPositionAndRotation(f.Point(it.Kind == ItemKind.Gap ? 0f : it.X, h), rot);
+            if (it.Kind == ItemKind.LowBar && it.Place == PlaceKind.Jungle && !air) h += WorldModels.VineTop;
+            if (it.Kind == ItemKind.Hoop) h += 0.6f;
+            v.T.SetPositionAndRotation(f.Point(it.Kind == ItemKind.Gap ? 0f : it.X, h + Bank(it, it.X)), rot);
+            if (it.Kind == ItemKind.Block && it.Variant == 4 && !air)
+            {
+                v.Rot = rot;
+                v.Falling = it.S - _riderS > FallAhead + 5f;
+                if (v.Mark == null)
+                {
+                    v.Mark = NewObject("Target", _target).transform;
+                }
+                v.Mark.SetPositionAndRotation(f.Point(it.X, 0f), f.Rotation);
+                v.Mark.gameObject.SetActive(v.Falling);
+            }
             v.T.localScale = Vector3.one * (it.Kind == ItemKind.Block && it.Variant == 0 && it.Place == PlaceKind.Snow ? 1.08f : 1f);
             v.Go.SetActive(true);
             _live.Add(v);

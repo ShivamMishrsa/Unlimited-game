@@ -2,7 +2,15 @@ namespace Slidventure.Core
 {
     public enum RideKind { Sled, Tube, Kite }
 
-    public enum PlaceKind { Snow, River, Canyon }
+    /// <summary>The nine worlds: three for the sled, three for the tube, three for the kite.</summary>
+    public enum PlaceKind { Snow, Dunes, Volcano, Town, Jungle, IceCave, Canyon, Sky, City }
+
+    public static class Places
+    {
+        public const int Count = 9;
+        public static RideKind RideOf(PlaceKind place) => (RideKind)((int)place / 3);
+        public static bool IsAir(PlaceKind place) => RideOf(place) == RideKind.Kite;
+    }
 
     /// <summary>A stretch of track with one ride and one place. A new stretch always starts with a safe part.</summary>
     public sealed class Span
@@ -10,7 +18,7 @@ namespace Slidventure.Core
         public float Start, End;
         public RideKind Ride;
         public PlaceKind Place;
-        public bool NewPlace;       // false when the canyon only switches between gliding and sliding
+        public bool NewPlace;       // false when a kite world only switches between gliding and sliding
     }
 
     /// <summary>How one ride handles.</summary>

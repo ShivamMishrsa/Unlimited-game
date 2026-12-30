@@ -45,8 +45,6 @@ namespace Slidventure.Game
         RectTransform _menuCard;
         float _menuAge;
         public bool MenuOpen => _menu.activeSelf;
-        static readonly Color[] DangerIcon = { Color.white, new Color(0.3f, 0.8f, 0.95f), new Color(0.36f, 0.38f, 0.52f) };
-
         public void Init()
         {
             _font = Resources.Load<Font>("GameFont");
@@ -462,9 +460,9 @@ namespace Slidventure.Game
 
         static string EndText(RunSimulation sim)
         {
-            var place = sim.Span.Place;
-            if (sim.End == RunEnd.Caught) return place == PlaceKind.Snow ? "Snowballed!" : place == PlaceKind.River ? "Washed away!" : "Stormed!";
-            if (sim.End == RunEnd.Fell) return place == PlaceKind.Snow ? "Into the ice!" : place == PlaceKind.River ? "Over the falls!" : "Long way down!";
+            var world = Worlds.Of(sim.Span.Place);
+            if (sim.End == RunEnd.Caught) return world.Caught;
+            if (sim.End == RunEnd.Fell) return world.Fell;
             return "Wipeout!";
         }
 
@@ -501,14 +499,15 @@ namespace Slidventure.Game
             float w = Mathf.Lerp(20f, 520f, close);
             _dangerBall.anchoredPosition = new Vector2(w, 0);
             _dangerBall.localRotation = Quaternion.Euler(0, 0, -sim.S * 60f);
-            _dangerIconInner.color = DangerIcon[(int)sim.Span.Place];
+            _dangerIconInner.color = Worlds.Of(sim.Span.Place).Icon;
             _dangerFill.rectTransform.sizeDelta = new Vector2(Mathf.Max(32f, w), 32f);
             _dangerFill.color = Color.Lerp(new Color(0.45f, 0.82f, 1f), new Color(1f, 0.27f, 0.2f), Mathf.InverseLerp(0.4f, 0.8f, close));
 
             _frostFlash = Mathf.Max(0f, _frostFlash - Time.deltaTime * 2.2f);
             float near = riding ? sim.DangerCloseness : 0f;
+            var edge = Color.Lerp(Color.white, Worlds.Of(sim.Span.Place).Haze, sim.Span.Place == PlaceKind.Snow ? 0f : 0.6f);
             float slow = riding && sim.Has(PowerKind.SlowMotion) ? 1f : 0f;
-            _frost.color = slow > 0f && near < 0.2f ? new Color(0.1f, 0.65f, 0.75f, 0.55f) : new Color(1f, 1f, 1f, Mathf.Clamp01(_frostFlash * 0.75f + near * (0.62f + 0.12f * Mathf.Sin(Time.time * 9f))));
+            _frost.color = slow > 0f && near < 0.2f ? new Color(0.1f, 0.65f, 0.75f, 0.55f) : new Color(edge.r, edge.g, edge.b, Mathf.Clamp01(_frostFlash * 0.75f + near * (0.62f + 0.12f * Mathf.Sin(Time.time * 9f))));
         }
 
         void Update()

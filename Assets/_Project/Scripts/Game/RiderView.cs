@@ -222,7 +222,7 @@ namespace Slidventure.Game
             _ride = ride;
             _place = place;
             bool kite = ride == RideKind.Kite, tube = ride == RideKind.Tube;
-            var c = kite ? new Color(1f, 1f, 1f, 0.7f) : tube ? new Color(0.92f, 0.99f, 1f, 0.85f) : place == PlaceKind.Canyon ? new Color(0.62f, 0.38f, 0.2f, 0.55f) : new Color(0.47f, 0.64f, 0.88f, 0.75f);
+            var c = kite ? new Color(1f, 1f, 1f, 0.7f) : Worlds.Of(place).Trail;
             for (int i = 0; i < 2; i++)
             {
                 float k = i == 0 ? -1f : 1f;
@@ -330,9 +330,9 @@ namespace Slidventure.Game
             transform.SetPositionAndRotation(Feet, frame.Rotation);
 
             float blend = 1f - Mathf.Exp(-14f * dt);
-            _roll = Mathf.Lerp(_roll, -sim.SideSpeed * 2.9f, blend);
+            _roll = Mathf.Lerp(_roll, -sim.SideSpeed * 2.9f + sim.BankTilt * 36f, blend);
             _yaw = Mathf.Lerp(_yaw, sim.SideSpeed * 2.6f, blend);
-            float pitch = sim.Gliding ? Mathf.Clamp(-sim.VerticalSpeed * 3.4f, -28f, 32f) : sim.Grounded ? (sim.H > 0.05f ? -13f : 0f) : Mathf.Clamp(-sim.VerticalSpeed * 2.2f, -20f, 24f);
+            float pitch = sim.Gliding ? Mathf.Clamp(-sim.VerticalSpeed * 3.4f, -28f, 32f) : sim.Grounded ? (sim.H > 0.05f && sim.OnRamp ? -13f : 0f) : Mathf.Clamp(-sim.VerticalSpeed * 2.2f, -20f, 24f);
             _pitch = Mathf.Lerp(_pitch, pitch, blend);
             _tuck = Mathf.Lerp(_tuck, sim.Tucked ? 1f : 0f, 1f - Mathf.Exp(-22f * dt));
             _squash = Mathf.Lerp(_squash, 0f, 1f - Mathf.Exp(-9f * dt));

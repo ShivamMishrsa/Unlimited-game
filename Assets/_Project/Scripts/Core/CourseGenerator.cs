@@ -29,12 +29,38 @@ namespace Slidventure.Core
             return false;
         }
 
+        /// <summary>Wind tunnels between the sky islands, stored like the lakes.</summary>
+        public readonly List<Vector2> Winds = new List<Vector2>(4);
+
+        public bool IsWind(float s)
+        {
+            for (int i = 0; i < Winds.Count; i++) if (s > Winds[i].x && s < Winds[i].y) return true;
+            return false;
+        }
+
+        /// <summary>0 on flat ground, 1 where the walls of the ice cave can be ridden.</summary>
+        public float BankAmount(float s)
+        {
+            var span = SpanAt(s);
+            if (span.Place != PlaceKind.IceCave || span.Ride != RideKind.Tube) return 0f;
+            return Mathf.SmoothStep(0f, 1f, Mathf.Min((s - Mathf.Max(0f, span.Start) - 25f) / 20f, (span.End - 30f - s) / 20f));
+        }
+
+        /// <summary>Height of the curved cave wall. The drawn slope uses the same corners, so both always match.</summary>
+        public static float Bank(float x, float amount)
+        {
+            float ax = Mathf.Abs(x);
+            if (amount <= 0f || ax <= Tuning.BankFrom) return 0f;
+            float h = ax < Tuning.BankMid ? (ax - Tuning.BankFrom) / (Tuning.BankMid - Tuning.BankFrom) * Tuning.BankMidHeight : Tuning.BankMidHeight + (ax - Tuning.BankMid) * Tuning.BankSlope;
+            return h * amount;
+        }
+
         struct Plan { public RideKind Ride; public PlaceKind Place; public float Seconds; public bool NewPlace; }
 
         readonly Queue<Plan> _plans = new Queue<Plan>();
         System.Random _rng;
         Span _span;
-        PlaceKind _lastPlace;
+        readonly List<PlaceKind> _recent = new List<PlaceKind>(4);
         float _nextS, _safeX, _lastS, _nextPowerS;
         int _lastPower;
         int _rowsLeft, _rowsInSpan;
@@ -48,12 +74,14 @@ namespace Slidventure.Core
             Rows.Clear();
             Spans.Clear();
             Lakes.Clear();
+            Winds.Clear();
+            _recent.Clear();
             _lastPower = -1;
             _nextPowerS = Tuning.PowerFirst;
             _plans.Clear();
-            var place = first ?? (PlaceKind)_rng.Next(3);
-            // A run always starts on the ground, so the canyon begins with a short run-up.
-            if (place == PlaceKind.Canyon) _plans.Enqueue(new Plan { Ride = RideKind.Sled, Place = place, Seconds = 5f, NewPlace = true });
+            var place = first ?? (PlaceKind)_rng.Next(Places.Count);
+            // A run always starts on the ground, so a kite world begins with a short run-up.
+            if (Places.IsAir(place)) _plans.Enqueue(new Plan { Ride = RideKind.Sled, Place = place, Seconds = 5f, NewPlace = true });
             PlanPlace(place);
             _span = null;
             OpenSpan(-200f, 200f);
@@ -71,10 +99,11 @@ namespace Slidventure.Core
 
         void PlanPlace(PlaceKind place)
         {
-            _lastPlace = place;
-            if (place != PlaceKind.Canyon)
+            _recent.Add(place);
+            if (_recent.Count > 3) _recent.RemoveAt(0);
+            if (!Places.IsAir(place))
             {
-                _plans.Enqueue(new Plan { Ride = place == PlaceKind.River ? RideKind.Tube : RideKind.Sled, Place = place, Seconds = Tuning.PlaceSeconds, NewPlace = true });
+                _plans.Enqueue(new Plan { Ride = Places.RideOf(place), Place = place, Seconds = Tuning.PlaceSeconds, NewPlace = true });
                 return;
             }
             // Half gliding, half sliding. It ends with a glide that lands in the next place.
@@ -90,8 +119,12 @@ namespace Slidventure.Core
         {
             if (_plans.Count == 0)
             {
-                // Any place except the one the rider is leaving.
-                PlanPlace((PlaceKind)(((int)_lastPlace + 1 + _rng.Next(2)) % 3));
+                // Any world except the last few, so a run always feels new.
+                PlaceKind next;
+                do next = (PlaceKind)_rng.Next(Places.Count); while (_recent.Contains(next));
+                // From one kite world to another, the rider first lands and slides for a while.
+                if (Places.IsAir(next) && _span.Ride == RideKind.Kite) _plans.Enqueue(new Plan { Ride = RideKind.Sled, Place = next, Seconds = Tuning.MesaSeconds, NewPlace = true });
+                PlanPlace(next);
             }
             var p = _plans.Dequeue();
             float from = start + before;
@@ -128,6 +161,7 @@ namespace Slidventure.Core
             int n = 0;
             while (n < Rows.Count && Rows[n].S + Rows[n].HalfLength < s) n++;
             if (n > 0) Rows.RemoveRange(0, n);
+            while (Winds.Count > 0 && Winds[0].y < s - 60f) Winds.RemoveAt(0);
             while (Lakes.Count > 0 && Lakes[0].y < s - 60f) Lakes.RemoveAt(0);
             while (Spans.Count > 1 && Spans[0].End < s - 60f) Spans.RemoveAt(0);
         }
@@ -147,7 +181,7 @@ namespace Slidventure.Core
                 Rows.Add(new Row { Kind = RowKind.Launch, S = end - half, SafeX = _safeX, HalfLength = half });
             }
             OpenSpan(end, 0f);
-            if (launch) ramp.Variant = (int)_span.Ride * 3 + (int)_span.Place;   // the sign shows what comes next
+            if (launch) ramp.Variant = (int)_span.Ride;   // the sign shows what comes next
             float clear = v * 1.7f;
             if (launch && _span.Ride != RideKind.Kite)
             {
@@ -161,7 +195,7 @@ namespace Slidventure.Core
             }
             _lastS = end + clear * 0.6f;
             _nextS = end + clear;
-            _rowsLeft = 4;
+            _rowsLeft = _span.Place == PlaceKind.Sky && _span.Ride == RideKind.Kite ? 2 : 4;
         }
 
         void AddRow()
@@ -189,6 +223,19 @@ namespace Slidventure.Core
                     half = Mathf.Round(v * 0.42f / RailHalf) * RailHalf;
                     AddTunnel(s, half);
                     break;
+                case RowKind.Deck:
+                    half = Mathf.Round(v * 0.5f / RailHalf) * RailHalf;
+                    AddDeck(s, half);
+                    break;
+                case RowKind.Hill:
+                    half = Tuning.HillLength * 0.5f;
+                    Add(new TrackItem { Kind = ItemKind.Hill, S = s, HalfWidth = 20f, HalfLength = half, Top = Tuning.HillHeight });
+                    for (int i = 1; i <= 7; i++)
+                    {
+                        float t = i * 0.115f;
+                        AddCoin(s + half + v * t, _safeX, Tuning.HillHeight + Tuning.RampLaunch * t - 0.5f * Tuning.Gravity * t * t + 0.7f);
+                    }
+                    break;
                 case RowKind.Gap:
                     half = Mathf.Clamp(v * 0.32f, 4.5f, 10f) * 0.5f;
                     AddGap(s, half);
@@ -197,6 +244,11 @@ namespace Slidventure.Core
                     MoveSafeLine(reaction);
                     half = v * 0.25f;
                     AddGap(s, half);
+                    if (_span.Place == PlaceKind.Sky)
+                    {
+                        Add(new TrackItem { Kind = ItemKind.Bouncer, S = s - half - 1.6f, X = _safeX, HalfWidth = 1.6f, HalfLength = 0.9f });
+                        break;
+                    }
                     Add(new TrackItem
                     {
                         Kind = ItemKind.Ramp, S = s - half - 0.6f - Tuning.RampLength * 0.5f, X = _safeX,
@@ -213,7 +265,7 @@ namespace Slidventure.Core
             _rowsInSpan++;
             _lastKind = kind;
             _lastS = s + half;
-            bool aerial = kind == RowKind.Gap || kind == RowKind.RampGap;
+            bool aerial = kind == RowKind.Gap || kind == RowKind.RampGap || kind == RowKind.Hill;
             _nextS = s + half + v * (reaction + (aerial ? 0.6f : 0f));
         }
 
@@ -246,9 +298,30 @@ namespace Slidventure.Core
             for (int i = 0; i < 3; i++) AddCoin(s - half - 3f - i * 2.4f, middle, 0.55f);
         }
 
+        /// <summary>A row of roofs with a ramp in front and gems on top; the safe path is the street beside it.</summary>
+        void AddDeck(float s, float half)
+        {
+            float side = _safeX >= 0f ? 1f : -1f;
+            _safeX = side * Mathf.Clamp(Mathf.Abs(_safeX), 1.5f, 3.2f);
+            float middle = -side * 2.7f;
+            Add(new TrackItem { Kind = ItemKind.Ramp, Variant = 1, S = s - half - Tuning.RampLength * 0.5f, X = middle, HalfWidth = Tuning.DeckHalfWidth, HalfLength = Tuning.RampLength * 0.5f, Top = Tuning.DeckTop });
+            int n = Mathf.RoundToInt(half / RailHalf);
+            for (int i = 0; i < n; i++)
+                Add(new TrackItem { Kind = ItemKind.Deck, Variant = i % 2, S = s - half + RailHalf * (2 * i + 1), X = middle, HalfWidth = Tuning.DeckHalfWidth, HalfLength = RailHalf, Top = Tuning.DeckTop });
+            for (int i = 0; i < 6; i++)
+                Add(new TrackItem { Kind = ItemKind.Coin, Variant = 1, Coins = Tuning.GemCoins, S = s + half * (i / 2.5f - 1f) * 0.85f, X = middle, H = Tuning.DeckTop + 0.6f, HalfWidth = 0.55f, HalfLength = 0.5f });
+            for (int i = 0; i < 3; i++) AddCoin(s - half - Tuning.RampLength - 2f - i * 2.4f, middle, 0.55f);
+        }
+
         RowKind PickKind(bool kite)
         {
-            if (_span.Place == PlaceKind.Snow && _rowsInSpan > 2 && _lastKind != RowKind.Tunnel && Chance(0.13f)) return RowKind.Tunnel;
+            // Each world has its own special row.
+            RowKind? own = null;
+            if (_span.Place == PlaceKind.Snow) own = RowKind.Tunnel;
+            else if (_span.Place == PlaceKind.Town) own = RowKind.Deck;
+            else if (_span.Place == PlaceKind.Dunes || _span.Place == PlaceKind.Jungle) own = RowKind.Hill;
+            else if (_span.Place == PlaceKind.Sky && !kite) own = RowKind.RampGap;
+            if (own.HasValue && _rowsInSpan > (_span.Place == PlaceKind.Sky ? 1 : 2) && _lastKind != own.Value && Chance(_span.Place == PlaceKind.Sky ? 0.4f : 0.14f)) return own.Value;
             for (int attempt = 0; attempt < 8; attempt++)
             {
                 float r = (float)_rng.NextDouble();
@@ -294,6 +367,14 @@ namespace Slidventure.Core
                 if (Mathf.Abs(px - _safeX) < hw + Corridor) continue;
                 if (placed > 0 && !Chance(density)) continue;
                 placed++;
+                // Sinking sand lies flat between the bumps of the desert.
+                if (bump && !kite && _span.Place == PlaceKind.Dunes && Chance(0.5f))
+                {
+                    Add(new TrackItem { Kind = ItemKind.Mud, S = s, X = px, HalfWidth = 0.75f, HalfLength = 1.3f, Top = 0.3f });
+                    continue;
+                }
+                // Some rocks of the volcano fall from the sky while the rider comes closer.
+                bool falls = !bump && !kite && _span.Place == PlaceKind.Volcano && Chance(0.4f);
                 Add(new TrackItem
                 {
                     Kind = bump ? ItemKind.Bump : ItemKind.Block,
@@ -301,7 +382,7 @@ namespace Slidventure.Core
                     // In the air, small things float at the height of the rider and big ones reach all the way up.
                     Bottom = !kite ? 0f : bump ? 2.5f : -99f,
                     Top = kite ? (bump ? 4.1f : 99f) : bump ? 0.45f : 2.3f,
-                    Variant = _rng.Next(4)
+                    Variant = falls ? 4 : _rng.Next(4)
                 });
             }
         }
@@ -348,7 +429,7 @@ namespace Slidventure.Core
                     AddCoin(s + i * v * 0.095f, _safeX, Mathf.Lerp(turn, CoinHeight, Mathf.Clamp01(Mathf.Abs(i) / 2f - 1f)));
                 return;
             }
-            if (kind == RowKind.Tunnel || !Chance(0.75f)) return;
+            if (kind == RowKind.Tunnel || kind == RowKind.Deck || kind == RowKind.Hill || !Chance(0.75f)) return;
             // A line from the last clear path to this one.
             float from = Mathf.Max(_lastS + 5f, s - v * 0.75f), to = s + half * 0.5f;
             int n = Mathf.Clamp((int)((to - from) / 2.3f), 3, 9);
@@ -389,6 +470,19 @@ namespace Slidventure.Core
                 else if (i % 7 != 6) AddCoin(start + i * 2.6f, x, CoinHeight);
             }
             if (lake) AddLake(start, length);
+            if (_span.Place == PlaceKind.Sky && _span.Ride == RideKind.Kite)
+            {
+                Winds.Add(new Vector2(start, start + length - v * 0.3f));
+                for (int i = 0; i < 6; i++)
+                {
+                    float at = start + length * (i + 0.3f) / 6.5f, k = (at - start) / length;
+                    Add(new TrackItem { Kind = ItemKind.Hoop, S = at, X = Mathf.Clamp(_safeX + swing * (Mathf.Sin(phase + k * 5f) - Mathf.Sin(phase)), -3.8f, 3.8f), H = CoinHeight });
+                }
+            }
+            // Gems high on the walls of the ice cave, first on one side and then on the other.
+            if (_span.Place == PlaceKind.IceCave)
+                for (int i = 0; i < 8; i++)
+                    Add(new TrackItem { Kind = ItemKind.Coin, Variant = 1, Coins = Tuning.GemCoins, S = start + length * (0.12f + 0.1f * i), X = (i < 4 ? 1f : -1f) * (_safeX >= 0f ? 5.6f : -5.6f), H = 0.6f, HalfWidth = 0.55f, HalfLength = 0.5f });
             Rows.Add(new Row { Kind = RowKind.Calm, S = start + length * 0.5f, SafeX = _safeX, HalfLength = length * 0.5f });
             _lastS = start + length;
             _nextS = _lastS + v * 0.9f;

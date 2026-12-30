@@ -82,11 +82,16 @@ namespace Slidventure.Tests
         [Test]
         public void EveryObstacleTypeAppears()
         {
-            var course = new CourseGenerator();
-            course.Reset(3);
-            course.ExtendTo(9000f);
+            var seen = new System.Collections.Generic.HashSet<ItemKind>();
+            foreach (PlaceKind place in System.Enum.GetValues(typeof(PlaceKind)))
+            {
+                var course = new CourseGenerator();
+                course.Reset(3, place);
+                course.ExtendTo(9000f);
+                foreach (var it in course.Items) seen.Add(it.Kind);
+            }
             foreach (ItemKind kind in System.Enum.GetValues(typeof(ItemKind)))
-                Assert.IsTrue(course.Items.Any(i => i.Kind == kind), kind + " is missing");
+                Assert.IsTrue(seen.Contains(kind), kind + " is missing");
         }
 
         [Test]
@@ -371,50 +376,54 @@ namespace Slidventure.Tests
         [Test]
         public void EveryPlaceCanStartARunAndIsRideable()
         {
-            foreach (PlaceKind place in System.Enum.GetValues(typeof(PlaceKind)))
-                for (int seed = 0; seed < 40; seed++)
-                {
-                    var sim = NewRunIn(place, seed);
-                    var bot = new AutoRider { DoTricks = seed % 2 == 0 };
-                    Assert.AreEqual(place, sim.Span.Place);
-                    Assert.IsTrue(sim.Grounded);
-                    while (!sim.Over && sim.S < 2500f)
-                    {
-                        bot.Drive(sim);
-                        sim.Step(Dt);
-                        Assert.AreEqual(0, sim.SmallHits, $"{place} seed {seed}: hit at {sim.S:0} m on {sim.Ride}");
-                    }
-                    Assert.AreEqual(RunEnd.None, sim.End, $"{place} seed {seed}: ended at {sim.S:0} m on {sim.Ride}");
-                }
+            var problems = new ConcurrentQueue<string>();
+            Parallel.For(0, Places.Count * 40, Cores, n =>
+            {
+                var place = (PlaceKind)(n % Places.Count);
+                int seed = n / Places.Count;
+                var sim = NewRunIn(place, seed);
+                var bot = new AutoRider { DoTricks = seed % 2 == 0 };
+                if (sim.Span.Place != place || !sim.Grounded) problems.Enqueue($"{place} seed {seed}: wrong start");
+                while (!sim.Over && sim.SmallHits == 0 && sim.S < 2500f) { bot.Drive(sim); sim.Step(Dt); }
+                if (sim.SmallHits > 0) problems.Enqueue($"{place} seed {seed}: hit at {sim.S:0} m on {sim.Ride} in {sim.Span.Place}");
+                if (sim.Over) problems.Enqueue($"{place} seed {seed}: {sim.End} at {sim.S:0} m on {sim.Ride} in {sim.Span.Place}");
+            });
+            Assert.IsEmpty(problems, string.Join("; ", problems));
         }
 
         [Test]
-        public void PlacesNeverRepeatAndAllRidesAppear()
+        public void PlacesNeverRepeatSoonAndAllAppear()
         {
+            var all = new System.Collections.Generic.HashSet<PlaceKind>();
             for (int seed = 0; seed < 60; seed++)
             {
                 var course = new CourseGenerator();
                 course.Reset(seed);
                 course.ExtendTo(12000f);
                 PlaceKind? last = null;
+                var places = course.Spans.Where(s => s.NewPlace).Select(s => s.Place).ToArray();
+                for (int i = 0; i < places.Length; i++)
+                {
+                    all.Add(places[i]);
+                    for (int k = 1; k <= 3 && i >= k; k++) Assert.AreNotEqual(places[i - k], places[i], $"seed {seed}: {places[i]} came back too soon");
+                }
                 foreach (var span in course.Spans)
                 {
                     if (!span.NewPlace) { Assert.AreEqual(last, span.Place); continue; }
                     Assert.AreNotEqual(last, span.Place, "seed " + seed);
                     last = span.Place;
                 }
-                foreach (RideKind ride in System.Enum.GetValues(typeof(RideKind)))
-                    Assert.IsTrue(course.Spans.Any(s => s.Ride == ride), $"seed {seed} has no {ride}");
                 for (int i = 1; i < course.Spans.Count; i++) Assert.AreEqual(course.Spans[i - 1].End, course.Spans[i].Start);
             }
+            Assert.AreEqual(Places.Count, all.Count);
         }
 
         [Test]
         public void FirstPlaceIsRandom()
         {
             var seen = new System.Collections.Generic.HashSet<PlaceKind>();
-            for (int seed = 0; seed < 30; seed++) { var c = new CourseGenerator(); c.Reset(seed); seen.Add(c.Spans[0].Place); }
-            Assert.AreEqual(3, seen.Count);
+            for (int seed = 0; seed < 100; seed++) { var c = new CourseGenerator(); c.Reset(seed); seen.Add(c.Spans[0].Place); }
+            Assert.AreEqual(Places.Count, seen.Count);
         }
 
         [Test]
@@ -530,9 +539,9 @@ namespace Slidventure.Tests
                 for (int i = 0; i < 120; i++) { sim.Step(Dt); top = Mathf.Max(top, sim.X); }
                 return top - 2f;
             }
-            Assert.Greater(Overshoot(PlaceKind.River), Overshoot(PlaceKind.Snow) + 0.05f);
+            Assert.Greater(Overshoot(PlaceKind.Jungle), Overshoot(PlaceKind.Snow) + 0.05f);
 
-            var tube = NewRunIn(PlaceKind.River);
+            var tube = NewRunIn(PlaceKind.Jungle);
             tube.Course.Items.Clear();
             tube.TargetX = Tuning.HalfWidth;
             for (int i = 0; i < 150; i++) tube.Step(Dt);
@@ -542,7 +551,7 @@ namespace Slidventure.Tests
         [Test]
         public void TubeScrapeBouncesWithoutAPenalty()
         {
-            var sim = NewRunIn(PlaceKind.River);
+            var sim = NewRunIn(PlaceKind.Jungle);
             sim.Course.Items.Clear();
             sim.Course.Items.Add(Block(20f, 0.8f));
             Ride(sim, 40f);
@@ -589,7 +598,7 @@ namespace Slidventure.Tests
             {
                 float[] mySeconds = new float[3];
                 int[] myEnds = new int[3], myHits = new int[3];
-                var sim = NewRunIn((PlaceKind)(seed % 3), seed);
+                var sim = NewRunIn((PlaceKind)(seed % Places.Count), seed);
                 var rider = new SloppyRider(seed);
                 while (!sim.Over && sim.S < 4000f)
                 {
@@ -657,6 +666,164 @@ namespace Slidventure.Tests
             Assert.AreEqual(Vector3.Distance(a.Pos, b.Pos), Vector3.Distance(path.At(100f).Pos, path.At(140f).Pos), 0.01f);
             path.ExtendTo(900f);
             Assert.AreEqual(1f, Vector3.Distance(path.At(600f).Pos, path.At(601f).Pos), 0.02f);
+        }
+    }
+
+    /// <summary>What makes each of the other worlds special.</summary>
+    public class WorldTests
+    {
+        const float Dt = 1f / 60f;
+
+        static RunSimulation Empty(PlaceKind place, params TrackItem[] items)
+        {
+            var sim = new RunSimulation();
+            sim.Reset(1, 0, place);
+            sim.Course.Items.Clear();
+            sim.Course.Items.AddRange(items);
+            return sim;
+        }
+
+        static void Ride(RunSimulation sim, float toS) { while (!sim.Over && sim.S < toS) sim.Step(Dt); }
+        static int Count(RunSimulation sim, RunEventKind kind) => sim.Events.Count(e => e.Kind == kind);
+
+        [Test]
+        public void SpecialFeaturesStayInTheirOwnWorld()
+        {
+            var seen = new System.Collections.Generic.HashSet<ItemKind>();
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var c = new CourseGenerator();
+                c.Reset(seed);
+                c.ExtendTo(9000f);
+                foreach (var it in c.Items)
+                {
+                    seen.Add(it.Kind);
+                    if (it.Kind == ItemKind.Mud) Assert.AreEqual(PlaceKind.Dunes, it.Place);
+                    if (it.Kind == ItemKind.Deck) Assert.AreEqual(PlaceKind.Town, it.Place);
+                    if (it.Kind == ItemKind.Rail) Assert.AreEqual(PlaceKind.Snow, it.Place);
+                    if (it.Kind == ItemKind.Hoop || it.Kind == ItemKind.Bouncer) Assert.AreEqual(PlaceKind.Sky, it.Place);
+                    if (it.Kind == ItemKind.Hill) Assert.IsTrue(it.Place == PlaceKind.Dunes || it.Place == PlaceKind.Jungle);
+                    if (it.Kind == ItemKind.Block && it.Variant == 4) Assert.AreEqual(PlaceKind.Volcano, it.Place);
+                }
+                foreach (var w in c.Winds) { Assert.AreEqual(PlaceKind.Sky, c.SpanAt(w.x).Place); Assert.AreEqual(RideKind.Kite, c.SpanAt(w.y).Ride); }
+            }
+            foreach (var kind in new[] { ItemKind.Mud, ItemKind.Deck, ItemKind.Hill, ItemKind.Hoop, ItemKind.Bouncer }) Assert.IsTrue(seen.Contains(kind), kind + " never appears");
+        }
+
+        [Test]
+        public void SinkingSandSlowsButDoesNotCountAsAHit()
+        {
+            var sim = Empty(PlaceKind.Dunes, new TrackItem { Kind = ItemKind.Mud, S = 20f, HalfWidth = 0.75f, HalfLength = 1.3f, Top = 0.3f });
+            Ride(sim, 20f);
+            Assert.IsTrue(sim.InMud);
+            Assert.Less(sim.Speed, Tuning.SpeedAt(20f) * 0.7f);
+            Ride(sim, 26f);
+            Assert.IsFalse(sim.InMud);
+            Assert.AreEqual(0, sim.SmallHits);
+            Assert.AreEqual(1, Count(sim, RunEventKind.Mud));
+        }
+
+        [Test]
+        public void HillThrowsTheRiderIntoTheAir()
+        {
+            var sim = Empty(PlaceKind.Dunes, new TrackItem { Kind = ItemKind.Hill, S = 20f, HalfWidth = 20f, HalfLength = Tuning.HillLength * 0.5f, Top = Tuning.HillHeight });
+            float top = 0f;
+            while (sim.S < 45f) { sim.Step(Dt); top = Mathf.Max(top, sim.H); }
+            Assert.Greater(top, Tuning.HillHeight + 1.8f);
+            Assert.AreEqual(1, Count(sim, RunEventKind.RampLaunch));
+            Assert.IsFalse(sim.Over);
+        }
+
+        [Test]
+        public void RoofsCanBeRiddenAndHoldGems()
+        {
+            int found = 0;
+            for (int seed = 0; seed < 60; seed++)
+            {
+                var sim = new RunSimulation();
+                sim.Reset(seed, 0, PlaceKind.Town);
+                sim.Course.ExtendTo(700f);
+                var row = sim.Course.Rows.FirstOrDefault(r => r.Kind == RowKind.Deck);
+                if (row.HalfLength == 0f) continue;
+                found++;
+                var deck = sim.Course.Items.First(i => i.Kind == ItemKind.Deck);
+                float x = deck.X, first = row.S - row.HalfLength;
+                Assert.Greater(Mathf.Abs(x - row.SafeX), Tuning.DeckHalfWidth + CourseGenerator.Corridor, "safe path is too close to the roofs");
+                sim.Course.Items.RemoveAll(i => i.Kind != ItemKind.Deck && i.Kind != ItemKind.Ramp && i.Kind != ItemKind.Coin);
+                sim.Course.Items.RemoveAll(i => i.Kind == ItemKind.Ramp && Mathf.Abs(i.S - row.S) > row.HalfLength + 6f);
+                sim.TargetX = x;
+                Ride(sim, row.S);
+                Assert.AreEqual(Tuning.DeckTop, sim.H, 0.05f, $"seed {seed}: not on the roof");
+                Assert.IsTrue(sim.Grounded);
+                Ride(sim, row.S + row.HalfLength + 25f);
+                Assert.IsFalse(sim.Over);
+                Assert.AreEqual(0, sim.SmallHits);
+                Assert.GreaterOrEqual(sim.Coins, 6 * Tuning.GemCoins);
+            }
+            Assert.Greater(found, 20);
+        }
+
+        [Test]
+        public void ARoofIsAWallForWhoStaysDown()
+        {
+            var sim = Empty(PlaceKind.Town, new TrackItem { Kind = ItemKind.Deck, S = 20f, HalfWidth = Tuning.DeckHalfWidth, HalfLength = 1.5f, Top = Tuning.DeckTop });
+            Ride(sim, 40f);
+            Assert.AreEqual(RunEnd.Crashed, sim.End);
+        }
+
+        [Test]
+        public void IceCaveWallsCanBeRiddenAndHoldGems()
+        {
+            var sim = Empty(PlaceKind.IceCave);
+            sim.TargetX = 9f;
+            Ride(sim, 30f);
+            for (int i = 0; i < 120; i++) { sim.TargetX = 9f; sim.Step(Dt); }
+            Assert.Greater(sim.X, Tuning.HalfWidth + 0.8f);
+            Assert.Greater(sim.H, 1.2f);
+            Assert.IsTrue(sim.Grounded);
+            Assert.Greater(sim.BankTilt, 0.5f);
+            sim.TargetX = 0f;
+            for (int i = 0; i < 120; i++) sim.Step(Dt);
+            Assert.AreEqual(0f, sim.H, 0.01f);
+
+            int gems = 0;
+            for (int seed = 0; seed < 20; seed++)
+            {
+                var c = new CourseGenerator();
+                c.Reset(seed, PlaceKind.IceCave);
+                c.ExtendTo(500f);
+                gems += c.Items.Count(i => i.Coins == Tuning.GemCoins && Mathf.Abs(i.X) > Tuning.HalfWidth);
+            }
+            Assert.Greater(gems, 40);
+        }
+
+        [Test]
+        public void CloudsBounceOverTheHole()
+        {
+            var sim = Empty(PlaceKind.Snow,
+                new TrackItem { Kind = ItemKind.Bouncer, S = 15f, HalfWidth = 1.6f, HalfLength = 0.9f },
+                new TrackItem { Kind = ItemKind.Gap, S = 20f, HalfWidth = 20f, HalfLength = 3.4f });
+            Ride(sim, 40f);
+            Assert.IsFalse(sim.Over);
+            Assert.AreEqual(1, Count(sim, RunEventKind.RampLaunch));
+            Assert.IsTrue(sim.Grounded);
+        }
+
+        [Test]
+        public void WindTunnelsAreFast()
+        {
+            for (int seed = 0; seed < 40; seed++)
+            {
+                var sim = new RunSimulation();
+                sim.Reset(seed, 0, PlaceKind.Sky);
+                var bot = new AutoRider();
+                while (!sim.Over && !sim.InWind && sim.S < 900f) { bot.Drive(sim); sim.Step(Dt); }
+                if (!sim.InWind) continue;
+                for (int i = 0; i < 45; i++) { bot.Drive(sim); sim.Step(Dt); }
+                Assert.Greater(sim.Speed, Tuning.SpeedAt(sim.S) * 1.15f);
+                return;
+            }
+            Assert.Fail("no wind tunnel found");
         }
     }
 

@@ -5,7 +5,7 @@ namespace Slidventure.Core
 {
     public enum RunEnd { None, Crashed, Fell, Caught }
 
-    public enum RunEventKind { RideChanged, Rise, Bounce, Jump, Dive, Tuck, RampLaunch, Land, SmallHit, TrickStart, TrickDone, TrickFailed, NearMiss, Coin, Orb, PowerUp, PowerEnded, Smash, Rescue, MultiplierUp, NewBest, Ended }
+    public enum RunEventKind { RideChanged, Rise, Bounce, Jump, Dive, Tuck, RampLaunch, Land, SmallHit, TrickStart, TrickDone, TrickFailed, NearMiss, Coin, Orb, PowerUp, PowerEnded, Mud, Smash, Rescue, MultiplierUp, NewBest, Ended }
 
     public struct RunEvent
     {
@@ -50,6 +50,14 @@ namespace Slidventure.Core
         /// <summary>Just rescued, or landing after a power-up: nothing can hurt the rider.</summary>
         public bool Safe => _safe > 0f;
         public bool OnIce { get; private set; }
+        public bool InWind { get; private set; }
+        public bool InMud => _mud > 0f;
+        /// <summary>On something that leads upwards, not on a flat roof or a cave wall.</summary>
+        public bool OnRamp { get; private set; }
+        /// <summary>How steep the ground is sideways, for leaning; 0 except on the walls of the ice cave.</summary>
+        public float BankTilt { get; private set; }
+        /// <summary>How far the rider can steer from the middle here.</summary>
+        public float SideLimit => Tuning.HalfWidth + Tuning.BankExtra * _bank;
 
         // Danger
         public float DangerDistance { get; private set; }
@@ -65,14 +73,14 @@ namespace Slidventure.Core
         public RunEnd End { get; private set; }
         public bool Over => End != RunEnd.None;
 
-        public float TargetX { get => _targetX; set => _targetX = Mathf.Clamp(value, -Tuning.HalfWidth, Tuning.HalfWidth); }
+        public float TargetX { get => _targetX; set => _targetX = Mathf.Clamp(value, -SideLimit, SideLimit); }
 
         /// <summary>The height the kite flies to. It stays there until it is told to go somewhere else.</summary>
         public float TargetH { get => _targetH; set => SetHeight(value); }
 
         TrackItem _ramp;
         readonly float[] _power = new float[Powers.Count];
-        float _safe, _boost;
+        float _safe, _boost, _mud, _bank, _wind;
         bool _hole;
         float _targetH, _overGap;
         int _level;                 // 1 = high enough for a wall, -1 = low enough for an arch
@@ -89,7 +97,8 @@ namespace Slidventure.Core
             Span = Course.SpanAt(0f);
             _feel = RideFeel.Of(Span.Ride);
             System.Array.Clear(_power, 0, _power.Length);
-            HasShield = OnIce = _hole = false;
+            HasShield = OnIce = InWind = _hole = false;
+            _mud = _bank = _wind = BankTilt = 0f;
             _safe = 0f;
             _boost = TimeScale = 1f;
             _targetH = Tuning.KiteCruise;
@@ -203,11 +212,15 @@ namespace Slidventure.Core
             Time += dt;
             _grace = Mathf.Max(0f, _grace - dt);
             _stumble = Mathf.Max(0f, _stumble - dt / Tuning.StumbleRecover);
-            Speed = Tuning.SpeedAt(S) * Mathf.Lerp(1f, Tuning.StumbleSlow, _stumble) * _boost * (OnIce ? Tuning.IceSpeed : 1f);
+            Speed = Tuning.SpeedAt(S) * Mathf.Lerp(1f, Tuning.StumbleSlow, _stumble) * _boost * (OnIce ? Tuning.IceSpeed : 1f) * (_mud > 0f ? Tuning.MudSlow : 1f) * Mathf.Lerp(1f, Tuning.WindSpeed, _wind);
             float ds = Speed * dt;
             S += ds;
             if (S >= Span.End) EnterNextSpan();
 
+            _mud = Mathf.Max(0f, _mud - dt);
+            _bank = Course.BankAmount(S);
+            InWind = Gliding && Course.IsWind(S);
+            _wind = Mathf.MoveTowards(_wind, InWind ? 1f : 0f, dt * 2.5f);
             OnIce = Grounded && Course.IsIce(S);
             Steer(real);        // steering keeps its normal speed in slow motion, which is the point of it
             MoveVertically(dt);
@@ -225,8 +238,11 @@ namespace Slidventure.Core
             float want = Mathf.Clamp((_targetX - X) * (OnIce ? Tuning.IceGain : _feel.SteerGain), -max, max);
             SideSpeed = Mathf.Lerp(SideSpeed, want, 1f - Mathf.Exp(-(OnIce ? Tuning.IceSmooth : _feel.SteerSmooth) * dt));
             X += SideSpeed * dt;
-            if (Mathf.Abs(X) <= Tuning.HalfWidth) return;
-            X = Mathf.Clamp(X, -Tuning.HalfWidth, Tuning.HalfWidth);
+            float limit = SideLimit, edge = Mathf.Abs(X);
+            _targetX = Mathf.Clamp(_targetX, -limit, limit);
+            BankTilt = Grounded && _bank > 0f && edge > Tuning.BankFrom ? Mathf.Sign(X) * _bank * Mathf.InverseLerp(Tuning.BankFrom, Tuning.BankFrom + 0.8f, edge) : 0f;
+            if (edge <= limit) return;
+            X = Mathf.Clamp(X, -limit, limit);
             if (_feel.Bouncy && Mathf.Abs(SideSpeed) > 2f)
             {
                 SideSpeed *= -0.6f;
@@ -266,18 +282,27 @@ namespace Slidventure.Core
         /// <summary>Height of the surface under the rider; NaN over a gap.</summary>
         float GroundHeight()
         {
-            float ground = 0f;
+            float bank = CourseGenerator.Bank(X, _bank), ground = bank;
+            OnRamp = false;
             var items = Course.Items;
             for (int i = 0; i < items.Count; i++)
             {
                 var it = items[i];
                 if (it.S > S + 40f) break;
                 float along = S - (it.S - it.HalfLength);
-                if (along < 0f || along > it.HalfLength * 2f) continue;
+                float extra = it.Kind == ItemKind.Deck ? 0.05f : 0f;      // no hair-thin cracks between two roofs
+                if (along < -extra || along > it.HalfLength * 2f + extra) continue;
                 if (it.Kind == ItemKind.Gap && along > 0.3f && along < it.HalfLength * 2f - 0.3f) return float.NaN;
-                if ((it.Kind == ItemKind.Ramp || it.Kind == ItemKind.Launch) && Mathf.Abs(X - it.X) < it.HalfWidth + 0.2f)
+                if ((it.Kind == ItemKind.Ramp || it.Kind == ItemKind.Launch || it.Kind == ItemKind.Hill) && Mathf.Abs(X - it.X) < it.HalfWidth + 0.2f)
                 {
-                    ground = it.Top * along / (it.HalfLength * 2f);
+                    ground = Mathf.Max(ground, bank + it.Top * along / (it.HalfLength * 2f));
+                    OnRamp = true;
+                    _ramp = it;
+                }
+                // A roof carries only a rider who is already up there.
+                else if (it.Kind == ItemKind.Deck && !it.Smashed && H > it.Top - 0.5f && Mathf.Abs(X - it.X) < it.HalfWidth + 0.2f)
+                {
+                    ground = Mathf.Max(ground, it.Top);
                     _ramp = it;
                 }
             }
@@ -319,7 +344,7 @@ namespace Slidventure.Core
                     bool top = _ramp != null && S >= _ramp.S + _ramp.HalfLength;
                     Grounded = false;
                     _tuck = 0f;
-                    VerticalSpeed = !top ? 0f : _ramp.Kind == ItemKind.Launch ? Tuning.LaunchSpeed : Tuning.RampLaunch;
+                    VerticalSpeed = !top ? 0f : _ramp.Kind == ItemKind.Launch ? Tuning.LaunchSpeed : _ramp.Kind == ItemKind.Deck ? 5f : Tuning.RampLaunch;
                     if (top) Emit(RunEventKind.RampLaunch);
                 }
                 else if (hole)
@@ -384,20 +409,22 @@ namespace Slidventure.Core
         {
             var items = Course.Items;
             float height = Tucked ? Tuning.TuckHeight : Tuning.StandHeight;
+            // Height above the ground right here, which is not flat inside the ice cave.
+            float rise = H - CourseGenerator.Bank(X, _bank);
             bool giant = Has(PowerKind.Giant), pull = Has(PowerKind.Magnet) || Flying, untouchable = Flying || _safe > 0f || Has(PowerKind.Ghost);
             float halfWidth = Tuning.RiderHalfWidth + (giant ? Tuning.GiantReach : 0f), pulling = pull ? 1f - Mathf.Exp(-9f * dt) : 0f;
             for (int i = 0; i < items.Count; i++)
             {
                 var it = items[i];
                 if (it.S > S + 40f) break;
-                if (it.Used || it.Passed || it.Kind == ItemKind.Gap || it.Kind == ItemKind.Ramp || it.Kind == ItemKind.Launch) continue;
+                if (it.Used || it.Passed || it.Kind == ItemKind.Gap || it.Kind == ItemKind.Ramp || it.Kind == ItemKind.Launch || it.Kind == ItemKind.Hill || it.Kind == ItemKind.Hoop) continue;
 
                 float reach = it.HalfLength + Tuning.RiderHalfLength;
                 float ds = S - it.S;
                 if (pull && it.Kind == ItemKind.Coin && ds > -14f)
                 {
                     it.X = Mathf.Lerp(it.X, X, pulling);
-                    it.H = Mathf.Lerp(it.H, H + 0.75f, pulling);
+                    it.H = Mathf.Lerp(it.H, rise + 0.75f, pulling);
                 }
                 if (ds < -reach) continue;
                 float dx = X - it.XAt(Time);
@@ -406,7 +433,7 @@ namespace Slidventure.Core
                 if (ds > reach)
                 {
                     it.Passed = true;
-                    if ((it.Kind == ItemKind.Block || it.Kind == ItemKind.Moving) && overlap > -Tuning.NearMissGap && H < it.Top)
+                    if ((it.Kind == ItemKind.Block || it.Kind == ItemKind.Moving) && overlap > -Tuning.NearMissGap && rise < it.Top)
                     {
                         NearMisses++;
                         Emit(RunEventKind.NearMiss, AddPoints(Tuning.NearMissPoints), it);
@@ -418,7 +445,7 @@ namespace Slidventure.Core
                 if (it.Kind == ItemKind.Coin || it.Kind == ItemKind.Orb || it.Kind == ItemKind.Power)
                 {
                     float reachH = Gliding || giant ? 1.7f : it.Kind == ItemKind.Coin ? 1f : 1.4f;
-                    if (Mathf.Abs(H + height * 0.5f - it.H) > reachH) continue;
+                    if (Mathf.Abs(rise + height * 0.5f - it.H) > reachH) continue;
                     it.Used = true;
                     if (it.Kind == ItemKind.Coin) { Coins += it.Coins; Emit(RunEventKind.Coin, AddPoints(Tuning.CoinPoints * it.Coins), it); }
                     else if (it.Kind == ItemKind.Power) Give((PowerKind)it.Variant);
@@ -426,7 +453,24 @@ namespace Slidventure.Core
                     continue;
                 }
 
-                if (H >= it.Top || H + height <= it.Bottom) continue;
+                if (it.Kind == ItemKind.Bouncer)
+                {
+                    if (rise > 0.6f || Flying) continue;
+                    it.Passed = true;
+                    Grounded = false;
+                    _tuck = 0f;
+                    VerticalSpeed = Tuning.BounceSpeed;
+                    Emit(RunEventKind.RampLaunch, 0, it);
+                    continue;
+                }
+                if (rise >= it.Top - (it.Kind == ItemKind.Deck ? 0.3f : 0f) || rise + height <= it.Bottom) continue;
+                if (it.Kind == ItemKind.Mud)
+                {
+                    if (untouchable || giant) continue;
+                    if (_mud <= 0f) { if (!Has(PowerKind.Freeze)) _dangerGoal -= Tuning.MudDanger; Emit(RunEventKind.Mud, 0, it); }
+                    _mud = 0.12f;
+                    continue;
+                }
 
                 if (untouchable) { it.Passed = true; continue; }
                 if (giant) { Smash(it, Tuning.SmashPoints); continue; }
