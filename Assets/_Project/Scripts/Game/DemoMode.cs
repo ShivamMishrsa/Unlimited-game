@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Slidventure.Game
 {
     /// <summary>
-    /// Test builds only. "-demo snow|river|canyon|fail|danger|long|touch|hints-snow|hints-river|hints-canyon folder" plays by itself, saves screenshots and numbers, then quits.
+    /// Test builds only. "-demo snow|river|canyon|fail|danger|long|touch|powers|hints-snow|hints-river|hints-canyon folder" plays by itself, saves screenshots and numbers, then quits.
     /// The parts do not depend on each other, so they can run at the same time.
     /// </summary>
     public sealed class DemoMode : MonoBehaviour
@@ -37,8 +37,10 @@ namespace Slidventure.Game
             _game.FixedSeed = 5;
             // The title screen was already prepared with a random place; the first run replaces it.
             _game.FixedPlace = _part == "river" || _part == "hints-river" || _part == "danger" ? PlaceKind.River : _part == "canyon" || _part == "hints-canyon" ? PlaceKind.Canyon : PlaceKind.Snow;
+            if (_part.StartsWith("hints")) _game.FixedSeed = SeedWithEverything(_game.FixedPlace.Value);
             _game.Prepare();
             if (_part == "touch") { StartCoroutine(Touch()); return; }
+            if (_part == "powers") { StartCoroutine(AllPowers()); return; }
             if (_part.StartsWith("hints")) { StartCoroutine(Hints()); return; }
             if (_part == "danger") { StartCoroutine(Dangers()); return; }
             bool ride = _part != "long" && _part != "fail";
@@ -168,9 +170,35 @@ namespace Slidventure.Game
             yield return new WaitForSeconds(0.4f);
             Log("pause stops the ride: " + (_sim.S == at));
             yield return Shot("08-paused-wide");
+            var beside = new Vector2(0.05f, 0.08f);
+            yield return Stroke(beside, beside, 0.05f);
+            Log("tapping beside a button changes nothing: " + (_game.StateName == "Paused"));
+            bool music = Settings.Music;
+            yield return TapOn("Music");
+            Log("music switch works: " + (Settings.Music != music));
+            yield return TapOn("Music");
+            yield return TapOn("Continue");
+            yield return new WaitForSeconds(0.7f);
+            yield return Shot("08-count-wide");
+            Log("counts down first: " + (_sim.S == at));
+            yield return new WaitForSeconds(1.2f);
+            Log("then the ride goes on: " + (_sim.S > at && _game.StateName == "Riding"));
+
+            float x = _sim.TargetX;
+            yield return TapOn("pause");
+            Log("pause button works and does not steer: " + (_game.StateName == "Paused" && _sim.TargetX == x));
+            yield return TapOn("Home");
+            yield return new WaitForSeconds(0.5f);
+            Log("home button works: " + (_game.StateName == "Title"));
+            yield return TapOn("gear");
+            yield return Shot("08-settings-wide");
             yield return Stroke(low, low, 0.05f);
-            yield return new WaitForSeconds(0.2f);
-            Log("tap continues the ride: " + (_sim.S > at));
+            Log("settings stay open and the game does not start: " + (_game.StateName == "Title"));
+            yield return TapOn("Done");
+            yield return Stroke(low, low, 0.05f);
+            yield return new WaitForSeconds(0.3f);
+            Log("starts again after settings: " + (_game.StateName == "Riding") + ", sounds played " + _game.SoundsPlayed);
+            _sim.Course.Items.Clear();
 
             yield return Stroke(low + new Vector2(0f, 0.2f), low, 0.1f);
             Log("swipe down tucks: " + _sim.Tucked);
@@ -182,6 +210,83 @@ namespace Slidventure.Game
             yield return Stroke(low, low, 0.05f);
             Log("tap rides again: " + (!_sim.Over && _sim.S < 20f));
             Application.Quit();
+        }
+
+        /// <summary>Finds a visible button by name and taps the middle of it.</summary>
+        IEnumerator TapOn(string label)
+        {
+            yield return null;
+            foreach (var r in FindObjectsByType<RectTransform>(FindObjectsSortMode.None))
+                if (r.name == label && r.gameObject.activeInHierarchy)
+                {
+                    Vector2 at = r.TransformPoint(r.rect.center);
+                    at = new Vector2(at.x / Screen.width, at.y / Screen.height);
+                    yield return Stroke(at, at, 0.05f);
+                    yield break;
+                }
+            Log("BUTTON NOT FOUND: " + label);
+        }
+
+        /// <summary>Every power-up, a frozen lake and a tunnel, each seen once.</summary>
+        IEnumerator AllPowers()
+        {
+            _game.Bot = new AutoRider();
+            _game.StartRun();
+            while (_sim.S < 70f) yield return null;
+            foreach (PowerKind kind in Enum.GetValues(typeof(PowerKind)))
+            {
+                _sim.Give(kind);
+                yield return new WaitForSeconds(1.3f);
+                if (kind == PowerKind.Freeze) { PutBump(); yield return new WaitForSeconds(0.5f); PutBump(); yield return new WaitForSeconds(0.7f); }
+                yield return Shot("50-" + kind);
+                while (kind != PowerKind.Shield && _sim.PowerLeft(kind) > 0.5f) { Time.timeScale = 3f; yield return null; }
+                Time.timeScale = 1f;
+                if (_sim.Over) break;
+            }
+            bool lake = false, tunnel = false, pickup = false, big = false;
+            Time.timeScale = 2f;
+            while (!_sim.Over && _sim.S < 6000f && !(lake && tunnel && pickup && big))
+            {
+                if (!lake && _sim.OnIce && _sim.Course.IsIce(_sim.S - 12f)) { lake = true; yield return Shot("51-lake"); }
+                foreach (var it in _sim.Course.Items)
+                {
+                    float d = it.S - _sim.S;
+                    if (!pickup && it.Kind == ItemKind.Power && d > 5f && d < 8f) { pickup = true; yield return Shot("51-pickup"); break; }
+                    if (!tunnel && it.Kind == ItemKind.Rail && d > 7f && d < 9f) { tunnel = true; yield return Shot("51-tunnel"); break; }
+                }
+                if (!big && _sim.S > 1500f && _sim.Span.Place == PlaceKind.Snow && !_sim.Flying)
+                {
+                    big = true;
+                    PutBump(); yield return new WaitForSeconds(1.6f); PutBump(); yield return new WaitForSeconds(1.4f);
+                    yield return Shot("51-big-snowball");
+                }
+                yield return null;
+            }
+            Log($"powers: end {_sim.End}, {_sim.S:0} m, lake {lake}, tunnel {tunnel}, pickup {pickup}, big snowball {big}, quality level {_game.QualityLevel}, sounds {_game.SoundsPlayed}");
+            Application.Quit();
+        }
+
+        /// <summary>A course whose first ride needs every gesture, so no hint goes untested.</summary>
+        static int SeedWithEverything(PlaceKind place)
+        {
+            var course = new CourseGenerator();
+            var ride = place == PlaceKind.Snow ? RideKind.Sled : place == PlaceKind.River ? RideKind.Tube : RideKind.Kite;
+            for (int seed = 1; seed < 5000; seed++)
+            {
+                course.Reset(seed, place);
+                course.ExtendTo(500f);
+                bool up = false, down = false, jump = ride == RideKind.Kite;      // the kite can do a trick after any rise
+                foreach (var row in course.Rows)
+                {
+                    var span = course.SpanAt(row.S);
+                    if (span.Ride != ride) { if (up || down) break; continue; }
+                    up |= row.Kind == RowKind.Gap || row.Kind == RowKind.Wall;
+                    down |= row.Kind == RowKind.LowBar;
+                    jump |= row.Kind == RowKind.RampGap;
+                }
+                if (up && down && jump) return seed;
+            }
+            return 1;
         }
 
         /// <summary>A first-time player who only copies the hints, and afterwards remembers what they taught.</summary>
