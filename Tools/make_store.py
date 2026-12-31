@@ -23,12 +23,12 @@ WIDE = "wide-2"
 SCREENS = [
     ("Outrun the avalanche!", "snow", 262, (74, 150, 232)),
     ("Survive the sandstorm!", "storm-dunes", 84, (206, 128, 52)),
-    ("Glide the cliffs", "canyon", 4, (204, 104, 60)),
-    ("Float the rivers", "jungle", 102, (40, 140, 96)),
-    ("Escape the lava", "volcano", 252, (196, 72, 44)),
+    ("Ride a rocket sled!", "snow", 125, (222, 84, 66)),
+    ("Float on a duck!", "jungle", 102, (40, 140, 96)),
+    ("Ride a dragon sled!", "volcano", 150, (196, 72, 44)),
     ("Beat the flood storm!", "storm-town", 75, (64, 104, 150)),
-    ("Flip in the air", "icecave", 226, (52, 92, 190)),
-    ("Fly the neon city", "city", 4, (92, 60, 170)),
+    ("Ride a shark!", "icecave", 45, (52, 92, 190)),
+    ("Get dragon wings!", "city", 4, (92, 60, 170)),
 ]
 # World ("storm-" before it: its storm), first picture, how many.
 FILMS = {
@@ -37,7 +37,7 @@ FILMS = {
     "rides": [("snow", 60, 120), ("jungle", 80, 120), ("canyon", 0, 60), ("city", 0, 60)],
     "storms": [("storm-dunes", 75, 75), ("storm-town", 65, 75), ("storm-volcano", 225, 75), ("storm-jungle", 70, 60), ("storm-canyon", 180, 75)],
 }
-LINES = {"worlds": "9 worlds. No finish line.", "danger": "Something is right behind you!", "rides": "Slide. Float. Fly.", "storms": "Every world has its storm!"}
+LINES = {"worlds": "9 worlds. 10 special rides.", "danger": "Something is right behind you!", "rides": "Slide. Float. Fly.", "storms": "Every world has its storm!"}
 
 
 def text(img, words, centre, size, fill=WHITE, tilt=0, widest=None):

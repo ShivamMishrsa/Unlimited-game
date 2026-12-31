@@ -26,6 +26,10 @@ namespace Slidventure.Game
             var me = SaveData.Now;
             me.Owned = 255;
             me.Choose((CharacterKind)((int)place % Characters.Count));
+            // And one of the special rides: rocket, race and dragon sled, donut, duck and shark, eagle, paper plane and dragon wings.
+            int[] looks = { 8, 5, 7, 6, 5, 7, 5, 6, 7 };
+            me.SkinsOwned = new[] { ~0, ~0, ~0 };
+            me.ChooseSkin(Places.RideOf(place), looks[(int)place]);
             string folder = Path.Combine(_folder, _part);
             Directory.CreateDirectory(folder);
             var sounds = new StringBuilder();
