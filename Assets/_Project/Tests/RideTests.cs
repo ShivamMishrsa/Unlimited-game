@@ -1108,7 +1108,7 @@ namespace Slidventure.Tests
             float t = 0f;
             var g = new GestureReader();
             Assert.AreEqual(Gesture.None, Move(g, new Vector2(300, 500), new Vector2(600, 520), 0.3f, ref t, out float drag));
-            Assert.AreEqual(0.3f, drag, 0.01f);
+            Assert.AreEqual(0.3f - GestureReader.Slack, drag, 0.001f);
             Assert.AreEqual(Gesture.None, g.Update(false, Vector2.zero, t, W));
         }
 
@@ -1139,8 +1139,8 @@ namespace Slidventure.Tests
                 g.Update(true, new Vector2(500 + i * 5, 500 + i * 8), i / 60f, W);
                 total += g.Move;
             }
-            Assert.AreEqual(0.15f, total.x, 0.001f);
-            Assert.AreEqual(0.24f, total.y, 0.001f);
+            Assert.AreEqual(0.15f - GestureReader.Slack, total.x, 0.001f);
+            Assert.AreEqual(0.24f - GestureReader.Slack, total.y, 0.001f);
         }
 
         [Test]
@@ -1150,6 +1150,18 @@ namespace Slidventure.Tests
             var g = new GestureReader();
             Move(g, new Vector2(500, 500), new Vector2(500, 750), 0.12f, ref t, out _);
             Assert.AreEqual(Gesture.None, Move(g, new Vector2(500, 750), new Vector2(500, 640), 0.2f, ref t, out _));
+        }
+
+        [Test]
+        public void AShakingFingerDoesNotSteer()
+        {
+            var g = new GestureReader();
+            for (int i = 0; i < 120; i++)
+            {
+                g.Update(true, new Vector2(500 + ((i + 1) % 3 - 1) * 9, 500 + (i % 2) * 9), i / 60f, W);
+                Assert.AreEqual(Vector2.zero, g.Move);
+                Assert.AreEqual(0f, g.Drag);
+            }
         }
 
         [Test]

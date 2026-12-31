@@ -8,9 +8,9 @@ namespace Slidventure.Game
     public sealed class PlayerInput
     {
         // Dragging across this part of the screen crosses the whole slope.
-        const float FullSlopeDrag = 0.42f;
+        const float FullSlopeDrag = 0.6f;
         // Dragging this far up or down takes the kite from its lowest to its highest point.
-        const float FullHeightDrag = 0.32f;
+        const float FullHeightDrag = 0.42f;
 
         readonly GestureReader _gestures = new GestureReader();
 

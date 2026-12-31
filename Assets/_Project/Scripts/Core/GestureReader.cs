@@ -16,6 +16,7 @@ namespace Slidventure.Core
         const float SwipeWindow = 0.2f;       // seconds
         const float TapDistance = 0.04f;
         const float TapTime = 0.22f;
+        public const float Slack = 0.01f;     // steering follows the finger on a short rope, so a shaking finger changes nothing
 
         /// <summary>Sideways finger movement since the last frame, as a part of the screen width.</summary>
         public float Drag { get; private set; }
@@ -24,7 +25,7 @@ namespace Slidventure.Core
         public Vector2 Move { get; private set; }
 
         bool _down, _swiped, _moved;
-        Vector2 _start, _last;
+        Vector2 _start, _last, _steer;
         float _startTime, _swipeTime = -9f, _swipeWay;
         readonly System.Collections.Generic.Queue<Vector3> _trail = new System.Collections.Generic.Queue<Vector3>();
 
@@ -38,7 +39,7 @@ namespace Slidventure.Core
             {
                 _down = true;
                 _swiped = _moved = false;
-                _start = _last = pos;
+                _start = _last = _steer = pos;
                 _startTime = time;
                 _swipeTime = -9f;      // lifting the finger makes the next swipe a new one
                 _trail.Clear();
@@ -54,7 +55,7 @@ namespace Slidventure.Core
 
             Vector2 step = (pos - _last) / screenWidth;
             _last = pos;
-            Move = step;
+            Move = new Vector2(Follow(ref _steer.x, pos.x, screenWidth), Follow(ref _steer.y, pos.y, screenWidth));
             if (((pos - _start) / screenWidth).magnitude > TapDistance) _moved = true;
 
             // Compare with where the finger was a moment ago; only quick movement is a swipe.
@@ -75,8 +76,17 @@ namespace Slidventure.Core
             }
 
             // Mostly vertical movement is a swipe in progress and must not nudge the steering.
-            if (Mathf.Abs(step.x) > Mathf.Abs(step.y) * 0.6f) Drag = step.x;
+            if (Mathf.Abs(step.x) > Mathf.Abs(step.y) * 0.6f) Drag = Move.x;
             return Gesture.None;
+        }
+
+        static float Follow(ref float at, float finger, float screenWidth)
+        {
+            float away = finger - at, slack = Slack * screenWidth;
+            if (Mathf.Abs(away) <= slack) return 0f;
+            float step = away - Mathf.Sign(away) * slack;
+            at += step;
+            return step / screenWidth;
         }
     }
 }
