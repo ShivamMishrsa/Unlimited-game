@@ -14,6 +14,7 @@ namespace Slidventure.Core
         const float ReturnDistance = 0.16f;    // straight after a swipe, the other way needs a clear new swipe
         const float ReturnTime = 0.6f;
         const float SwipeWindow = 0.2f;       // seconds
+        const float FlickDistance = 0.055f, FlickWindow = 0.09f;   // a quick flick needs less, also while steering
         const float TapDistance = 0.04f;
         const float TapTime = 0.22f;
         const float DoubleTime = 0.32f;       // from lifting the finger to lifting it again
@@ -32,6 +33,17 @@ namespace Slidventure.Core
         readonly System.Collections.Generic.Queue<Vector3> _trail = new System.Collections.Generic.Queue<Vector3>();
 
         public void Reset() { _down = false; Drag = 0f; Move = Vector2.zero; _tapTime = -9f; }
+
+        /// <summary>Another finger takes over: it steers from where it is, without a jump, a tap or a swipe.</summary>
+        public void Take(Vector2 pos, float time)
+        {
+            Lift();
+            Update(true, pos, time, 1f);
+            _moved = true;
+        }
+
+        /// <summary>The finger no longer counts, without having tapped.</summary>
+        public void Lift() { _down = false; Drag = 0f; Move = Vector2.zero; }
 
         public Gesture Update(bool pressed, Vector2 pos, float time, float screenWidth)
         {
@@ -67,14 +79,16 @@ namespace Slidventure.Core
             // Compare with where the finger was a moment ago; only quick movement is a swipe.
             _trail.Enqueue(new Vector3(pos.x, pos.y, time));
             while (_trail.Count > 1 && time - _trail.Peek().z > SwipeWindow) _trail.Dequeue();
-            Vector2 move = (pos - (Vector2)_trail.Peek()) / screenWidth;
+            Vector2 move = (pos - (Vector2)_trail.Peek()) / screenWidth, flick = move;
+            foreach (var p in _trail) if (time - p.z <= FlickWindow) { flick = (pos - (Vector2)p) / screenWidth; break; }
             if (_swiped)
             {
                 // The finger has to settle before a second swipe, so pulling it back does nothing.
                 if (Mathf.Abs(move.y) < SwipeDistance * 0.25f) _swiped = false;
             }
-            else if (Mathf.Abs(move.y) > (time - _swipeTime < ReturnTime && move.y * _swipeWay < 0f ? ReturnDistance : SwipeDistance) && Mathf.Abs(move.y) > Mathf.Abs(move.x) * 1.2f)
+            else if (IsSwipe(move, SwipeDistance, time) || IsSwipe(flick, FlickDistance, time))
             {
+                if (!IsSwipe(move, SwipeDistance, time)) move = flick;
                 _swiped = true;
                 _tapTime = -9f;
                 _swipeTime = time;
@@ -83,8 +97,15 @@ namespace Slidventure.Core
             }
 
             // Mostly vertical movement is a swipe in progress and must not nudge the steering.
-            if (Mathf.Abs(step.x) > Mathf.Abs(step.y) * 0.6f) Drag = Move.x;
+            bool rising = Mathf.Abs(flick.y) > FlickDistance * 0.4f && Mathf.Abs(flick.y) > Mathf.Abs(flick.x) * 1.2f;
+            if (!rising && Mathf.Abs(step.x) > Mathf.Abs(step.y) * 0.6f) Drag = Move.x;
             return Gesture.None;
+        }
+
+        bool IsSwipe(Vector2 move, float distance, float time)
+        {
+            if (time - _swipeTime < ReturnTime && move.y * _swipeWay < 0f) distance = ReturnDistance;
+            return Mathf.Abs(move.y) > distance && Mathf.Abs(move.y) > Mathf.Abs(move.x) * 1.2f;
         }
 
         static float Follow(ref float at, float finger, float screenWidth)

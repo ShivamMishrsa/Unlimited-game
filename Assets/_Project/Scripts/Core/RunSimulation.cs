@@ -113,7 +113,7 @@ namespace Slidventure.Core
         float _targetH, _overGap;
         int _level;                 // 1 = high enough for a wall, -1 = low enough for an arch
         RideFeel _feel;
-        float _targetX, _jumpBuffer, _tuck, _trick, _stumble, _grace, _clean, _dangerGoal, _dangerMax;
+        float _targetX, _jumpBuffer, _tuck, _trick, _stumble, _grace, _scrape, _clean, _dangerGoal, _dangerMax;
         double _score;
         int _oldBest;
         bool _bestAnnounced, _tuckOnLand, _glideTrick, _revived;
@@ -151,7 +151,7 @@ namespace Slidventure.Core
             _score = 0;
             _oldBest = bestScore;
             _bestAnnounced = _tuckOnLand = false;
-            _targetX = _tuck = _stumble = _grace = _clean = 0f;
+            _targetX = _tuck = _stumble = _grace = _scrape = _clean = 0f;
             _jumpBuffer = -1f;
             _trick = -1f;
             _ramp = null;
@@ -244,8 +244,16 @@ namespace Slidventure.Core
                 if (!_glideTrick || S > Span.End - Speed * (Tuning.TrickTime + 0.1f)) return;
                 _glideTrick = false;
             }
+            // Too close to the ground: the tap does nothing, instead of ending in a fall.
+            else if (!Flying && !Floating && SecondsToLand() < Tuning.TrickTime * Tuning.TrickEnough + 0.03f) return;
             _trick = 0f;
             Emit(RunEventKind.TrickStart);
+        }
+
+        float SecondsToLand()
+        {
+            float h = Mathf.Max(0f, H - (float.IsNaN(GroundBelow) ? 0f : GroundBelow));
+            return (VerticalSpeed + Mathf.Sqrt(VerticalSpeed * VerticalSpeed + 2f * Tuning.Gravity * h)) / Tuning.Gravity;
         }
 
         /// <summary>Goes on from the place of the crash. For a moment nothing can hurt, so the obstacle is passed.</summary>
@@ -313,6 +321,7 @@ namespace Slidventure.Core
             Time += dt;
             if (!IsBig(CharacterKind.Yuki)) MoveTime += dt;
             _grace = Mathf.Max(0f, _grace - dt);
+            _scrape = Mathf.Max(0f, _scrape - dt);
             _stumble = Mathf.Max(0f, _stumble - dt / Tuning.StumbleRecover);
             Speed = Tuning.SpeedAt(S) * Mathf.Lerp(1f, Tuning.StumbleSlow, _stumble) * _boost * (OnIce ? Tuning.IceSpeed : 1f) * (_mud > 0f ? Tuning.MudSlow : 1f) * Mathf.Lerp(1f, Tuning.WindSpeed, _wind) * Weather.SpeedScale;
             float ds = Speed * dt;
@@ -340,12 +349,12 @@ namespace Slidventure.Core
         {
             float max = _feel.SteerSpeed * (Grounded ? 1f : _feel.AirSteer);
             float gain = OnIce ? Tuning.IceGain : _feel.SteerGain, smooth = OnIce ? Tuning.IceSmooth : _feel.SteerSmooth;
-            if (Kit.Grip && (OnIce || Ride == RideKind.Tube)) { gain *= Tuning.GripGain; smooth *= Tuning.GripSmooth; }
+            if (Kit.Grip && (OnIce || Ride == RideKind.Tube)) { gain *= Tuning.GripGain; smooth *= Tuning.GripSmooth; max *= Tuning.GripSpeed; }
             float want = Mathf.Clamp((_targetX - X) * gain, -max, max);
             SideSpeed = Mathf.Lerp(SideSpeed, want, 1f - Mathf.Exp(-smooth * dt));
             X += SideSpeed * dt;
-            // The wind carries the rider and the place they are heading for, so it has to be steered against.
-            if (Weather.Push != 0f && !Flying && !Floating) { float carried = Weather.Push * TimeScale * dt; X += carried; _targetX += carried; }
+            // The wind leans on the rider, but the place the player chose moves only a little.
+            if (Weather.Push != 0f && !Flying && !Floating) { float carried = Weather.Push * TimeScale * dt; X += carried; _targetX += carried * Tuning.WindTarget; }
             float limit = SideLimit, edge = Mathf.Abs(X);
             _targetX = Mathf.Clamp(_targetX, -limit, limit);
             BankTilt = Grounded && _bank > 0f && edge > Tuning.BankFrom ? Mathf.Sign(X) * _bank * Mathf.InverseLerp(Tuning.BankFrom, Tuning.BankFrom + 0.8f, edge) : 0f;
@@ -400,7 +409,7 @@ namespace Slidventure.Core
                 float along = S - (it.S - it.HalfLength);
                 float extra = it.Kind == ItemKind.Deck ? 0.05f : 0f;      // no hair-thin cracks between two roofs
                 if (along < -extra || along > it.HalfLength * 2f + extra) continue;
-                if (it.Kind == ItemKind.Gap && along > 0.3f && along < it.HalfLength * 2f - 0.3f) return float.NaN;
+                if (it.Kind == ItemKind.Gap && along > 0.3f && along < it.HalfLength * 2f - Tuning.GapEdge) return float.NaN;
                 if ((it.Kind == ItemKind.Ramp || it.Kind == ItemKind.Launch || it.Kind == ItemKind.Hill) && Mathf.Abs(X - it.X) < it.HalfWidth + 0.2f)
                 {
                     ground = Mathf.Max(ground, bank + it.Top * along / (it.HalfLength * 2f));
@@ -421,7 +430,12 @@ namespace Slidventure.Core
         {
             if (Gliding) { Glide(dt); return; }
             _jumpBuffer -= dt;
-            if (_tuck > 0f) _tuck -= dt;
+            if (_tuck > 0f)
+            {
+                _tuck -= dt;
+                // Swiped early: stay down until the bar is behind.
+                if (_tuck <= 0f && Grounded && LowBarNear()) _tuck = 0.03f;
+            }
             float ground = GroundHeight();
             bool hole = _hole = float.IsNaN(ground);
             GroundBelow = ground;
@@ -480,12 +494,28 @@ namespace Slidventure.Core
                 Emit(RunEventKind.Land);
                 if (_trick >= 0f)
                 {
-                    _trick = -1f;
-                    Emit(RunEventKind.TrickFailed);
-                    SmallHit(null);
+                    if (TrickProgress >= Tuning.TrickEnough) FinishTrick();
+                    else
+                    {
+                        _trick = -1f;
+                        Emit(RunEventKind.TrickFailed);
+                        SmallHit(null);
+                    }
                 }
                 if (_tuckOnLand) { _tuck = Tuning.TuckTime * 0.6f; _tuckOnLand = false; }
             }
+        }
+
+        bool LowBarNear()
+        {
+            var items = Course.Items;
+            for (int i = 0; i < items.Count; i++)
+            {
+                var it = items[i];
+                if (it.S > S + 40f) break;
+                if (it.Kind == ItemKind.LowBar && !it.Used && it.S - S < Speed * Tuning.TuckHold && S - it.S < it.HalfLength + Tuning.HitBar) return true;
+            }
+            return false;
         }
 
         /// <summary>Into the gap, unless a shield throws the rider back out.</summary>
@@ -528,7 +558,7 @@ namespace Slidventure.Core
                 if (it.S > S + 40f) break;
                 if (it.Used || it.Passed || it.Kind == ItemKind.Gap || it.Kind == ItemKind.Ramp || it.Kind == ItemKind.Launch || it.Kind == ItemKind.Hill || it.Kind == ItemKind.Hoop) continue;
 
-                float reach = it.HalfLength + Tuning.RiderHalfLength;
+                float reach = it.HalfLength + (!it.IsObstacle ? Tuning.RiderHalfLength : it.Kind == ItemKind.LowBar ? Tuning.HitBar : Tuning.HitFront);
                 float ds = S - it.S;
                 bool near = Kit.Reach && ds > -5f && Mathf.Abs(X - it.X) < Tuning.ReachWidth;
                 if ((pull || near) && it.Kind == ItemKind.Coin && ds > -14f)
@@ -547,7 +577,7 @@ namespace Slidventure.Core
                 }
                 if (ds < -reach) continue;
                 float dx = X - it.XAt(MoveTime);
-                float overlap = it.HalfWidth + halfWidth - Mathf.Abs(dx);
+                float overlap = it.HalfWidth + halfWidth - (it.IsObstacle && !smash ? Tuning.HitSide : 0f) - Mathf.Abs(dx);
 
                 if (ds > reach)
                 {
@@ -607,7 +637,8 @@ namespace Slidventure.Core
 
                 if (untouchable && !Smashing) { it.Passed = true; continue; }
                 if (smash) { Smash(it, Tuning.SmashPoints); continue; }
-                if (it.IsBig && overlap > _feel.ClipDepth)
+                bool longWall = it.Kind == ItemKind.Rail || it.Kind == ItemKind.Deck;
+                if (it.IsBig && overlap > _feel.ClipDepth && !(longWall && _scrape > 0f))
                 {
                     if (Rescued()) { Smash(it, 0); untouchable = true; continue; }
                     it.Used = true;
@@ -619,11 +650,12 @@ namespace Slidventure.Core
                 if (it.IsBig)
                 {
                     // A side scrape: bounce off instead of ending the run.
-                    float away = dx >= 0f ? 1f : -1f;
+                    float away = dx >= 0f ? 1f : -1f, into = -SideSpeed * away;
                     SideSpeed = away * (_feel.Bouncy ? 8.5f : 6f);
                     TargetX = X + away * (_feel.Bouncy ? 1.1f : 0.7f);
-                    // Rubber does not mind a scrape.
-                    if (_feel.Bouncy) { Emit(RunEventKind.Bounce, 0, it); continue; }
+                    if (longWall) _scrape = Tuning.ScrapeSeconds;
+                    // Rubber does not mind a scrape, and nobody minds the lightest touch.
+                    if (_feel.Bouncy || (overlap <= Tuning.GrazeDepth && into < Tuning.GrazeSpeed)) { Emit(RunEventKind.Bounce, 0, it); continue; }
                 }
                 SmallHit(it);
             }
@@ -644,7 +676,7 @@ namespace Slidventure.Core
                 if (Time < k.Lands) continue;
                 if (!k.Landed) { k.Landed = true; Emit(RunEventKind.StrikeLanded); }
                 if (k.Gone || Time > k.Lands + Tuning.StrikeBurns) continue;
-                if (Mathf.Abs(S - k.S) > Tuning.StrikeRadius || Mathf.Abs(X - k.X) > Tuning.StrikeRadius + Tuning.RiderHalfWidth || (!Gliding && H > 2f)) continue;
+                if (Mathf.Abs(S - k.S) > Tuning.StrikeRadius || Mathf.Abs(X - k.X) > Tuning.StrikeRadius || (!Gliding && H > 2f)) continue;
                 k.Gone = true;
                 if (Flying || Floating || _safe > 0f || Has(PowerKind.Ghost) || Has(PowerKind.Giant)) continue;
                 SmallHit(null);
@@ -667,7 +699,11 @@ namespace Slidventure.Core
         {
             if (_trick < 0f) return;
             _trick += dt;
-            if (_trick < Tuning.TrickTime) return;
+            if (_trick >= Tuning.TrickTime) FinishTrick();
+        }
+
+        void FinishTrick()
+        {
             _trick = -1f;
             Tricks++;
             Emit(RunEventKind.TrickDone, AddPoints(Mathf.RoundToInt(Tuning.TrickPoints * Kit.TrickScale * (1f + Kit.On(Ride).Tricks))));

@@ -74,7 +74,7 @@ namespace Slidventure.Game
                 float wide, along, dark;
                 switch (it.Kind)
                 {
-                    case ItemKind.Block: case ItemKind.Bump: wide = it.HalfWidth * 1.35f + 0.1f; along = it.HalfLength * 1.35f + 0.25f; dark = 0.8f; break;
+                    case ItemKind.Block: case ItemKind.Bump: wide = Mathf.Max(0.62f, it.HalfWidth) * 1.35f + 0.1f; along = it.HalfLength * 1.35f + 0.25f; dark = 0.8f; break;
                     case ItemKind.Moving: wide = it.HalfWidth * 1.2f + 0.1f; along = 0.85f; dark = 0.75f; break;
                     case ItemKind.Rail: case ItemKind.Deck: wide = it.HalfWidth * 1.3f; along = it.HalfLength * 1.12f; dark = 0.6f; break;
                     case ItemKind.Coin: if (it.H > 1.6f) continue; wide = 0.42f; along = 0.22f; dark = 0.4f; break;

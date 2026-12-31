@@ -21,8 +21,11 @@ namespace Slidventure.Core
         public const float Gravity = 26f;
         public const float DiveSpeed = 22f;
         public const float JumpBuffer = 0.25f;          // a swipe this early still counts
-        public const float LateJump = 0.1f;            // a jump this late, already over the gap, still counts
+        public const float LateJump = 0.13f;           // a jump this late, already over the gap, still counts
         public const float TuckTime = 1f;
+        public const float TuckHold = 0.45f;          // a tuck does not end this close to a low bar
+        public const float TrickEnough = 0.6f;        // landing with this much of a trick done still counts
+        public const float GapEdge = 0.9f;            // landing this close to the far side of a gap still counts
         public const float StandHeight = 1.5f;
         public const float TuckHeight = 0.7f;
         public const float RampLength = 4.5f;
@@ -49,6 +52,14 @@ namespace Slidventure.Core
         // Rider hit box
         public const float RiderHalfWidth = 0.32f;
         public const float RiderHalfLength = 0.5f;
+        // Obstacles are kinder than they look, things to collect are not.
+        public const float HitSide = 0.08f;           // this much of the rider never touches an obstacle
+        public const float HitFront = 0.35f;          // half length of the rider for obstacles
+        public const float HitBar = 0.05f;            // and for low bars, so a late swipe still works
+        public const float GrazeDepth = 0.12f;        // touching less than this is only a push
+        public const float GrazeSpeed = 5f;           // unless the rider steers hard into it
+        public const float ScrapeSeconds = 0.4f;      // after touching a long wall, its next pieces cannot end the run
+        public const float WindTarget = 0.35f;        // how much the wind moves the place the player chose
 
         // Power-ups
         public const float PowerFirst = 110f;         // metres before the first one
@@ -66,12 +77,12 @@ namespace Slidventure.Core
 
         // Frozen lakes and tunnels
         public const float IceSpeed = 1.12f;
-        public const float IceGain = 6f, IceSmooth = 3.6f;
+        public const float IceGain = 6f, IceSmooth = 7f;
         public const float TunnelRail = 1.55f;        // from the middle of the tunnel to the middle of its wall
         public const int GemCoins = 5;
 
         // Powers of the characters
-        public const float GripGain = 1.4f, GripSmooth = 1.8f;
+        public const float GripGain = 1.4f, GripSmooth = 2.4f, GripSpeed = 1.3f;
         public const float ReachWidth = 2.4f;         // coins this far to the side come by themselves
 
         // Special features of the other worlds
@@ -101,7 +112,7 @@ namespace Slidventure.Core
         public const float DangerRecoverEasy = 0.9f;
         public const float DangerRecoverHard = 0.5f;
         public const float DangerFollow = 3.2f;       // how quickly the danger moves to its new distance
-        public const float HitGrace = 0.8f;
+        public const float HitGrace = 1.1f;
 
         // Score
         public const float MultiplierStep = 10f;      // clean seconds for each extra multiplier

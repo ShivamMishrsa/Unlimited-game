@@ -71,7 +71,6 @@ namespace Slidventure.Game
             float began = Time.realtimeSinceStartup;
             // Numbers look the same on every phone; the font does not have the signs of all languages.
             System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
-            Application.targetFrameRate = 60;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Surfaces.Init();
             var lowPoly = Resources.Load<Material>("LowPoly");

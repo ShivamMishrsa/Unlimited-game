@@ -163,19 +163,20 @@ namespace Slidventure.Game
             var shade = Box("Menu", transform, null, new Color(0.03f, 0.1f, 0.24f, 0.6f), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             _menu = shade.gameObject;
             Vector2 mid = Vector2.one * 0.5f, top = new Vector2(0.5f, 1f);
-            var card = Box("Card", _menu.transform, _round, new Color(0.97f, 0.99f, 1f, 1f), mid, mid, Vector2.zero, new Vector2(820, 1010));
+            var card = Box("Card", _menu.transform, _round, new Color(0.97f, 0.99f, 1f, 1f), mid, mid, Vector2.zero, new Vector2(820, 1150));
             _menuCard = card.rectTransform;
             _menuHead = Label("Head", card.transform, 116, Sun, top, new Vector2(0, 66), new Vector2(800, 140));
             Toggle(card.transform, "Music", -130, () => Settings.Music, on => Settings.Music = on);
             Toggle(card.transform, "Sound", -270, () => Settings.Sound, on => Settings.Sound = on);
             Toggle(card.transform, "Vibration", -410, () => Settings.Vibration, on => { Settings.Vibration = on; if (on) Buzz.Play(40, 160); });
+            Steps(card.transform, "Steering", -550, () => Settings.SteeringNames[Settings.Steering], () => Settings.Steering = (Settings.Steering + 1) % 3);
             Color green = new Color(0.16f, 0.68f, 0.4f), blue = new Color(0.2f, 0.5f, 0.88f);
-            _resume = Wide("Continue", new Vector2(0, -590), new Vector2(700, 170), green, 84, Tap.Resume);
-            _restart = Wide("Restart", new Vector2(-180, -790), new Vector2(340, 140), blue, 60, Tap.Restart);
-            _home = Wide("Home", new Vector2(180, -790), new Vector2(340, 140), blue, 60, Tap.Home);
-            _privacy = Wide("Privacy", new Vector2(0, -560), new Vector2(700, 120), blue, 60, Tap.Privacy);
-            _close = Wide("Done", new Vector2(0, -710), new Vector2(700, 170), green, 84, Tap.Close);
-            var version = MakeButton("Version", card.transform, top, new Vector2(0, -890), new Vector2(700, 60), Color.clear, Tap.Numbers);
+            _resume = Wide("Continue", new Vector2(0, -730), new Vector2(700, 170), green, 84, Tap.Resume);
+            _restart = Wide("Restart", new Vector2(-180, -930), new Vector2(340, 140), blue, 60, Tap.Restart);
+            _home = Wide("Home", new Vector2(180, -930), new Vector2(340, 140), blue, 60, Tap.Home);
+            _privacy = Wide("Privacy", new Vector2(0, -700), new Vector2(700, 120), blue, 60, Tap.Privacy);
+            _close = Wide("Done", new Vector2(0, -850), new Vector2(700, 170), green, 84, Tap.Close);
+            var version = MakeButton("Version", card.transform, top, new Vector2(0, -1030), new Vector2(700, 60), Color.clear, Tap.Numbers);
             version.Try = () => ++_versionTaps % 5 == 0;
             Label("Text", version.R, 36, Soft, mid, Vector2.zero, new Vector2(700, 60), TextAnchor.MiddleCenter, false).text = "Version " + Application.version + LiveSettings.Now.Note;
             _version = version.R.gameObject;
@@ -188,6 +189,17 @@ namespace Slidventure.Game
                 b.R.GetComponentInChildren<Text>().text = text;
                 return b.R.gameObject;
             }
+        }
+
+        /// <summary>A row that goes to its next choice with every press.</summary>
+        void Steps(Transform card, string text, float y, System.Func<string> get, System.Action next)
+        {
+            Vector2 top = new Vector2(0.5f, 1f), left = new Vector2(0, 0.5f), right = new Vector2(1, 0.5f);
+            var row = MakeButton(text, card, top, new Vector2(0, y), new Vector2(700, 120), new Color(0.88f, 0.94f, 1f), Tap.Changed, next);
+            Label("Text", row.R, 62, Ink, left, new Vector2(40, 0), new Vector2(400, 90), TextAnchor.MiddleLeft, false).text = text;
+            var chip = Box("Chip", row.R, _dot, new Color(0.2f, 0.5f, 0.88f), right, right, new Vector2(-36, 0), new Vector2(230, 76));
+            var now = Label("Now", chip.transform, 46, Color.white, Vector2.one * 0.5f, Vector2.zero, new Vector2(220, 76), TextAnchor.MiddleCenter, false);
+            _refresh.Add(() => now.text = get());
         }
 
         void Toggle(Transform card, string text, float y, System.Func<bool> get, System.Action<bool> set)
@@ -241,7 +253,7 @@ namespace Slidventure.Game
             _menu.transform.SetAsLastSibling();
             _menuHead.text = paused ? "Paused" : "Settings";
             _resume.SetActive(paused); _restart.SetActive(paused); _home.SetActive(paused); _close.SetActive(!paused); _privacy.SetActive(!paused); _version.SetActive(!paused);
-            _menuCard.sizeDelta = new Vector2(820, paused ? 1010 : 980);
+            _menuCard.sizeDelta = new Vector2(820, paused ? 1150 : 1120);
             foreach (var f in _refresh) f();
         }
 

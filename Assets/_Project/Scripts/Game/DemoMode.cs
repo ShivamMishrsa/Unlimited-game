@@ -189,8 +189,8 @@ namespace Slidventure.Game
 
         Touchscreen _screen;
 
-        void Finger(UnityEngine.InputSystem.TouchPhase phase, Vector2 pos) =>
-            InputSystem.QueueStateEvent(_screen, new TouchState { touchId = 1, phase = phase, position = pos * new Vector2(Screen.width, Screen.height) });
+        void Finger(UnityEngine.InputSystem.TouchPhase phase, Vector2 pos, int id = 1) =>
+            InputSystem.QueueStateEvent(_screen, new TouchState { touchId = id, phase = phase, position = pos * new Vector2(Screen.width, Screen.height) });
 
         IEnumerator Stroke(Vector2 from, Vector2 to, float seconds)
         {
@@ -230,6 +230,25 @@ namespace Slidventure.Game
             while (!_sim.Grounded) yield return null;
             Log($"trick finished: {_sim.Tricks == 1}, hits {_sim.SmallHits}");
 
+            // One thumb holds the steering while the other flicks up; then the first one steers on.
+            _sim.Course.Items.Clear();
+            var right = new Vector2(0.8f, 0.4f);
+            Finger(UnityEngine.InputSystem.TouchPhase.Began, low);
+            yield return new WaitForSeconds(0.3f);
+            float held = _sim.TargetX;
+            Finger(UnityEngine.InputSystem.TouchPhase.Began, right, 2);
+            yield return null;
+            Finger(UnityEngine.InputSystem.TouchPhase.Moved, right + new Vector2(0f, 0.03f), 2);
+            yield return null;
+            Finger(UnityEngine.InputSystem.TouchPhase.Ended, right + new Vector2(0f, 0.09f), 2);
+            yield return null; yield return null; yield return null;
+            Log($"second thumb jumps: {!_sim.Grounded}, without moving the ride: {Mathf.Abs(_sim.TargetX - held) < 0.01f}");
+            for (int i = 1; i <= 8; i++) { Finger(UnityEngine.InputSystem.TouchPhase.Moved, low - new Vector2(0.025f * i, 0f)); yield return null; }
+            Finger(UnityEngine.InputSystem.TouchPhase.Ended, low - new Vector2(0.2f, 0f));
+            yield return null;
+            Log($"first thumb steers on: {_sim.TargetX < held - 1.5f}, no trick by mistake: {!_sim.InTrick}");
+            while (!_sim.Grounded) yield return null;
+
             _game.Pause();
             float at = _sim.S;
             yield return new WaitForSeconds(0.4f);
@@ -242,6 +261,10 @@ namespace Slidventure.Game
             yield return TapOn("Music");
             Log("music switch works: " + (Settings.Music != music));
             yield return TapOn("Music");
+            int steering = Settings.Steering;
+            yield return TapOn("Steering");
+            Log("steering choice works: " + (Settings.Steering == (steering + 1) % 3));
+            yield return TapOn("Steering"); yield return TapOn("Steering");
             yield return TapOn("Continue");
             yield return new WaitForSeconds(0.7f);
             yield return Shot("08-count-wide");

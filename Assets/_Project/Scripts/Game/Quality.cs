@@ -6,7 +6,7 @@ namespace Slidventure.Game
     /// <summary>Watches the frame time while riding, and draws a little less when the phone cannot keep up.</summary>
     public sealed class Quality
     {
-        const float SlowFrame = 1f / 51f;     // slower than this on average is visible
+        const float SlowPart = 0.85f;         // less than this part of the wanted pictures a second is visible
         const int Frames = 100;
 
         static readonly float[] Scale = { 1f, 1f, 0.85f, 0.75f, 0.65f };
@@ -15,6 +15,7 @@ namespace Slidventure.Game
         readonly UniversalRenderPipelineAsset _pipeline;
         // A new name when the levels change, so every phone is measured again.
         const string Key = "quality_level_13";
+        const string RateKey = "frame_rate_14";
         float _sum;
         int _count, _skip = 60;
         public int Level { get; private set; }
@@ -27,6 +28,31 @@ namespace Slidventure.Game
             _pipeline = Object.Instantiate((UniversalRenderPipelineAsset)QualitySettings.renderPipeline);
             QualitySettings.renderPipeline = _pipeline;
             Set(PlayerPrefs.GetInt(Key, 0));
+            Rate = PlayerPrefs.GetInt(RateKey, 0) == 60 ? 60 : RateFor(FastestScreen());
+            Application.targetFrameRate = Rate;
+        }
+
+        /// <summary>Pictures a second the game asks for.</summary>
+        public int Rate { get; private set; }
+
+        /// <summary>
+        /// Every picture should be shown equally long, or movement stutters. 60 does not fit into a screen of 90,
+        /// where some pictures would stay twice as long as others.
+        /// </summary>
+        public static int RateFor(int screen)
+        {
+            if (screen < 70 || screen % 60 <= 1 || screen % 60 >= 59) return 60;
+            int part = Mathf.CeilToInt(screen / 91f);
+            return screen / part;
+        }
+
+        static int FastestScreen()
+        {
+            double best = Screen.currentResolution.refreshRateRatio.value;
+#if UNITY_ANDROID && !UNITY_EDITOR
+            foreach (var r in Screen.resolutions) best = System.Math.Max(best, r.refreshRateRatio.value);
+#endif
+            return Mathf.RoundToInt((float)best);
         }
 
         public void Set(int level)
@@ -52,8 +78,16 @@ namespace Slidventure.Game
             if (seconds > 0.25f) return;      // a phone call or a loading pause says nothing about speed
             _sum += seconds;
             if (++_count < Frames) return;
-            bool slow = _sum / _count > SlowFrame;
+            bool slow = _sum / _count > 1f / (Rate * SlowPart);
             _sum = 0f; _count = 0;
+            if (slow && Rate > 60)
+            {
+                // First back to the normal speed; only then does it get simpler to look at.
+                Application.targetFrameRate = Rate = 60;
+                _skip = 60;
+                if (!SaveData.ReadOnly) PlayerPrefs.SetInt(RateKey, 60);
+                return;
+            }
             if (!slow || Level == Scale.Length - 1) return;
             Set(Level + 1);
             _skip = 60;

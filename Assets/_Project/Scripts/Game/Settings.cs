@@ -9,6 +9,26 @@ namespace Slidventure.Game
         public static bool Sound { get => Get("set_sound"); set => Set("set_sound", value); }
         public static bool Vibration { get => Get("set_vibration"); set => Set("set_vibration", value); }
 
+        public static readonly string[] SteeringNames = { "Soft", "Normal", "Fast" };
+        // Dragging across this part of the screen crosses the whole slope.
+        static readonly float[] FullSlopeDrag = { 0.78f, 0.6f, 0.46f };
+        static int _steering = -1;
+
+        /// <summary>How far the ride moves for the same finger movement: 0 soft, 1 normal, 2 fast.</summary>
+        public static int Steering
+        {
+            get { if (_steering < 0) _steering = Mathf.Clamp(PlayerPrefs.GetInt("set_steering", 1), 0, 2); return _steering; }
+            set
+            {
+                _steering = Mathf.Clamp(value, 0, 2);
+                if (SaveData.ReadOnly) return;
+                PlayerPrefs.SetInt("set_steering", _steering);
+                PlayerPrefs.Save();
+            }
+        }
+
+        public static float SlopeDrag => FullSlopeDrag[Steering];
+
         static readonly System.Collections.Generic.Dictionary<string, bool> Now = new System.Collections.Generic.Dictionary<string, bool>();
 
         static bool Get(string key)

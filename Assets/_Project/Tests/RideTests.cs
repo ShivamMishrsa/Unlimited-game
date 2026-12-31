@@ -221,7 +221,7 @@ namespace Slidventure.Tests
         [Test]
         public void ScrapingABlockIsOnlyASmallHit()
         {
-            var sim = EmptyRun(Block(20f, 0.9f));
+            var sim = EmptyRun(Block(20f, 0.7f));
             Ride(sim, 40f);
             Assert.AreEqual(RunEnd.None, sim.End);
             Assert.AreEqual(1, sim.SmallHits);
@@ -317,11 +317,102 @@ namespace Slidventure.Tests
 
             sim = EmptyRun();
             sim.Jump();
-            for (int i = 0; i < 30; i++) sim.Step(Dt);
+            for (int i = 0; i < 6; i++) sim.Step(Dt);
             sim.Trick();
+            sim.Step(Dt);
+            sim.Tuck();      // diving in the middle of it
             Ride(sim, 30f);
             Assert.AreEqual(0, sim.Tricks);
             Assert.AreEqual(1, sim.SmallHits);
+        }
+
+        [Test]
+        public void ATapTooLateForATrickIsNeverPunished()
+        {
+            // Every possible moment of a jump: the trick is either finished or not started.
+            int done = 0;
+            for (int wait = 1; wait < 60; wait++)
+            {
+                var sim = EmptyRun();
+                sim.Jump();
+                for (int i = 0; i < wait; i++) sim.Step(Dt);
+                sim.Trick();
+                Ride(sim, 40f);
+                Assert.AreEqual(0, sim.SmallHits, "tap after " + wait);
+                done += sim.Tricks;
+            }
+            Assert.Greater(done, 15);
+        }
+
+        [Test]
+        public void SteeringDoesNotSwingPastTheFinger()
+        {
+            foreach (var place in new[] { PlaceKind.Snow, PlaceKind.Jungle })
+            {
+                var sim = NewRunIn(place);
+                sim.Course.Items.Clear();
+                sim.TargetX = 2f;
+                float top = 0f, at90 = 9f;
+                for (int i = 1; i < 90; i++) { sim.Step(Dt); top = Mathf.Max(top, sim.X); if (sim.X > 1.8f) at90 = Mathf.Min(at90, i * Dt); }
+                TestContext.WriteLine($"{place}: past the finger {(top - 2f) * 100f:0} cm, there after {at90:0.00} s");
+                Assert.Less(top, place == PlaceKind.Snow ? 2.03f : 2.15f, place.ToString());
+                Assert.Less(at90, place == PlaceKind.Snow ? 0.27f : 0.36f, place.ToString());
+            }
+        }
+
+        [Test]
+        public void TheLightestTouchIsOnlyAPush()
+        {
+            float touch = 0.7f + Tuning.RiderHalfWidth - Tuning.HitSide;
+            var sim = EmptyRun(Block(20f, touch - 0.06f));
+            Ride(sim, 40f);
+            Assert.AreEqual(0, sim.SmallHits);
+            Assert.AreEqual(1, Count(sim, RunEventKind.Bounce));
+            sim = EmptyRun(Block(20f, touch + 0.01f));
+            Ride(sim, 40f);
+            Assert.AreEqual(0, Count(sim, RunEventKind.Bounce));
+        }
+
+        [Test]
+        public void AnEarlyOrLateTuckStillGetsUnderTheBar()
+        {
+            foreach (float at in new[] { 20f - 14f * 1.3f, 19.4f })
+            {
+                var sim = EmptyRun(Bar(20f));
+                Ride(sim, at);
+                sim.Tuck();
+                Ride(sim, 40f);
+                Assert.IsFalse(sim.Over, "tuck at " + at);
+                Assert.IsFalse(sim.Tucked, "gets up again");
+            }
+        }
+
+        [Test]
+        public void ScrapingAlongATunnelWallNeverEndsTheRun()
+        {
+            for (float x = 1f; x < 2.2f; x += 0.1f)
+            {
+                // The player keeps pushing against the wall.
+                var sim = EmptyRun();
+                for (int i = 0; i < 6; i++) sim.Course.Items.Add(new TrackItem { Kind = ItemKind.Rail, S = 20f + 3f * i, X = -1f, HalfWidth = 0.3f, HalfLength = 1.5f, Top = 2.6f });
+                sim.TargetX = x;
+                while (sim.S < 24f) sim.Step(Dt);
+                while (!sim.Over && sim.S < 45f) { sim.TargetX = -3f; sim.Step(Dt); }
+                Assert.IsFalse(sim.Over, "from " + x);
+                Assert.LessOrEqual(sim.SmallHits, 1);
+            }
+        }
+
+        [Test]
+        public void LandingOnTheFarEdgeOfAGapCounts()
+        {
+            // The longest gap of its speed, jumped as early as the rules allow.
+            var sim = EmptyRun(Gap(25f));
+            float air = RideFeel.Of(RideKind.Sled).JumpAirTime * 14f;
+            Ride(sim, 27.5f - air - 0.3f);
+            sim.Jump();
+            Ride(sim, 50f);
+            Assert.IsFalse(sim.Over);
         }
 
         [Test]
@@ -1234,6 +1325,39 @@ namespace Slidventure.Tests
                 Assert.AreEqual(Vector2.zero, g.Move);
                 Assert.AreEqual(0f, g.Drag);
             }
+        }
+
+        [Test]
+        public void AShortQuickFlickWorksAlsoWhileSteering()
+        {
+            float t = 0f;
+            var g = new GestureReader();
+            Assert.AreEqual(Gesture.SwipeUp, Move(g, new Vector2(500, 500), new Vector2(505, 570), 0.07f, ref t, out _));
+            g.Update(false, Vector2.zero, t, W);
+            Move(g, new Vector2(300, 500), new Vector2(600, 500), 0.15f, ref t, out _);
+            Assert.AreEqual(Gesture.SwipeUp, Move(g, new Vector2(600, 500), new Vector2(610, 600), 0.1f, ref t, out _), "straight after a fast drag");
+        }
+
+        [Test]
+        public void ADiagonalDragStillSteers()
+        {
+            float t = 0f;
+            var g = new GestureReader();
+            Assert.AreEqual(Gesture.None, Move(g, new Vector2(300, 500), new Vector2(600, 700), 0.3f, ref t, out float drag));
+            Assert.Greater(drag, 0.27f);
+        }
+
+        [Test]
+        public void ASecondFingerTakesOverWithoutATapOrAJump()
+        {
+            var g = new GestureReader();
+            g.Update(true, new Vector2(200, 500), 0f, W);
+            g.Update(true, new Vector2(260, 500), 0.02f, W);
+            g.Take(new Vector2(800, 200), 0.04f);
+            Assert.AreEqual(0f, g.Drag);
+            Assert.AreEqual(Gesture.None, g.Update(true, new Vector2(803, 201), 0.06f, W));
+            Assert.AreEqual(0f, g.Drag);
+            Assert.AreEqual(Gesture.None, g.Update(false, Vector2.zero, 0.08f, W), "not a tap");
         }
 
         [Test]

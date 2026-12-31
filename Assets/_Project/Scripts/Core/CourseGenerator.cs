@@ -13,6 +13,7 @@ namespace Slidventure.Core
         public const float Corridor = 1.3f;           // clear space on each side of the safe line
         const float SafeLimit = 3.5f;
         public const float RailHalf = 1.5f;
+        const float BumpHalf = 0.5f, PostHalf = 0.55f;
 
         public readonly List<TrackItem> Items = new List<TrackItem>(256);
         public readonly List<Row> Rows = new List<Row>(64);
@@ -379,7 +380,7 @@ namespace Slidventure.Core
                 }
                 // Some rocks of the volcano fall from the sky while the rider comes closer.
                 bool falls = !bump && !kite && _span.Place == PlaceKind.Volcano && Chance(0.4f);
-                Add(new TrackItem
+                var item = new TrackItem
                 {
                     Kind = bump ? ItemKind.Bump : ItemKind.Block,
                     S = s + Rand(-0.7f, 0.7f), X = px, HalfWidth = hw, HalfLength = bump ? 0.5f : 0.6f,
@@ -387,7 +388,10 @@ namespace Slidventure.Core
                     Bottom = !kite ? 0f : bump ? 2.5f : -99f,
                     Top = kite ? (bump ? 4.1f : 99f) : bump ? 0.45f : 2.3f,
                     Variant = falls ? 4 : _rng.Next(4)
-                });
+                };
+                // The corridor is planned for the widest shapes; what can be hit is never wider than what is seen.
+                if (!kite) item.HalfWidth = bump ? BumpHalf : _span.Place == PlaceKind.Town && item.Variant == 1 ? PostHalf : hw;
+                Add(item);
             }
         }
 
@@ -449,7 +453,7 @@ namespace Slidventure.Core
                 float s = start + length * (0.2f + 0.2f * i), x = (i % 2 == 0 ? -1f : 1f) * Rand(2.6f, 4.2f);
                 bool clear = Mathf.Abs(x - _safeX) > 0.62f + Corridor;
                 foreach (var it in Items) if (it.Kind >= ItemKind.Coin && Mathf.Abs(it.S - s) < 5f && Mathf.Abs(it.X - x) < 1.5f) clear = false;
-                if (clear) Add(new TrackItem { Kind = ItemKind.Bump, Variant = 4, S = s, X = x, HalfWidth = 0.62f, HalfLength = 0.5f, Top = 0.45f });
+                if (clear) Add(new TrackItem { Kind = ItemKind.Bump, Variant = 4, S = s, X = x, HalfWidth = BumpHalf, HalfLength = 0.5f, Top = 0.45f });
             }
         }
 

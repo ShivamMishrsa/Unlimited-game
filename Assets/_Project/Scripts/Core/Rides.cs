@@ -32,12 +32,13 @@ namespace Slidventure.Core
             SteerSpeed = speed; SteerGain = gain; SteerSmooth = smooth; AirSteer = air; JumpSpeed = jump; ClipDepth = clip; Bouncy = bouncy;
         }
 
+        // Smooth has to be about 3.2 times the gain, or the ride slides past the finger and swings back.
         // Quick and sharp.
-        static readonly RideFeel Sled = new RideFeel(12f, 13f, 18f, 0.85f, 9.9f, 0.28f, false);
-        // Slippery: slow to answer, slides a little too far, and bounces off things.
-        static readonly RideFeel Tube = new RideFeel(12f, 7f, 7f, 0.9f, 9.4f, 0.45f, true);
+        static readonly RideFeel Sled = new RideFeel(14f, 13f, 42f, 0.9f, 9.9f, 0.36f, false);
+        // Slippery: a little slower to answer, slides a tiny bit too far, and bounces off things.
+        static readonly RideFeel Tube = new RideFeel(13f, 8.5f, 16f, 0.9f, 9.4f, 0.55f, true);
         // Follows the finger in both directions, a little softer than the sled.
-        static readonly RideFeel Kite = new RideFeel(12f, 9f, 14f, 1f, 0f, 0.28f, false);
+        static readonly RideFeel Kite = new RideFeel(13f, 10.5f, 33f, 1f, 0f, 0.36f, false);
 
         public static RideFeel Of(RideKind ride) => ride == RideKind.Tube ? Tube : ride == RideKind.Kite ? Kite : Sled;
 
