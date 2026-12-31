@@ -5,6 +5,16 @@ namespace Slidventure.Game
 {
     public enum AirKind { Drift, Rain, Embers, Blown }
 
+    /// <summary>How a world looks in its storm. Near and Deep say where the haze starts and how fast it gets thick.</summary>
+    public sealed class Storm
+    {
+        public string Name;
+        public Color Haze, SkyMiddle, SkyTop, Front;                       // Front is the dust, spray or smoke around the danger
+        public Color Drift;                                               // streams over the ground; alpha is how much
+        public float Light, Near, Deep, Clouds, Wet;
+        public bool Rain;
+    }
+
     /// <summary>Everything about the look and sound of one world that is only a colour, a word or a number.</summary>
     public sealed class World
     {
@@ -15,6 +25,7 @@ namespace Slidventure.Game
         public Color Air; public AirKind AirKind; public float AirRate;
         public Color32 LipA, LipB, Deep;                                  // the faces of a gap, from the edge to the bottom
         public string Sound; public float SoundVolume;                    // the loop that belongs to this world
+        public Storm Storm;
         public string Shout;                                              // played when the danger comes close; may be null
     }
 
@@ -28,51 +39,60 @@ namespace Slidventure.Game
         // In the order of PlaceKind.
         public static readonly World[] All =
         {
-            new World { Name = "Snow Mountain", Caught = "Snowballed!", Fell = "Into the ice!",
+            new World { Name = "Snow Mountain", Caught = "Avalanche!", Fell = "Into the ice!",
                 Haze = H(0xC4E3F7), SkyMiddle = H(0x6BB8F2), SkyTop = H(0x2166C7), Up = H(0xB2CCF7), Down = H(0x8099D1), Sun = new Color(1f, 0.93f, 0.8f), Far = Color.white, Disc = Day,
                 Spray = new Color(1f, 1f, 1f, 0.9f), Trail = new Color(0.47f, 0.64f, 0.88f, 0.75f), Icon = Color.white,
                 Air = new Color(1f, 1f, 1f, 0.85f), AirRate = 110f,
-                LipA = Models.Ice, LipB = Models.C(0xA5E2F8), Deep = Models.IceDark, Sound = "amb-snow", SoundVolume = 0.22f },
+                LipA = Models.Ice, LipB = Models.C(0xA5E2F8), Deep = Models.IceDark, Storm = new Storm { Name = "Blizzard!", Haze = H(0xDCE8F2), SkyMiddle = H(0xB4C8DA), SkyTop = H(0x7F9DBC), Light = 0.88f, Near = 16f, Deep = 62f, Clouds = 1f, Wet = 0f, Drift = H(0xFFFFFF, 0.55f), Front = H(0xF4F9FF, 0.7f), Rain = false },
+                Sound = "amb-snow", SoundVolume = 0.22f },
             new World { Name = "Desert Dunes", Clouds = 0.25f, Caught = "Sandstormed!", Fell = "Into the sand!",
                 Haze = H(0xFBE6BC), SkyMiddle = H(0x86D3E2), SkyTop = H(0x1F86C9), Up = H(0xDCD8C8), Down = H(0xB08E68), Sun = new Color(1f, 0.92f, 0.7f), Far = H(0xF3CF94), Disc = Day,
                 Spray = H(0xF7D795, 0.85f), Trail = H(0xB9823F, 0.6f), Icon = H(0xE0A24C),
                 Air = H(0xFFE9B8, 0.5f), AirKind = AirKind.Blown, AirRate = 70f,
-                LipA = Models.C(0xE9B45E), LipB = Models.C(0xD79C48), Deep = Models.C(0x6B4322), Sound = "amb-dunes", SoundVolume = 0.3f },
+                LipA = Models.C(0xE9B45E), LipB = Models.C(0xD79C48), Deep = Models.C(0x6B4322), Storm = new Storm { Name = "Sandstorm!", Haze = H(0xD9964C), SkyMiddle = H(0xC47C3A), SkyTop = H(0x9A5E34), Light = 0.74f, Near = 14f, Deep = 58f, Clouds = 1f, Wet = 0f, Drift = H(0xF4CE92, 0.75f), Front = H(0xE2AC68, 0.8f), Rain = false },
+                Sound = "amb-dunes", SoundVolume = 0.3f },
             new World { Name = "Volcano", Clouds = 0.75f, Caught = "Too hot!", Fell = "Into the lava!",
                 Haze = H(0xE2936B), SkyMiddle = H(0xA8506A), SkyTop = H(0x3A2752), Up = H(0xC9A3A8), Down = H(0x9C5A4A), Sun = new Color(1f, 0.78f, 0.58f), Far = H(0x8A4A52), Disc = H(0xFFB070),
                 Spray = H(0xC9BFC4, 0.8f), Trail = H(0xFF8A3C, 0.7f), Icon = H(0xFF6A1E),
                 Air = H(0xFFA040, 0.95f), AirKind = AirKind.Embers, AirRate = 70f,
-                LipA = Models.C(0x5A4A56), LipB = Models.C(0x6A5560), Deep = Models.C(0xFF6A14, 0), Sound = "amb-volcano", SoundVolume = 0.45f },
+                LipA = Models.C(0x5A4A56), LipB = Models.C(0x6A5560), Deep = Models.C(0xFF6A14, 0), Storm = new Storm { Name = "Eruption!", Haze = H(0x7A3E34), SkyMiddle = H(0x4E2A34), SkyTop = H(0x1E1622), Light = 0.76f, Near = 24f, Deep = 90f, Clouds = 1f, Wet = 0f, Drift = H(0x5A4A50, 0.35f), Front = H(0x4E4248, 0.62f), Rain = false },
+                Sound = "amb-volcano", SoundVolume = 0.45f },
             new World { Name = "Rainy Town", Clouds = 1f, Caught = "Flooded!", Fell = "Down the drain!",
                 Haze = H(0xB4C6D2), SkyMiddle = H(0x7F9AB0), SkyTop = H(0x4A6480), Up = H(0xB7C6D6), Down = H(0x7D8896), Sun = new Color(0.82f, 0.86f, 0.92f), Far = H(0x9DB0BE), Disc = Color.black,
                 Spray = H(0xD8ECF6, 0.9f), Trail = H(0xE6F5FF, 0.85f), Icon = H(0x5F9CC4),
                 Air = H(0xDDEBF5, 0.55f), AirKind = AirKind.Rain, AirRate = 330f,
-                LipA = Models.C(0xCFE6F0), LipB = Models.C(0x7DB4CE), Deep = Models.C(0x24465E), Sound = "amb-town", SoundVolume = 0.5f },
+                LipA = Models.C(0xCFE6F0), LipB = Models.C(0x7DB4CE), Deep = Models.C(0x24465E), Storm = new Storm { Name = "Flood storm!", Haze = H(0x71828F), SkyMiddle = H(0x4C5C6C), SkyTop = H(0x27323F), Light = 0.55f, Near = 22f, Deep = 95f, Clouds = 1f, Wet = 1f, Drift = H(0x000000, 0f), Front = H(0xD4E0E6, 0.45f), Rain = true },
+                Sound = "amb-town", SoundVolume = 0.5f },
             new World { Name = "Jungle River", Caught = "Trampled!", Fell = "Over the falls!",
                 Haze = H(0xD6F0DC), SkyMiddle = H(0x74CDDB), SkyTop = H(0x2A8AC0), Up = H(0xBFE0D4), Down = H(0x6F9A78), Sun = new Color(1f, 0.95f, 0.76f), Far = new Color(0.52f, 0.8f, 0.62f), Disc = Day,
                 Spray = new Color(0.82f, 0.96f, 1f, 0.9f), Trail = new Color(0.92f, 0.99f, 1f, 0.85f), Icon = H(0x9AA0AE),
                 Air = new Color(1f, 0.98f, 0.7f, 0.5f), AirRate = 45f,
-                LipA = PlaceModels.Foam, LipB = PlaceModels.WaterLight, Deep = PlaceModels.WaterDeep, Sound = "amb-jungle", SoundVolume = 0.4f, Shout = "trumpet" },
+                LipA = PlaceModels.Foam, LipB = PlaceModels.WaterLight, Deep = PlaceModels.WaterDeep, Storm = new Storm { Name = "Tropical rain!", Haze = H(0x8FAE9C), SkyMiddle = H(0x567A78), SkyTop = H(0x2C4A56), Light = 0.66f, Near = 22f, Deep = 95f, Clouds = 1f, Wet = 0.8f, Drift = H(0x000000, 0f), Front = H(0xCBBE98, 0.5f), Rain = true },
+                Sound = "amb-jungle", SoundVolume = 0.4f, Shout = "trumpet" },
             new World { Name = "Ice Cave", Clouds = 0f, Caught = "Buried!", Fell = "Into the dark!",
                 Haze = H(0x3D74B4), SkyMiddle = H(0x25508E), SkyTop = H(0x162F61), Up = H(0xA9C6F0), Down = H(0x6E7FD0), Sun = new Color(0.66f, 0.84f, 1f), Far = H(0x32609C), Disc = Color.black,
                 Spray = H(0xE2F6FF, 0.9f), Trail = H(0xF2FBFF, 0.8f), Icon = H(0x8FD0F2),
                 Air = H(0xBFF0FF, 0.8f), AirRate = 30f,
-                LipA = Models.C(0x9CDDF8), LipB = Models.C(0x6FC0EA), Deep = Models.C(0x0C1F48), Sound = "amb-cave", SoundVolume = 0.5f, Shout = "crack" },
+                LipA = Models.C(0x9CDDF8), LipB = Models.C(0x6FC0EA), Deep = Models.C(0x0C1F48), Storm = new Storm { Name = "Ice quake!", Haze = H(0x2C5C98), SkyMiddle = H(0x1B3E74), SkyTop = H(0x0E2048), Light = 0.75f, Near = 28f, Deep = 110f, Clouds = 0f, Wet = 0f, Drift = H(0xDDF4FF, 0.25f), Front = H(0xDDF2FF, 0.5f), Rain = false },
+                Sound = "amb-cave", SoundVolume = 0.5f, Shout = "crack" },
             new World { Name = "Canyon Cliffs", Caught = "Stormed!", Fell = "Long way down!",
                 Haze = H(0xFFD9A8), SkyMiddle = H(0xFBB878), SkyTop = H(0x5E86C9), Up = H(0xE8CDB8), Down = H(0xA87A6C), Sun = new Color(1f, 0.86f, 0.62f), Far = new Color(1f, 0.6f, 0.4f), Disc = Day,
                 Spray = new Color(0.93f, 0.74f, 0.5f, 0.75f), Trail = new Color(0.62f, 0.38f, 0.2f, 0.55f), Icon = new Color(0.36f, 0.38f, 0.52f),
                 Air = new Color(1f, 0.85f, 0.6f, 0.45f), AirRate = 45f,
-                LipA = PlaceModels.ClayLight, LipB = PlaceModels.Clay, Deep = Models.C(0x5E2A1C), Sound = "amb-canyon", SoundVolume = 0.35f, Shout = "thunder" },
+                LipA = PlaceModels.ClayLight, LipB = PlaceModels.Clay, Deep = Models.C(0x5E2A1C), Storm = new Storm { Name = "Wild wind!", Haze = H(0xC98C5C), SkyMiddle = H(0x9A6A54), SkyTop = H(0x4A4660), Light = 0.6f, Near = 24f, Deep = 95f, Clouds = 1f, Wet = 0f, Drift = H(0xE8B078, 0.6f), Front = H(0x6A6C82, 0.7f), Rain = false },
+                Sound = "amb-canyon", SoundVolume = 0.35f, Shout = "thunder" },
             new World { Name = "Sky Islands", Clouds = 0.55f, Caught = "Zapped!", Fell = "Through the clouds!",
                 Haze = H(0xFFE4EE), SkyMiddle = H(0x9ED9FB), SkyTop = H(0x4A92E8), Up = H(0xDDE4FA), Down = H(0xB3A6D6), Sun = new Color(1f, 0.93f, 0.82f), Far = H(0xFFE8F2), Disc = Day,
                 Spray = new Color(1f, 1f, 1f, 0.85f), Trail = H(0x6FBF8E, 0.6f), Icon = H(0x7A6BB8),
                 Air = new Color(1f, 1f, 1f, 0.7f), AirRate = 40f,
-                LipA = Models.C(0xC99BD6), LipB = Models.C(0xB787C8), Deep = Models.C(0xF6E6F6), Sound = "amb-sky", SoundVolume = 0.35f, Shout = "thunder" },
+                LipA = Models.C(0xC99BD6), LipB = Models.C(0xB787C8), Deep = Models.C(0xF6E6F6), Storm = new Storm { Name = "Thunderstorm!", Haze = H(0x9C96C0), SkyMiddle = H(0x625E92), SkyTop = H(0x34325E), Light = 0.6f, Near = 28f, Deep = 110f, Clouds = 1f, Wet = 0.3f, Drift = H(0x000000, 0f), Front = H(0xA296CE, 0.7f), Rain = true },
+                Sound = "amb-sky", SoundVolume = 0.35f, Shout = "thunder" },
             new World { Name = "Neon City", Clouds = 0.15f, Caught = "Busted!", Fell = "Off the roof!",
                 Haze = H(0x4A2F86), SkyMiddle = H(0x281B5C), SkyTop = H(0x0C1034), Up = H(0x9A9AE6), Down = H(0x7A58B8), Sun = new Color(0.62f, 0.68f, 1f), Far = H(0x2C2466), Disc = H(0xDDE6FF), Stars = 1f,
                 Spray = H(0x7FF2FF, 0.8f), Trail = H(0x38F0FF, 0.8f), Icon = H(0xFF3B6B),
                 Air = H(0xFF8AE0, 0.5f), AirRate = 18f,
-                LipA = Models.C(0x4B4796), LipB = Models.C(0x5A54AC), Deep = Models.C(0x120E30), Sound = "amb-city", SoundVolume = 0.35f, Shout = "siren" }
+                LipA = Models.C(0x4B4796), LipB = Models.C(0x5A54AC), Deep = Models.C(0x120E30), Storm = new Storm { Name = "Night storm!", Haze = H(0x3A2A66), SkyMiddle = H(0x1C1440), SkyTop = H(0x080A20), Light = 0.7f, Near = 28f, Deep = 115f, Clouds = 0.9f, Wet = 1f, Drift = H(0x000000, 0f), Front = H(0x6A5AA0, 0.35f), Rain = true },
+                Sound = "amb-city", SoundVolume = 0.35f, Shout = "siren" }
         };
     }
 }

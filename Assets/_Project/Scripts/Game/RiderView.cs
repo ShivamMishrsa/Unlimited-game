@@ -319,7 +319,7 @@ namespace Slidventure.Game
             transform.SetPositionAndRotation(Feet, frame.Rotation);
 
             float blend = 1f - Mathf.Exp(-14f * dt);
-            _roll = Mathf.Lerp(_roll, -sim.SideSpeed * 2.9f + sim.BankTilt * 36f, blend);
+            _roll = Mathf.Lerp(_roll, -sim.SideSpeed * 2.9f + sim.BankTilt * 36f - sim.Weather.Push * (sim.Gliding ? 7f : 3f), blend);
             _yaw = Mathf.Lerp(_yaw, sim.SideSpeed * 2.6f, blend);
             float pitch = sim.Gliding ? Mathf.Clamp(-sim.VerticalSpeed * 3.4f, -28f, 32f) : sim.Grounded ? (sim.H > 0.05f && sim.OnRamp ? -13f : 0f) : Mathf.Clamp(-sim.VerticalSpeed * 2.2f, -20f, 24f);
             _pitch = Mathf.Lerp(_pitch, pitch, blend);
@@ -381,7 +381,7 @@ namespace Slidventure.Game
             for (int i = 0; i < _scarf.Length; i++)
             {
                 float wave = Mathf.Sin(sim.Time * 13f - i * 1.1f);
-                _scarf[i].localRotation = Quaternion.Euler(wave * 13f + (i == 0 ? 8f - _tuck * 60f : 0f) - _pitch * 0.3f, Mathf.Sin(sim.Time * 9f - i) * 9f - _yaw * 0.5f, 0);
+                _scarf[i].localRotation = Quaternion.Euler(wave * 13f + (i == 0 ? 8f - _tuck * 60f : 0f) - _pitch * 0.3f, Mathf.Sin(sim.Time * 9f - i) * 9f - _yaw * 0.5f - (i == 0 ? 48f : 7f) * sim.Weather.Side * sim.Weather.Strength * (Weather.WindOf(sim.Weather.Place) > 0f ? 1f : 0f), 0);
             }
             foreach (var t in _tracks) t.emitting = !Waiting && (sim.Grounded || sim.Gliding);
         }

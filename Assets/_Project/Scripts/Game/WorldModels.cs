@@ -658,6 +658,15 @@ namespace Slidventure.Game
             return m;
         }
 
+        /// <summary>A rough lump of packed snow, about one unit in radius.</summary>
+        public static LowPolyMesh SnowLump(int v)
+        {
+            var m = New.Ball(Vector3.zero, new Vector3(1f, 0.84f, 0.92f), 2, Models.Snow, 0.13f);
+            m.Ball(new Vector3(0.5f, 0.35f, 0.2f * (v % 3 - 1)), Vector3.one * 0.6f, 1, Models.Snow, 0.12f);
+            if (v % 4 == 0) m.Ball(new Vector3(-0.6f, 0.45f, 0.3f), Vector3.one * 0.35f, 1, Models.Rock, 0.12f);
+            return m;
+        }
+
         /// <summary>A whirl of sand made of rings that get wider towards the top; drawn half see-through.</summary>
         public static LowPolyMesh SandWhirl(bool inner)
         {

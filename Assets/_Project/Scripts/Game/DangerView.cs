@@ -12,6 +12,10 @@ namespace Slidventure.Game
         readonly float[] _out = new float[Places.Count];
         float _clock, _x, _roll, _gap, _overTime, _under;
         Material _material, _dust;
+        Transform _beam;
+        /// <summary>Where the front of the danger is on the path, and how high.</summary>
+        public float FrontS { get; private set; }
+        public float FrontHeight { get; private set; }
         float _frozen;
         public float Radius { get; private set; }
         public Vector3 Contact { get; private set; }
@@ -22,13 +26,16 @@ namespace Slidventure.Game
             _dust = new Material(shared);
             _dust.EnableKeyword("_FADE");
             Color32 C(int hex, byte lit = 255) => Models.C(hex, lit);
-            Build(PlaceKind.Snow, WorldModels.Snowball());
-            Build(PlaceKind.Dunes, WorldModels.SandWhirl(false), WorldModels.SandWhirl(true));
-            Build(PlaceKind.Volcano, PlaceModels.Wave(C(0xE2461A, 40), C(0xFF6A1E, 20), WorldModels.LavaHot, C(0x7A2418)));
-            Build(PlaceKind.Town, PlaceModels.Wave(C(0x3F7C9C), C(0x5694B2), C(0xDCEEF5), C(0x2C566E), true));
+            // The big ball comes with an avalanche: lumps of snow that roll and jump beside it.
+            var snow = new LowPolyMesh[13];
+            for (int i = 0; i < snow.Length; i++) snow[i] = i == 0 ? WorldModels.Snowball() : WorldModels.SnowLump(i);
+            Build(PlaceKind.Snow, snow);
+            Build(PlaceKind.Dunes, WorldModels.SandWhirl(false), WorldModels.SandWhirl(true), WorldModels.SandWhirl(false), WorldModels.SandWhirl(false));
+            Build(PlaceKind.Volcano, PlaceModels.Wave(C(0xE2461A, 40), C(0xFF6A1E, 20), WorldModels.LavaHot, C(0x7A2418), false, Surface.Lava));
+            Build(PlaceKind.Town, PlaceModels.Wave(C(0x6B5638), C(0x8A7450), C(0xE6DFCB), C(0x4E3F2A), true));
             var elephant = WorldModels.Elephant();
-            Build(PlaceKind.Jungle, elephant, elephant, elephant);
-            var ice = new LowPolyMesh[8];
+            Build(PlaceKind.Jungle, elephant, elephant, elephant, elephant, elephant);
+            var ice = new LowPolyMesh[14];
             for (int i = 0; i < ice.Length; i++) ice[i] = WorldModels.IceChunk(i);
             Build(PlaceKind.IceCave, ice);
             Build(PlaceKind.Canyon, PlaceModels.Storm(C(0x4B4F68), C(0x3A3D55), C(0x7A7F9C)));
@@ -53,6 +60,22 @@ namespace Slidventure.Game
             }
             _roots[(int)place] = root;
             _parts[(int)place] = parts;
+            if (place != PlaceKind.City) return;
+            // A searchlight that sweeps over the slope in front of the drone.
+            var cone = new LowPolyMesh();
+            for (int i = 0; i < 18; i++)
+            {
+                float a = i / 18f * Mathf.PI * 2f, b = (i + 1) / 18f * Mathf.PI * 2f;
+                Color32 bright = Models.C(0xFFF0C8, 90), dim = Models.C(0xFFF0C8, 0);
+                Vector3 P(float t, float r, float z) => new Vector3(Mathf.Cos(t) * r, Mathf.Sin(t) * r, z);
+                cone.Quad(P(b, 0.12f, 0.5f), P(b, 2.2f, 9f), P(a, 2.2f, 9f), P(a, 0.12f, 0.5f), bright, dim);
+            }
+            _beam = new GameObject("Beam").transform;
+            _beam.SetParent(root, false);
+            _beam.gameObject.AddComponent<MeshFilter>().sharedMesh = cone.ToMesh("Beam");
+            var light = _beam.gameObject.AddComponent<MeshRenderer>();
+            light.sharedMaterial = new Material(Resources.Load<Material>("Glow"));
+            light.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         /// <summary>It grows as it rolls.</summary>
@@ -84,6 +107,7 @@ namespace Slidventure.Game
             speed *= 1f - _frozen;
             _x = Mathf.Lerp(_x, sim.X * 0.85f, 1f - Mathf.Exp(-3.5f * dt));
             float s = sim.S - Radius - 0.5f - _gap * 0.55f;
+            FrontS = s;
             var f = path.At(s);
             float bounce = Mathf.Abs(Mathf.Sin(s * 0.35f)) * 0.12f;
             _roll += speed * dt / Radius * Mathf.Rad2Deg;
@@ -100,6 +124,7 @@ namespace Slidventure.Game
                 if (_roots[i].gameObject.activeSelf != on) _roots[i].gameObject.SetActive(on);
                 if (on) Move((PlaceKind)i, _roots[i], _parts[i], f, Radius, Mathf.Max(0.01f, Mathf.SmoothStep(0f, 1f, _out[i])), height, bounce);
             }
+            FrontHeight = Mathf.Max(0f, height - 3f * _under);
             Contact = f.Point(_x, height + 0.2f);
         }
 
@@ -112,13 +137,28 @@ namespace Slidventure.Game
             switch (place)
             {
                 case PlaceKind.Snow:
-                    h = size * 0.94f + bounce;
-                    turn = Quaternion.Euler(_roll, 0, 0);
+                    parts[0].localPosition = new Vector3(0, 0.94f + bounce / size, 0);
+                    parts[0].localRotation = Quaternion.Euler(_roll, 0, 0);
+                    for (int i = 1; i < parts.Length; i++)
+                    {
+                        float big = 0.24f + 0.34f * ((i * 7 % 12) / 11f), side = i % 2 == 0 ? 1f : -1f;
+                        float hop = Mathf.Abs(Mathf.Sin(t * (3.2f - big * 2f) + i * 1.7f));
+                        parts[i].localPosition = new Vector3(side * (1f + (i + 1) / 2 * 0.36f), big * 0.8f + hop * 0.42f, -0.35f + 0.45f * Mathf.Sin(t * 1.1f + i * 2.3f));
+                        parts[i].localRotation = Quaternion.Euler(_roll / big * 0.6f, i * 47f, i * 20f);
+                        parts[i].localScale = Vector3.one * big;
+                    }
                     break;
                 case PlaceKind.Dunes:
                     scale = size * 0.95f;
                     parts[0].localRotation = Quaternion.Euler(0, t * 150f, Mathf.Sin(t * 2f) * 4f);
                     parts[1].localRotation = Quaternion.Euler(0, -t * 230f, 0);
+                    for (int i = 2; i < 4; i++)
+                    {
+                        float k = i == 2 ? -1f : 1f;
+                        parts[i].localPosition = new Vector3((2.5f + 0.4f * Mathf.Sin(t * 1.3f + i)) * k, 0, -0.5f + 0.3f * Mathf.Sin(t * 1.9f + i));
+                        parts[i].localRotation = Quaternion.Euler(0, t * 190f * k, Mathf.Sin(t * 2.4f + i) * 7f);
+                        parts[i].localScale = new Vector3(0.75f, 1.35f, 0.75f);
+                    }
                     break;
                 case PlaceKind.Volcano:
                 case PlaceKind.Town:
@@ -134,9 +174,9 @@ namespace Slidventure.Game
                     for (int i = 0; i < parts.Length; i++)
                     {
                         float step = t * 9f + i * 2.1f;
-                        parts[i].localPosition = new Vector3((i - 1) * 1.3f, Mathf.Abs(Mathf.Sin(step)) * 0.16f - 0.06f, i == 1 ? -0.75f : 0.1f);
-                        parts[i].localRotation = Quaternion.Euler(Mathf.Sin(step * 2f) * 7f, (1 - i) * 5f, Mathf.Sin(step) * 4f);
-                        parts[i].localScale = Vector3.one * (i == 1 ? 1.05f : 0.95f);
+                        parts[i].localPosition = new Vector3((i - 2) * 1.2f, Mathf.Abs(Mathf.Sin(step)) * 0.16f - 0.06f, i % 2 == 1 ? -0.75f : 0.1f);
+                        parts[i].localRotation = Quaternion.Euler(Mathf.Sin(step * 2f) * 7f, (2 - i) * 4f, Mathf.Sin(step) * 4f);
+                        parts[i].localScale = Vector3.one * (i == 2 ? 1.05f : 0.92f);
                     }
                     break;
                 case PlaceKind.IceCave:
@@ -144,7 +184,7 @@ namespace Slidventure.Game
                     for (int i = 0; i < parts.Length; i++)
                     {
                         float step = t * 1.5f + i * 0.37f, k = Mathf.Repeat(step, 1f);
-                        float side = ((i * 5 % 8) - 3.5f) * 0.42f;
+                        float side = ((i * 5 % 14) - 6.5f) * 0.42f;
                         parts[i].localPosition = new Vector3(side, 0.4f + 5.5f * k * (1f - k) * (i % 2 == 0 ? 0.28f : 0.18f) + (i % 3) * 0.24f, -0.9f + 1.3f * k);
                         parts[i].localRotation = Quaternion.Euler(step * 290f, i * 50f, step * 70f);
                         parts[i].localScale = Vector3.one * (0.85f + (i % 3) * 0.16f);
@@ -168,6 +208,10 @@ namespace Slidventure.Game
             }
             root.SetPositionAndRotation(f.Point(x, h), f.Rotation * turn);
             var s = Vector3.one * (scale * shown);
+            // The wave and the storm reach over the whole slope.
+            if (place == PlaceKind.Volcano || place == PlaceKind.Town) s.x *= Mathf.Max(1f, 7.2f / (2.9f * scale));
+            if (place == PlaceKind.Canyon || place == PlaceKind.Sky) s.x *= 1.45f;
+            if (place == PlaceKind.City && _beam != null) _beam.localRotation = Quaternion.Euler(16f + Mathf.Sin(t * 1.1f) * 5f, Mathf.Sin(t * 1.6f) * 17f, 0);
             // Lightning flickers by flipping the bolts from side to side.
             if ((place == PlaceKind.Canyon || place == PlaceKind.Sky) && Mathf.PerlinNoise(t * 9f, 3f) <= 0.5f) s.x = -s.x;
             root.localScale = s;

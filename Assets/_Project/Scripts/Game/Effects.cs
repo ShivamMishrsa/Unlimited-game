@@ -5,19 +5,48 @@ namespace Slidventure.Game
     /// <summary>Snowfall, spray from the sled and the snowball, bursts and sparkles.</summary>
     public sealed class Effects : MonoBehaviour
     {
-        ParticleSystem _snow, _spray, _danger, _burst, _spark;
+        ParticleSystem _snow, _spray, _danger, _burst, _spark, _puffs, _streaks, _rain;
         ParticleSystem.Particle[] _buffer;
-        float _sprayDebt, _dangerDebt;
+        float _sprayDebt, _dangerDebt, _frontDebt, _veilDebt, _streakDebt, _splashDebt;
 
         public void Init(Material material)
         {
-            _snow = Make("Snowfall", material, 500, 0f);
+            _snow = Make("Snowfall", material, 800, 0f);
             var shape = _snow.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(34, 12, 44);
             var main = _snow.main; main.startLifetime = 3.2f; main.startSpeed = 0f; main.startSize = new ParticleSystem.MinMaxCurve(0.05f, 0.15f); main.startColor = new Color(1, 1, 1, 0.85f);
             var emission = _snow.emission; emission.enabled = true; emission.rateOverTime = 110f;
             var vel = _snow.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
             vel.x = new ParticleSystem.MinMaxCurve(-1.2f, 0.4f); vel.y = new ParticleSystem.MinMaxCurve(-3.4f, -2.2f); vel.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.4f);
             _snow.Play();
+
+            // Rain of its own, for the storms of worlds where it is dry otherwise.
+            _rain = Make("Storm rain", material, 700, 0f);
+            shape = _rain.shape; shape.enabled = true; shape.shapeType = ParticleSystemShapeType.Box; shape.scale = new Vector3(30, 8, 34);
+            main = _rain.main; main.startLifetime = 0.75f; main.startSpeed = 0f; main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.055f); main.startColor = new Color(0.86f, 0.92f, 1f, 0.5f);
+            emission = _rain.emission; emission.enabled = true; emission.rateOverTime = 0f;
+            vel = _rain.velocityOverLifetime; vel.enabled = true; vel.space = ParticleSystemSimulationSpace.World;
+            var drops = _rain.GetComponent<ParticleSystemRenderer>(); drops.renderMode = ParticleSystemRenderMode.Stretch; drops.lengthScale = 1f; drops.velocityScale = 0.04f;
+            _rain.Play();
+
+            // Big soft clouds of dust, spray and smoke.
+            _puffs = Make("Puffs", Resources.Load<Material>("Puff"), 110, 0f);
+            var grow = _puffs.sizeOverLifetime; grow.enabled = true; grow.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0, 0.45f, 1, 1.25f));
+            var fade = _puffs.colorOverLifetime; fade.enabled = true;
+            var soft = new Gradient();
+            soft.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.25f), new GradientAlphaKey(0.8f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            fade.color = soft;
+            var pr = _puffs.GetComponent<ParticleSystemRenderer>();
+            pr.maxParticleSize = 3f;
+            pr.sortMode = ParticleSystemSortMode.Distance;
+            pr.SetActiveVertexStreams(new System.Collections.Generic.List<ParticleSystemVertexStream> { ParticleSystemVertexStream.Position, ParticleSystemVertexStream.Color, ParticleSystemVertexStream.UV, ParticleSystemVertexStream.StableRandomX });
+
+            // The wind itself: thin white lines that curl.
+            _streaks = Make("Wind", material, 40, 0f);
+            var curl = _streaks.noise; curl.enabled = true; curl.strength = 3.2f; curl.frequency = 0.16f; curl.scrollSpeed = 0.5f; curl.quality = ParticleSystemNoiseQuality.Medium;
+            var tail = _streaks.trails; tail.enabled = true; tail.ratio = 1f; tail.lifetime = 0.42f; tail.minVertexDistance = 0.35f; tail.dieWithParticles = false; tail.sizeAffectsWidth = true; tail.inheritParticleColor = true;
+            tail.widthOverTrail = new ParticleSystem.MinMaxCurve(1f, new AnimationCurve(new Keyframe(0, 0.1f), new Keyframe(0.35f, 1f), new Keyframe(1, 0f)));
+            var wr = _streaks.GetComponent<ParticleSystemRenderer>(); wr.renderMode = ParticleSystemRenderMode.None;
+            var line = new Material(material); line.SetFloat("_Strip", 1f); wr.trailMaterial = line;
 
             _spray = Make("Spray", material, 260, 1.1f);
             _danger = Make("Snowball spray", material, 160, 0.9f);
@@ -66,9 +95,7 @@ namespace Slidventure.Game
             main.startLifetime = rain ? 0.8f : 3.2f;
             main.startSize = rain ? new ParticleSystem.MinMaxCurve(0.03f, 0.05f) : w.AirKind == AirKind.Embers ? new ParticleSystem.MinMaxCurve(0.05f, 0.12f) : new ParticleSystem.MinMaxCurve(0.05f, 0.15f);
             var emission = _snow.emission; emission.rateOverTime = w.AirRate;
-            var vel = _snow.velocityOverLifetime;
-            vel.x = w.AirKind == AirKind.Blown ? new ParticleSystem.MinMaxCurve(-9f, -5f) : new ParticleSystem.MinMaxCurve(-1.2f, 0.4f);
-            vel.y = rain ? new ParticleSystem.MinMaxCurve(-24f, -19f) : w.AirKind == AirKind.Embers ? new ParticleSystem.MinMaxCurve(0.6f, 2.6f) : w.AirKind == AirKind.Blown ? new ParticleSystem.MinMaxCurve(-1.4f, 0.4f) : new ParticleSystem.MinMaxCurve(-3.4f, -2.2f);
+            Blow(0f, Vector3.zero);
             _embers = w.AirKind == AirKind.Embers;
             var r = _snow.GetComponent<ParticleSystemRenderer>();
             r.renderMode = rain ? ParticleSystemRenderMode.Stretch : ParticleSystemRenderMode.Billboard;
@@ -76,6 +103,93 @@ namespace Slidventure.Game
         }
 
         bool _embers;
+
+        /// <summary>How the air of this world moves: its normal way, and with the wind of a storm.</summary>
+        void Blow(float k, Vector3 wind)
+        {
+            var w = _world;
+            bool rain = w.AirKind == AirKind.Rain;
+            Vector3 low = new Vector3(-1.2f, -3.4f, -0.4f), high = new Vector3(0.4f, -2.2f, 0.4f);
+            if (rain) { low.y = -24f; high.y = -19f; }
+            else if (w.AirKind == AirKind.Embers) { low.y = 0.6f; high.y = 2.6f; }
+            else if (w.AirKind == AirKind.Blown) { low = new Vector3(-9f * (1f - k), -1.4f, -0.4f); high = new Vector3(-5f * (1f - k), 0.4f, 0.4f); }
+            var vel = _snow.velocityOverLifetime;
+            vel.x = new ParticleSystem.MinMaxCurve(low.x + wind.x * 0.8f, high.x + wind.x * 1.2f);
+            vel.y = new ParticleSystem.MinMaxCurve(low.y + wind.y, high.y + wind.y);
+            vel.z = new ParticleSystem.MinMaxCurve(low.z + wind.z * 0.8f, high.z + wind.z * 1.2f);
+            var fall = _rain.velocityOverLifetime;
+            fall.x = new ParticleSystem.MinMaxCurve(wind.x * 0.5f - 1f, wind.x * 0.7f + 1f);
+            fall.y = new ParticleSystem.MinMaxCurve(-26f, -21f);
+            fall.z = new ParticleSystem.MinMaxCurve(wind.z * 0.5f - 1f, wind.z * 0.7f + 1f);
+        }
+
+        static bool Simple => Shader.IsKeywordEnabled("_SLIDE_SIMPLE");
+
+        /// <summary>Everything of a storm that floats: more and faster snow or sand, rain, veils of dust and lines of wind.</summary>
+        public void Storm(Slidventure.Core.PlaceKind place, float k, float side, in Slidventure.Core.TrackFrame f, Vector3 rider, float speed, float dt)
+        {
+            var storm = Worlds.Of(place).Storm;
+            float many = Simple ? 0.5f : 1f;
+            var wind = f.Right * (side * k * 15f);
+            Blow(k, wind);
+            var emission = _snow.emission; emission.rateOverTime = _world.AirRate * (1f + (_world.AirKind == AirKind.Rain ? 0.7f : place == Slidventure.Core.PlaceKind.Snow ? 4f : _world.AirKind == AirKind.Blown ? 3f : 1.6f) * k * many);
+            _rain.transform.position = rider + f.Fwd * 27f + Vector3.up * 8f - wind * 0.35f;
+            var drops = _rain.emission; drops.rateOverTime = storm.Rain && _world.AirKind != AirKind.Rain ? 620f * k * many : 0f;
+            if (k < 0.05f) return;
+
+            _streakDebt += dt * 13f * k * many * (Slidventure.Core.Weather.WindOf(place) > 0f ? 1f : 0f);
+            for (; _streakDebt >= 1f; _streakDebt -= 1f)
+            {
+                var at = rider + f.Fwd * Random.Range(7f, 34f) + f.Right * (-side * Random.Range(1f, 14f)) + f.Up * Random.Range(0.8f, 6.5f);
+                _streaks.Emit(new ParticleSystem.EmitParams { position = at, velocity = f.Right * (side * Random.Range(15f, 22f)) + f.Fwd * (speed * 0.35f), startSize = Random.Range(0.06f, 0.14f), startLifetime = Random.Range(0.7f, 1.2f), startColor = new Color(1f, 1f, 1f, 0.55f * k) }, 1);
+            }
+
+            // Veils of dust, snow, ash or mist that cross in front. They start far away, so obstacles close by stay clear.
+            float thick = place == Slidventure.Core.PlaceKind.Dunes || place == Slidventure.Core.PlaceKind.Snow ? 8f : place == Slidventure.Core.PlaceKind.IceCave || place == Slidventure.Core.PlaceKind.City ? 2f : 4.5f;
+            _veilDebt += dt * thick * k * many;
+            for (; _veilDebt >= 1f; _veilDebt -= 1f)
+            {
+                float far = Random.Range(24f, 70f), x = Random.Range(-16f, 16f) - side * 6f;
+                var c = Color.Lerp(storm.Front, storm.Haze, 0.35f); c.a = Random.Range(0.2f, 0.36f) * k;
+                Puff(rider + f.Fwd * far + f.Right * x + f.Up * Random.Range(0.2f, 4f), f.Right * (side * Random.Range(7f, 12f)) + f.Fwd * (speed * 0.45f), Random.Range(6f, 12f), 2.1f, c);
+            }
+
+            if (!(storm.Rain || _world.AirKind == AirKind.Rain)) return;
+            _splashDebt += dt * 46f * k * many;
+            for (; _splashDebt >= 1f; _splashDebt -= 1f)
+                Emit(_spray, rider + f.Fwd * Random.Range(1f, 20f) + f.Right * Random.Range(-5f, 5f) - f.Up * 0.02f, f.Up * Random.Range(0.8f, 1.8f), 0.5f, 0.07f, 0.24f, new Color(0.9f, 0.96f, 1f, 0.75f));
+        }
+
+        public void Puff(Vector3 at, Vector3 velocity, float size, float life, Color color)
+        {
+            _puffs.Emit(new ParticleSystem.EmitParams { position = at, velocity = velocity, startSize = size * Random.Range(0.8f, 1.2f), startLifetime = life * Random.Range(0.85f, 1.15f), startColor = color, rotation = Random.Range(-25f, 25f) }, 1);
+        }
+
+        /// <summary>
+        /// The big front around the danger: low in the middle, so the rider stays in sight, and high on both sides.
+        /// </summary>
+        public void Front(Slidventure.Core.PlaceKind place, in Slidventure.Core.TrackFrame f, float height, float size, float speed, float close, float dt)
+        {
+            var c = Worlds.Of(place).Storm.Front;
+            if (c.a <= 0f) return;
+            c.a *= Mathf.Clamp01(0.35f + close);
+            _frontDebt += dt * (Simple ? 14f : 30f) * (0.4f + 0.6f * close);
+            for (; _frontDebt >= 1f; _frontDebt -= 1f)
+            {
+                float side = Random.value < 0.5f ? -1f : 1f, x = Random.Range(0.12f, 1f), wall = x * x;
+                float big = Mathf.Lerp(1.5f, 5.2f, wall) * (0.7f + size * 0.2f);
+                Puff(f.Point(side * x * 11.5f, height + 0.2f + wall * Random.Range(0.5f, 5.5f) * (0.5f + 0.5f * close)) - f.Fwd * (1f + (1f - wall) * 1.5f), f.Fwd * (speed * 0.97f) + f.Up * Random.Range(0.6f, 2.2f) - f.Right * (side * 1.2f), big, 1.05f, c);
+            }
+        }
+
+        /// <summary>Something heavy came down.</summary>
+        public void Crater(Vector3 at, Vector3 up, Slidventure.Core.PlaceKind place)
+        {
+            var c = Worlds.Of(place).Storm.Front; c.a = 0.6f;
+            for (int i = 0; i < 4; i++) Puff(at + up * 0.4f + Random.insideUnitSphere * 0.5f, up * Random.Range(1f, 3f) + Random.insideUnitSphere * 1.5f, 1.7f, 0.9f, c);
+            var bits = place == Slidventure.Core.PlaceKind.Volcano ? new Color(1f, 0.5f, 0.12f) : place == Slidventure.Core.PlaceKind.Sky ? new Color(1f, 0.95f, 0.6f) : new Color(0.85f, 0.96f, 1f);
+            for (int i = 0; i < 26; i++) Emit(_burst, at + up * 0.3f, up * Random.Range(3f, 8f), 5f, 0.2f, 0.7f, bits);
+        }
 
         public void Snowfall(Vector3 around) => _snow.transform.position = around + Vector3.up * (_embers ? 0.5f : 5f);
 
@@ -112,18 +226,19 @@ namespace Slidventure.Game
 
         public void Shift(Vector3 offset)
         {
-            if (_buffer == null) _buffer = new ParticleSystem.Particle[500];
-            foreach (var ps in new[] { _snow, _spray, _danger, _burst, _spark })
+            if (_buffer == null) _buffer = new ParticleSystem.Particle[800];
+            foreach (var ps in new[] { _snow, _spray, _danger, _burst, _spark, _puffs, _rain })
             {
                 int n = ps.GetParticles(_buffer);
                 for (int i = 0; i < n; i++) _buffer[i].position += offset;
                 ps.SetParticles(_buffer, n);
             }
+            _streaks.Clear();
         }
 
         public void ClearAll()
         {
-            foreach (var ps in new[] { _spray, _danger, _burst, _spark }) ps.Clear();
+            foreach (var ps in new[] { _spray, _danger, _burst, _spark, _puffs, _streaks, _rain }) ps.Clear();
         }
     }
 }

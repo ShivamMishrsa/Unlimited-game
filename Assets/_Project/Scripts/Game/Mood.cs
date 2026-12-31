@@ -11,10 +11,15 @@ namespace Slidventure.Game
         readonly Light _sun;
         readonly Material _far;
         Look _now;
+        float _k, _flash;
+        Storm _storm = Worlds.All[0].Storm;
 
         public Mood(Light sun, Material far) { _sun = sun; _far = far; }
 
-        public void Set(PlaceKind place) { _now = LookOf(place); Apply(); }
+        public void Set(PlaceKind place) { _now = LookOf(place); _k = _flash = 0f; Apply(); }
+
+        /// <summary>Darker, closer and greyer while a storm is on. The flash is lightning.</summary>
+        public void Weather(PlaceKind place, float strength, float flash) { _storm = Worlds.Of(place).Storm; _k = Mathf.SmoothStep(0f, 1f, strength); _flash = flash; }
 
         static Look LookOf(PlaceKind place)
         {
@@ -42,18 +47,26 @@ namespace Slidventure.Game
         static readonly int Haze = Shader.PropertyToID("_SlideHaze"), Mid = Shader.PropertyToID("_SlideSkyMiddle"), Top = Shader.PropertyToID("_SlideSkyTop"),
             Up = Shader.PropertyToID("_SlideAmbientUp"), Down = Shader.PropertyToID("_SlideAmbientDown"), Tint = Shader.PropertyToID("_Tint"), Disc = Shader.PropertyToID("_SlideDisc"), Stars = Shader.PropertyToID("_SlideStars"), Clouds = Shader.PropertyToID("_SlideClouds");
 
+        static readonly int Range = Shader.PropertyToID("_SlideHazeRange");
+
         void Apply()
         {
-            Shader.SetGlobalColor(Haze, _now.Haze.linear);
-            Shader.SetGlobalColor(Mid, _now.SkyMiddle.linear);
-            Shader.SetGlobalColor(Top, _now.SkyTop.linear);
-            Shader.SetGlobalColor(Up, _now.Up.linear);
-            Shader.SetGlobalColor(Down, _now.Down.linear);
-            Shader.SetGlobalColor(Disc, _now.Disc.linear);
-            Shader.SetGlobalFloat(Stars, _now.Stars);
-            Shader.SetGlobalFloat(Clouds, _now.Clouds);
-            _sun.color = _now.Sun;
-            _far.SetColor(Tint, _now.Far);
+            float light = Mathf.Lerp(1f, _storm.Light, _k);
+            var flash = new Color(0.75f, 0.82f, 1f) * (_flash * 0.38f);
+            Color Dark(Color c) => c * light + flash;
+            Shader.SetGlobalVector(Range, new Vector4(Mathf.Lerp(45f, _storm.Near, _k), 1f / Mathf.Lerp(165f, _storm.Deep, _k)));
+            Shader.SetGlobalColor(Haze, (Color.Lerp(_now.Haze, _storm.Haze, _k) + flash * 0.4f).linear);
+            Shader.SetGlobalColor(Mid, (Color.Lerp(_now.SkyMiddle, _storm.SkyMiddle, _k) + flash * 0.8f).linear);
+            Shader.SetGlobalColor(Top, (Color.Lerp(_now.SkyTop, _storm.SkyTop, _k) + flash * 0.6f).linear);
+            Shader.SetGlobalColor(Up, Dark(_now.Up).linear);
+            Shader.SetGlobalColor(Down, Dark(_now.Down).linear);
+            Shader.SetGlobalColor(Disc, (_now.Disc * (1f - 0.9f * _k)).linear);
+            Shader.SetGlobalFloat(Stars, _now.Stars * (1f - _k));
+            Shader.SetGlobalFloat(Clouds, Mathf.Lerp(_now.Clouds, _storm.Clouds, _k));
+            _sun.color = Color.Lerp(_now.Sun, _now.Sun * (_storm.Light * 0.6f), _k);
+            // The mountains sink into the storm.
+            _far.SetColor(Tint, Color.Lerp(_now.Far, _storm.Haze, _k * 0.6f));
+            _far.SetFloat("_HazeAmount", Mathf.Lerp(0.42f, 0.86f, _k));
         }
     }
 }

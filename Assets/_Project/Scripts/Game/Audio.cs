@@ -107,7 +107,9 @@ namespace Slidventure.Game
             bool ground = sim.Grounded, tube = sim.Ride == RideKind.Tube;
             Set(_slide, ground && !tube ? loud * (0.16f + Mathf.Abs(sim.SideSpeed) * 0.022f) * (sim.OnIce ? 0.6f : 1f) : 0f, (sim.OnIce ? 1.35f : 0.75f) + fast * 0.45f, k);
             Set(_water, ground && tube ? loud * 0.4f : 0f, 0.85f + fast * 0.35f, k);
-            Set(_wind, loud * (sim.Gliding || sim.Flying ? 0.55f : 0.1f + fast * 0.16f), 0.8f + fast * 0.5f, k);
+            // The wind gets louder before it pushes, and howls with every gust.
+            float windy = sim.Weather.Strength * Mathf.Clamp01(Weather.WindOf(sim.Weather.Place)), gust = Mathf.Abs(sim.Weather.Push) * 0.16f;
+            Set(_wind, loud * Mathf.Max(sim.Gliding || sim.Flying ? 0.55f : 0.1f + fast * 0.16f, windy * (0.62f + gust)), Mathf.Lerp(0.8f + fast * 0.5f, 0.72f + gust, windy), k);
             Set(_rumble, loud * Mathf.Pow(sim.DangerCloseness, 1.3f) * (sim.Has(PowerKind.Freeze) ? 0.2f : 0.9f), 0.9f + sim.DangerCloseness * 0.3f, k);
             Worldly(sim, loud, riding || paused, k, dt);
             Set(_rocket, sim.Flying ? loud * 0.45f : 0f, 1f, k);
@@ -128,7 +130,7 @@ namespace Slidventure.Game
                 s.Play();
             }
             // On the title screen the world can be heard softly.
-            float volume = Settings.Sound ? world.SoundVolume * (loud > 0f ? 1f : running ? 0.15f : 0.5f) : 0f;
+            float volume = Settings.Sound ? Mathf.Min(1f, world.SoundVolume * (1f + 0.8f * sim.Weather.Strength)) * (loud > 0f ? 1f : running ? 0.15f : 0.5f) : 0f;
             Set(_world[_worldNow], volume, 1f, k * 0.35f);
             Set(_world[1 - _worldNow], 0f, 1f, k * 0.5f);
             _shoutWait -= dt;

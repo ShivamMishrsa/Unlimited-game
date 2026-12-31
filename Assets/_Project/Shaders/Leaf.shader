@@ -18,6 +18,8 @@ Shader "Slidventure/Leaf"
         {
             float3 world = TransformObjectToWorld(v.pos.xyz);
             world.xz += v.skin.z * float2(sin(_Time.y * 1.7 + world.x * 0.6 + world.z * 0.4), sin(_Time.y * 1.3 + world.z * 0.5)) * 0.09;
+            // In a storm everything leans the same way and shakes.
+            world += _SlideWind.xyz * v.skin.z * (0.42 + 0.16 * sin(_Time.y * 7 + world.x * 1.3 + world.z));
             return world;
         }
         half Shape(half4 leaf, float2 uv)

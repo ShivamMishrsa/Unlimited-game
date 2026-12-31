@@ -12,6 +12,9 @@ half4 _SlideHaze;       // rgb colour
 float4 _SlideHazeRange; // x start, y 1/(end-start)
 half4 _SlideAmbientUp, _SlideAmbientDown, _SlideSkyMiddle, _SlideSkyTop;
 float4 _SlideSunDir;
+float4 _SlideWind;      // xyz where it blows to, w how strong
+half4 _SlideStorm;      // x how strong, y lightning, z how wet, w cracks in the ice
+half4 _SlideDrift;      // dust that streams over the ground, a how much
 TEXTURE2D(_SlideNoise); SAMPLER(sampler_SlideNoise);   // r soft lumps, g fine grain, ba slope of the lumps
 TEXTURE2D(_SlideLeaves); SAMPLER(sampler_SlideLeaves); // r shade, g where snow lies, a shape
 
@@ -31,6 +34,7 @@ TEXTURE2D(_SlideLeaves); SAMPLER(sampler_SlideLeaves); // r shade, g where snow 
 #define STREET 13
 #define CLOTH 14
 #define FUR 15
+#define LAVA 16
 
 struct Attributes { float4 pos : POSITION; float3 normal : NORMAL; half4 color : COLOR; float4 skin : TEXCOORD0; };
 

@@ -145,6 +145,16 @@ Shader "Slidventure/LowPoly"
                     base *= 0.58h + 0.5h * a.r + 0.36h * b.g;
                     n = normalize(n + (half3(a.b, 0, a.b) - 0.5h) * 0.5h * near);
                 }
+                else if (kind == LAVA)
+                {
+                    // A dark crust that breaks open over the glow.
+                    half4 a = Noise(float2(t.x * 0.23, t.z * 0.3 + t.y * 0.34 - _Time.y * 0.05)), b = SECOND(float2(t.x * 0.7, t.z * 0.8 + t.y * 0.9 - _Time.y * 0.09));
+                    half crack = 1.0h - saturate(abs(a.r + (b.g - 0.5h) * 0.2h - 0.5h) * 7.5h);
+                    crack = max(crack * crack, smoothstep(0.62h, 0.85h, a.r) * 0.8h);
+                    n = normalize(n + half3(a.b - 0.5h, 0, a.a - 0.5h));
+                    base = lerp(half3(0.05, 0.028, 0.03) * (0.6h + b.g), lerp(half3(0.9, 0.1, 0.01), half3(1, 0.62, 0.14), crack), crack);
+                    own = 1.0h - crack;
+                }
                 else if (kind == CLOTH || kind == FUR)
                 {
                     // Small folds or hairs, and a soft light edge like real wool.
@@ -179,8 +189,8 @@ Shader "Slidventure/LowPoly"
                         n = normalize(n + along * 0.22h);
                         base *= 0.86h + 0.34h * a.r;
                         // White cracks.
-                        half crack = 1.0h - saturate(abs(lumps + grain * 0.12h) * 22.0h);
-                        base = lerp(base, half3(0.9, 0.97, 1), crack * 0.45h);
+                        half crack = 1.0h - saturate(abs(lumps + grain * 0.12h) * (22.0h - 13.0h * _SlideStorm.w));
+                        base = lerp(base, lerp(half3(0.9, 0.97, 1), half3(0.01, 0.05, 0.16), _SlideStorm.w), crack * (0.45h + 0.45h * _SlideStorm.w));
                         gloss = 0.8h; shine = 70.0h; mirror = 0.45h;
                     }
                     else if (kind == EARTH)
@@ -206,6 +216,22 @@ Shader "Slidventure/LowPoly"
                     }
                 }
 
+                // Sand and snow stream over the ground.
+                if (_SlideDrift.a > 0.01h && kind != PLAIN && kind != CLOTH && kind != FUR && kind != WING)
+                {
+                    float2 way = _SlideWind.xz / max(length(_SlideWind.xz), 0.001), at = i.world.xz;
+                    float2 flow = float2(dot(at, way) * 0.03 - _Time.y * 0.42, dot(at, float2(-way.y, way.x)) * 0.17);
+                    half stream = smoothstep(0.42h, 0.8h, Noise(flow).r) * saturate(n.y * 1.6h - 0.4h) * saturate(1.3h - dist * 0.012h);
+                    base = lerp(base, _SlideDrift.rgb, stream * _SlideDrift.a);
+                }
+                // Rain makes everything that faces up dark and shiny.
+                if (_SlideStorm.z > 0.01h && kind != WATER && kind != CLOTH && kind != FUR)
+                {
+                    half wet = _SlideStorm.z * saturate(n.y * 1.5h - 0.3h);
+                    base *= 1.0h - 0.35h * wet;
+                    gloss = max(gloss, 0.55h * wet); shine = lerp(shine, 60.0h, wet); mirror = max(mirror, 0.5h * wet);
+                }
+
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
                 half lit = saturate(dot(n, sun.direction)) * sun.shadowAttenuation;
                 half3 ambient = lerp(_SlideAmbientDown.rgb, _SlideAmbientUp.rgb, n.y * 0.5h + 0.5h);
@@ -214,6 +240,13 @@ Shader "Slidventure/LowPoly"
                 half3 col = base * (ambient + sun.color * lit) + _SlideAmbientUp.rgb * rim * i.color.a;
                 if (mirror > 0.0h) col = lerp(col, lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, saturate(reflect(-eye, n).y * 1.6h)), (0.06h + 0.94h * away * away * away) * mirror);
                 if (gloss > 0.0h) col += sun.color * sun.shadowAttenuation * gloss * pow(saturate(dot(n, normalize(sun.direction + eye))), shine);
+                // Neon tubes (they carry their own "how lit" value) lose power now and then in the rain. Slow and soft, never a strobe.
+                if (_SlideStorm.z > 0.01h && abs(i.color.a * 255.0h - 10.0h) < 0.6h)
+                {
+                    float2 cell = floor(i.world.xz * 0.12);
+                    half power = Noise(float2(dot(cell, float2(0.173, 0.291)), _Time.y * 0.035)).r;
+                    base *= lerp(1.0h, 0.35h + 0.65h * smoothstep(0.36h, 0.5h, power), saturate(_SlideStorm.z * 2.0h));
+                }
                 col = lerp(base * 1.15h, col, own);
                 col = lerp(col, _Glow.rgb, _Glow.a);
                 return half4(Haze(col, dist, eye), 1);

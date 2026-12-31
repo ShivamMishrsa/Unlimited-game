@@ -32,6 +32,7 @@ namespace Slidventure.Game
         DangerView _danger;
         ChaseCamera _camera;
         Effects _effects;
+        WeatherView _storm;
         Hud _hud;
         Mood _mood;
         Audio _audio;
@@ -81,6 +82,9 @@ namespace Slidventure.Game
             _rider = Add<RiderView>("Rider"); _rider.Init(lowPoly, strip);
             _danger = Add<DangerView>("Danger"); _danger.Init(lowPoly);
             _effects = Add<Effects>("Effects"); _effects.Init(snow);
+            _storm = Add<WeatherView>("Weather"); _storm.Init(lowPoly);
+            _storm.Landed = OnStrike;
+            _storm.Thunder = () => { if (_state == State.Riding) _audio.Play("thunder", 0.5f, Random.Range(0.75f, 1f)); };
             _camera = new GameObject("Camera").AddComponent<ChaseCamera>(); _camera.Init(lowPoly);
             _mood = new Mood(_sun, _camera.FarMaterial);
             _camera.gameObject.tag = "MainCamera";
@@ -151,6 +155,7 @@ namespace Slidventure.Game
             _items.Restart(_oldBestDistance);
             _rider.Restart(Sim.Ride, _place);
             _danger.Restart(_place);
+            _storm.Restart();
             _effects.ClearAll();
             _input.Reset();
             _overShown = _offered = _adChecked = _revived = false;
@@ -370,6 +375,8 @@ namespace Slidventure.Game
             _path.ForgetBefore(s - 60f);
             KeepNearOrigin(s);
             _slope.Follow(s, false);
+            _storm.Follow(Sim, _path, dt);
+            _mood.Weather(Sim.Weather.Phase == WeatherPhase.Calm ? Sim.Span.Place : Sim.Weather.Place, Sim.Weather.Strength, _storm.Flash);
             _mood.Follow(Sim.Span.Place, dt);
             _items.Follow(s, _state == State.Title ? Time.time : Sim.Time);
             _rider.Waiting = _state == State.Title;
@@ -381,7 +388,11 @@ namespace Slidventure.Game
             _hud.Follow(Sim, _state == State.Riding);
 
             var f = _path.At(s);
-            _effects.Snowfall(_rider.Feet + f.Fwd * 14f);
+            _effects.Snowfall(_rider.Feet + f.Fwd * 14f - f.Right * (Sim.Weather.Side * Sim.Weather.Strength * 11f));
+            _effects.Storm(Sim.Weather.Phase == WeatherPhase.Calm ? Sim.Span.Place : Sim.Weather.Place, Sim.Weather.Strength, Sim.Weather.Side, f, _rider.Feet, _state == State.Riding ? Sim.Speed : 0f, dt);
+            if (_state == State.Riding && Sim.Weather.Phase == WeatherPhase.Storm && Sim.Weather.Place == PlaceKind.IceCave) _camera.Shake(0.22f);
+            if (_state == State.Riding && Sim.DangerCloseness > 0.02f && !Sim.Has(PowerKind.Freeze))
+                _effects.Front(Sim.Span.Place, _path.At(_danger.FrontS), _danger.FrontHeight, _danger.Radius, Sim.Speed, Sim.DangerCloseness, dt);
             if (_state == State.Riding)
             {
                 if (Sim.Grounded) _effects.Spray(_rider.Feet, f.Fwd, f.Right, f.Up, Sim.Speed, Sim.SideSpeed, dt);
@@ -409,6 +420,23 @@ namespace Slidventure.Game
             if (_state != State.Riding) return;
             _camera.Shake(0.3f);
             _audio.Play("hit", 0.35f, 0.7f);
+        }
+
+        void OnStrike(Vector3 at, float ahead)
+        {
+            _effects.Crater(at, Vector3.up, Sim.Weather.Place);
+            if (_state != State.Riding) return;
+            _camera.Shake(Mathf.Lerp(0.55f, 0.2f, ahead / 20f));
+            _audio.Play(Sim.Weather.Place == PlaceKind.IceCave ? "crack" : Sim.Weather.Place == PlaceKind.Sky ? "thunder" : "smash", 0.6f, Random.Range(0.8f, 1f));
+        }
+
+        /// <summary>The first sign of a storm: a sound and its name, two seconds before anything happens.</summary>
+        void Warn()
+        {
+            var place = Sim.Weather.Place;
+            _hud.Say(Worlds.Of(place).Storm.Name, new Color(1f, 0.78f, 0.35f));
+            _audio.Play(place == PlaceKind.IceCave ? "crack" : place == PlaceKind.Dunes || place == PlaceKind.Snow || place == PlaceKind.Canyon ? "fall" : "thunder", 0.7f, place == PlaceKind.Volcano ? 0.6f : 0.8f);
+            Buzz.Play(30, 90);
         }
 
         void KeepNearOrigin(float s)
@@ -441,6 +469,7 @@ namespace Slidventure.Game
                         _hud.Say(Sim.Ride == RideKind.Tube ? "Tube!" : Sim.Ride == RideKind.Kite ? "Fly!" : "Sled!", new Color(1f, 0.82f, 0.2f));
                         if (Sim.Span.NewPlace) _hud.Say(Worlds.Of(_place).Name, Color.white);
                         break;
+                    case RunEventKind.StormComing: Warn(); break;
                     case RunEventKind.Mud: _effects.Burst(_rider.Feet, fwd * 0.6f, 14, 0.26f); _camera.Shake(0.4f); _hud.Say("Sinking sand!", new Color(1f, 0.8f, 0.45f)); break;
                     case RunEventKind.Bounce: _camera.Shake(0.45f); _effects.Burst(_rider.Feet, fwd * 0.7f, 8, 0.2f); break;
                     case RunEventKind.Coin: _effects.Sparkle(body, fwd * 0.9f, 4, new Color(1f, 0.85f, 0.25f)); break;

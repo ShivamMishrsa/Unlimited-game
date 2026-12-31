@@ -64,6 +64,7 @@ namespace Slidventure.Game
             if (_part == "extras") { StartCoroutine(Extras()); return; }
             if (_part.StartsWith("hints")) { StartCoroutine(Hints()); return; }
             if (_part.StartsWith("special")) { StartCoroutine(Special()); return; }
+            if (_part.StartsWith("weather")) { StartCoroutine(Storms()); return; }
             if (_part.StartsWith("danger")) { StartCoroutine(Dangers()); return; }
             bool ride = _part != "long" && _part != "fail";
             _game.Bot = new AutoRider { DoTricks = ride };
@@ -435,6 +436,38 @@ namespace Slidventure.Game
         }
 
         /// <summary>The danger of one world: seen from close by, and catching the rider.</summary>
+        /// <summary>The storm of one world from the warning to the end, and how fast it runs.</summary>
+        IEnumerator Storms()
+        {
+            // To see what slow phones show.
+            if (System.Environment.GetEnvironmentVariable("SLIDE_SIMPLE") == "1") { Quality.Locked = true; Shader.EnableKeyword("_SLIDE_SIMPLE"); }
+            var place = _game.FixedPlace.Value;
+            _game.Bot = new AutoRider();
+            _game.StartRun();
+            while (_sim.Weather.Phase == WeatherPhase.Calm && !_sim.Over) yield return null;
+            Log($"{place}: warning at {_sim.S:0} m");
+            yield return new WaitForSeconds(1.2f);
+            yield return Shot($"70-{place}-a-warning");
+            _measure = true;
+            var shot = new HashSet<int>();
+            float began = _sim.Time;
+            int strikes = 0; var known = new HashSet<Strike>();
+            while (!_sim.Over && _sim.Weather.Phase != WeatherPhase.Calm)
+            {
+                foreach (var k in _sim.Weather.Strikes) if (known.Add(k)) strikes++;
+                int at = (int)((_sim.Time - began) / 2.2f);
+                if (at >= 1 && at <= 4 && shot.Add(at)) yield return Shot($"70-{place}-b-storm{at}");
+                if (at == 3 && shot.Add(99)) { PutBump(); yield return new WaitForSeconds(0.9f); yield return Shot($"70-{place}-c-danger"); }
+                yield return null;
+            }
+            _measure = false;
+            _times.Sort();
+            Log($"{place}: end {_sim.End}, {_sim.S:0} m, strikes {strikes}, hits {_sim.SmallHits}, frame median {_times[_times.Count / 2]:0.0} ms, 99% {_times[(int)(_times.Count * 0.99f)]:0.0} ms, quality level {_game.QualityLevel}");
+            yield return new WaitForSeconds(1.5f);
+            yield return Shot($"70-{place}-d-after");
+            Application.Quit();
+        }
+
         IEnumerator Dangers()
         {
             var place = _game.FixedPlace.Value;

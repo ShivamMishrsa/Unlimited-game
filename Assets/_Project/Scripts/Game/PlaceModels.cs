@@ -443,31 +443,39 @@ namespace Slidventure.Game
 
         // ---- Dangers ----
 
-        public static LowPolyMesh Wave(Color32 a, Color32 b, Color32 crest, Color32 inside, bool debris = false)
+        public static LowPolyMesh Wave(Color32 a, Color32 b, Color32 crest, Color32 inside, bool debris = false, Surface? skin = null)
         {
             var m = new LowPolyMesh();
             // Side view of a breaking wave, stretched across the river. One unit high.
             Vector2[] p = { new Vector2(-1.5f, -0.1f), new Vector2(-0.8f, 0.45f), new Vector2(-0.25f, 0.95f), new Vector2(0.35f, 1.05f), new Vector2(0.62f, 0.8f), new Vector2(0.2f, 0.72f), new Vector2(0.05f, 0.4f), new Vector2(0.3f, -0.1f) };
-            const int n = 9;
-            if (debris) m.Skin = Surface.Water;
+            const int n = 18;
+            m.Skin = debris ? Surface.Water : skin;
             int from = m.Verts.Count;
             for (int i = 0; i < n; i++)
             {
                 float xa = -2.9f + 5.8f * i / n, xb = -2.9f + 5.8f * (i + 1) / n;
-                float ha = 1f + 0.09f * Mathf.Sin(i * 1.9f), hb = 1f + 0.09f * Mathf.Sin((i + 1) * 1.9f);
+                float ha = 1f + 0.07f * Mathf.Sin(i * 0.95f) + 0.05f * Mathf.Sin(i * 2.3f), hb = 1f + 0.07f * Mathf.Sin((i + 1) * 0.95f) + 0.05f * Mathf.Sin((i + 1) * 2.3f);
+                float za = 0.13f * Mathf.Sin(i * 1.3f), zb = 0.13f * Mathf.Sin((i + 1) * 1.3f);
                 for (int k = 0; k + 1 < p.Length; k++)
                 {
-                    var c = k == 2 || k == 3 ? crest : k > 3 ? inside : (i + k) % 2 == 0 ? a : b;
-                    m.Quad(new Vector3(xa, p[k].y * ha, p[k].x), new Vector3(xa, p[k + 1].y * ha, p[k + 1].x), new Vector3(xb, p[k + 1].y * hb, p[k + 1].x), new Vector3(xb, p[k].y * hb, p[k].x), c);
+                    // From deep water up to the foam without hard steps.
+                    Color32 At(int e) => e == 3 || e == 4 ? crest : e > 4 ? inside : e == 2 ? Color32.Lerp(b, crest, 0.35f) : e == 1 ? b : a;
+                    m.Quad(new Vector3(xa, p[k].y * ha, p[k].x + za), new Vector3(xa, p[k + 1].y * ha, p[k + 1].x + za), new Vector3(xb, p[k + 1].y * hb, p[k + 1].x + zb), new Vector3(xb, p[k].y * hb, p[k].x + zb), At(k), At(k + 1));
                 }
-                m.Ball(new Vector3((xa + xb) * 0.5f, 0.98f * ha, 0.42f), new Vector3(0.36f, 0.17f, 0.24f), 1, crest, 0.1f);
-                m.Ball(new Vector3((xa + xb) * 0.5f, 0.02f, 0.5f), new Vector3(0.4f, 0.16f, 0.35f), 1, crest, 0.1f);
+                float puff = 0.75f + 0.45f * Mathf.Abs(Mathf.Sin(i * 1.7f));
+                m.Ball(new Vector3((xa + xb) * 0.5f, 0.98f * ha, 0.42f + za), new Vector3(0.21f, 0.13f, 0.2f) * puff, 1, crest, 0.12f);
+                m.Ball(new Vector3((xa + xb) * 0.5f, 0.02f, 0.5f), new Vector3(0.24f, 0.15f, 0.32f) * puff, 1, crest, 0.1f);
             }
             m.Smooth(from, 80f);
             m.Skin = null;
             if (debris)
+            {
+                // Barrels, a crate, planks and a whole tree trunk.
+                for (int i = 0; i < 3; i++) m.Place(new Vector3(-1.9f + i * 1.75f, 0.86f, 0.05f + (i % 2) * 0.2f), new Vector3(70f + i * 30f, i * 50f, 30f)).Cone(new Vector3(0, -0.22f, 0), 0.17f, 0.17f, 0.44f, 10, i == 1 ? Models.C(0x3F6E8E) : Models.Wood, Models.WoodDark);
+                m.Place(new Vector3(0.7f, 0.9f, 0.1f), new Vector3(8f, 20f, 82f)).Cone(new Vector3(0, -0.8f, 0), 0.12f, 0.08f, 1.6f, 8, Models.WoodDark, Models.WoodLight);
                 for (int i = 0; i < 6; i++)
                     m.Place(new Vector3(-2.3f + i * 0.92f, 0.75f + (i % 2) * 0.25f, -0.25f + (i % 3) * 0.2f), new Vector3(i * 40f, i * 25f, 20f - i * 9f)).Box(Vector3.zero, i % 2 == 0 ? new Vector3(0.38f, 0.34f, 0.34f) : new Vector3(0.75f, 0.09f, 0.18f), i % 3 == 0 ? Models.Red : Models.WoodLight);
+            }
             m.Place(Vector3.zero);
             return m;
         }
