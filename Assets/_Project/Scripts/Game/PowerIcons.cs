@@ -157,6 +157,29 @@ namespace Slidventure.Game
                         l.Add(Box(Dark, -0.12f, 0.43f - i * 0.5f, 0.5f, 0.57f - i * 0.5f));
                     }
                     break;
+                // The big powers, in the order of CharacterKind.
+                case "big0": return Draw(PowerKind.Shield);
+                case "big1":
+                    for (int i = 0; i < 5; i++) l.Add(new Shape { P = new[] { Vector2.zero, Polar(90f + i * 72f - 36f, 0.4f), Polar(90f + i * 72f, 0.95f), Polar(90f + i * 72f + 36f, 0.4f) }, C = White });
+                    break;
+                case "big2":
+                    for (int i = 0; i < 3; i++) l.Add(Disc(i == 0 ? Hot : i == 1 ? Models.C(0x8FC0FF) : White, Polar(90f + i * 120f, 0.5f).x, Polar(90f + i * 120f, 0.5f).y, 0.38f, 18));
+                    break;
+                case "big3":
+                    l.Add(Disc(Dark, 0f, 0f, 0.86f, 24)); l.Add(Disc(White, 0f, 0f, 0.72f, 24));
+                    l.Add(S(Hot, 0f, 0.48f, 0.4f, 0f, 0f, -0.48f, -0.4f, 0f));
+                    break;
+                case "big4":
+                    // Three lines of speed and an arrow.
+                    for (int i = -1; i <= 1; i++) l.Add(Box(White, i == 0 ? -0.9f : -0.6f, i * 0.45f - 0.1f, 0.2f, i * 0.45f + 0.1f));
+                    l.Add(S(White, 0.92f, 0f, 0.1f, 0.78f, 0.1f, -0.78f));
+                    break;
+                case "big5": l.Add(S(White, 0.3f, 0.95f, -0.55f, -0.1f, 0.12f, -0.1f)); l.Add(S(White, -0.3f, -0.95f, 0.55f, 0.12f, -0.12f, 0.12f)); break;
+                case "big6": return Draw(PowerKind.Freeze);
+                case "big7":
+                    l.Add(S(White, -0.85f, -0.35f, -0.5f, 0.3f, 0.1f, 0.68f, 0.85f, 0.75f, 0.7f, 0.05f, 0.25f, -0.45f, -0.4f, -0.62f));
+                    l.Add(Bar(Models.C(0x2FAE55), new Vector2(-0.9f, -0.75f), new Vector2(0.6f, 0.5f), 0.06f));
+                    break;
                 case "gift":
                     l.Add(Box(White, -0.7f, -0.82f, 0.7f, 0.1f));
                     l.Add(Box(White, -0.84f, 0.16f, 0.84f, 0.46f));

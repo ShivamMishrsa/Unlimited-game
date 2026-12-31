@@ -291,6 +291,50 @@ namespace Slidventure.Game
             }
         }
 
+        RectTransform _big;
+        Image _bigRing, _bigFace, _bigIcon;
+        Text _bigWord;
+        int _bigWho = -1;
+        float _bigPop;
+
+        /// <summary>The big power of the rider: coins fill the ring, and it empties while the power is used. Only a sign, not a button.</summary>
+        void BuildBig(Transform t)
+        {
+            Vector2 corner = new Vector2(1, 0), mid = Vector2.one * 0.5f;
+            var back = Box("Big power", t, _dot, Panel, corner, corner, new Vector2(-150, 250), new Vector2(196, 196));
+            _big = back.rectTransform;
+            _big.pivot = mid;
+            _bigRing = Box("Ring", back.transform, _dot, Color.white, mid, mid, Vector2.zero, new Vector2(186, 186));
+            _bigRing.type = Image.Type.Filled; _bigRing.fillMethod = Image.FillMethod.Radial360; _bigRing.fillOrigin = (int)Image.Origin360.Bottom;
+            var gap = Box("Gap", back.transform, _dot, Ink, mid, mid, Vector2.zero, new Vector2(150, 150));
+            _bigFace = Box("Face", back.transform, _dot, Color.white, mid, mid, Vector2.zero, new Vector2(140, 140));
+            _bigIcon = Box("Icon", back.transform, null, Color.white, mid, mid, Vector2.zero, new Vector2(98, 98));
+            back.type = gap.type = _bigFace.type = Image.Type.Simple;
+            _bigWord = Label("Word", back.transform, 48, Color.white, new Vector2(0.5f, 1f), new Vector2(0, 62), new Vector2(300, 60));
+            _bigWord.text = "Double-tap";
+        }
+
+        void ShowBig(RunSimulation sim)
+        {
+            bool has = sim.Kit.Big.HasValue;
+            if (_big.gameObject.activeSelf != has) _big.gameObject.SetActive(has);
+            if (!has) return;
+            var color = (Color)BigView.ColorOf(sim.Kit.Big.Value);
+            if (_bigWho != (int)sim.Kit.Big.Value)
+            {
+                _bigWho = (int)sim.Kit.Big.Value;
+                _bigIcon.sprite = PowerIcons.ButtonSprite("big" + _bigWho);
+            }
+            bool ready = sim.BigReady, on = sim.BigOn;
+            _bigPop = Mathf.MoveTowards(_bigPop, ready ? 1f : 0f, Time.deltaTime * 4f);
+            _bigRing.fillAmount = on ? sim.BigLeft : sim.BigCharge;
+            _bigRing.color = on || ready ? Color.white : color;
+            _bigFace.color = on || ready ? color : Color.Lerp(color, Ink, 0.62f);
+            _bigIcon.color = new Color(1f, 1f, 1f, on || ready ? 1f : 0.6f);
+            _big.localScale = Vector3.one * (0.86f + _bigPop * (0.16f + 0.07f * Mathf.Sin(Time.time * 9f)));
+            _bigWord.enabled = ready;
+        }
+
         void BuildPlay()
         {
             _play = Group("Play", _safe).gameObject;
@@ -320,6 +364,7 @@ namespace Slidventure.Game
             _dangerBall.pivot = Vector2.one * 0.5f;
 
             BuildTimers(t);
+            BuildBig(t);
             IconButton("pause", t, tc, new Vector2(0, -50), 104, Tap.Pause);
 
             for (int i = 0; i < _popups.Length; i++)
@@ -370,7 +415,7 @@ namespace Slidventure.Game
             _hint.transform.localScale = Vector3.one * Mathf.Min(1f, 0.7f + _hintAge * 3f);
             const float y0 = 70f, reach = 80f;
             float loop = Mathf.Repeat(_hintAge, 0.85f) / 0.85f, move = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(loop * 1.7f));
-            bool side = _hintShown == Hint.Steer, tap = _hintShown == Hint.Tap;
+            bool side = _hintShown == Hint.Steer, tap = _hintShown == Hint.Tap || _hintShown == Hint.Power;
             _hintTrail.enabled = !tap;
             _handRing.gameObject.SetActive(tap);
             Vector2 tip;
@@ -383,6 +428,8 @@ namespace Slidventure.Game
             else if (tap)
             {
                 float press = Mathf.Abs(Mathf.Sin(_hintAge * 6f));
+                // Two quick taps, then a rest.
+                if (_hintShown == Hint.Power) { float beat = Mathf.Repeat(_hintAge, 1.05f); press = beat < 0.6f ? Mathf.Abs(Mathf.Cos(beat / 0.6f * Mathf.PI * 2f)) : 1f; }
                 tip = new Vector2(0, y0 + press * 26f);
                 _hand.localScale = Vector3.one * (1f + press * 0.08f);
                 _handRing.localScale = Vector3.one * (1.5f - press * 0.8f);
@@ -507,6 +554,7 @@ namespace Slidventure.Game
             _multiplier.text = Times[sim.Multiplier * (twice ? 2 : 1)];
             if (twice) _chipPop = Mathf.Max(_chipPop, 0.25f + 0.2f * Mathf.Sin(Time.time * 8f));
             ShowTimers(sim);
+            ShowBig(sim);
 
             float close = 1f - Mathf.Clamp01(sim.DangerDistance / Tuning.DangerMax);
             float w = Mathf.Lerp(20f, 520f, close);

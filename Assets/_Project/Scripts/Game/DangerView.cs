@@ -102,7 +102,7 @@ namespace Slidventure.Game
                 _gap -= speed * dt;
             }
             // Frozen: pale blue, and it stops turning.
-            float frost = Mathf.MoveTowards(_frozen, sim.Has(PowerKind.Freeze) ? 1f : 0f, dt * 3f);
+            float frost = Mathf.MoveTowards(_frozen, sim.DangerFrozen ? 1f : 0f, dt * 3f);
             if (frost != _frozen) { _frozen = frost; SetGlow(new Color(0.32f, 0.75f, 1f, 0.72f * frost)); }
             speed *= 1f - _frozen;
             _x = Mathf.Lerp(_x, sim.X * 0.85f, 1f - Mathf.Exp(-3.5f * dt));

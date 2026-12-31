@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Slidventure.Core
 {
-    public enum Gesture { None, SwipeUp, SwipeDown, Tap }
+    public enum Gesture { None, SwipeUp, SwipeDown, Tap, DoubleTap }
 
     /// <summary>
     /// Splits one finger into steering, swipes and taps. Positions are in pixels, sizes are relative to the
@@ -16,6 +16,8 @@ namespace Slidventure.Core
         const float SwipeWindow = 0.2f;       // seconds
         const float TapDistance = 0.04f;
         const float TapTime = 0.22f;
+        const float DoubleTime = 0.32f;       // from lifting the finger to lifting it again
+        const float DoubleDistance = 0.22f;
         public const float Slack = 0.01f;     // steering follows the finger on a short rope, so a shaking finger changes nothing
 
         /// <summary>Sideways finger movement since the last frame, as a part of the screen width.</summary>
@@ -25,11 +27,11 @@ namespace Slidventure.Core
         public Vector2 Move { get; private set; }
 
         bool _down, _swiped, _moved;
-        Vector2 _start, _last, _steer;
-        float _startTime, _swipeTime = -9f, _swipeWay;
+        Vector2 _start, _last, _steer, _tapAt;
+        float _tapTime = -9f, _startTime, _swipeTime = -9f, _swipeWay;
         readonly System.Collections.Generic.Queue<Vector3> _trail = new System.Collections.Generic.Queue<Vector3>();
 
-        public void Reset() { _down = false; Drag = 0f; Move = Vector2.zero; }
+        public void Reset() { _down = false; Drag = 0f; Move = Vector2.zero; _tapTime = -9f; }
 
         public Gesture Update(bool pressed, Vector2 pos, float time, float screenWidth)
         {
@@ -50,7 +52,11 @@ namespace Slidventure.Core
             {
                 bool tap = _down && !_swiped && !_moved && time - _startTime <= TapTime;
                 _down = false;
-                return tap ? Gesture.Tap : Gesture.None;
+                if (!tap) return Gesture.None;
+                if (time - _tapTime <= DoubleTime && ((_start - _tapAt) / screenWidth).magnitude < DoubleDistance) { _tapTime = -9f; return Gesture.DoubleTap; }
+                _tapTime = time;
+                _tapAt = _start;
+                return Gesture.Tap;
             }
 
             Vector2 step = (pos - _last) / screenWidth;
@@ -70,6 +76,7 @@ namespace Slidventure.Core
             else if (Mathf.Abs(move.y) > (time - _swipeTime < ReturnTime && move.y * _swipeWay < 0f ? ReturnDistance : SwipeDistance) && Mathf.Abs(move.y) > Mathf.Abs(move.x) * 1.2f)
             {
                 _swiped = true;
+                _tapTime = -9f;
                 _swipeTime = time;
                 _swipeWay = Mathf.Sign(move.y);
                 return move.y > 0f ? Gesture.SwipeUp : Gesture.SwipeDown;

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Slidventure.Game
 {
-    public enum Hint { None, Steer, Up, Down, Tap }
+    public enum Hint { None, Steer, Up, Down, Tap, Power }
 
     /// <summary>
     /// Shows a picture of the right gesture the first time each ride needs it, and slows the game down
@@ -12,10 +12,11 @@ namespace Slidventure.Game
     /// </summary>
     public sealed class Coach
     {
+        const float PowerHint = 3f;           // seconds of real time; after that it can be found out later
         const float SlowDown = 0.2f, TrickSlowDown = 0.4f;
 
         readonly HashSet<string> _known = new HashSet<string>();
-        float _steered, _steerTime, _lastX, _tapTime;
+        float _steered, _steerTime, _lastX, _tapTime, _powerTime;
         RideKind _ride;
 
         public Hint Current { get; private set; }
@@ -30,7 +31,7 @@ namespace Slidventure.Game
                     if (!SaveData.ReadOnly) PlayerPrefs.DeleteKey(Name(ride, hint));
         }
 
-        static string Name(RideKind ride, Hint hint) => (ride == RideKind.Kite ? "hint2_" : "hint_") + ride + "_" + hint;
+        static string Name(RideKind ride, Hint hint) => hint == Hint.Power ? "hint_Power" : (ride == RideKind.Kite ? "hint2_" : "hint_") + ride + "_" + hint;
 
         public bool Knows(RideKind ride, Hint hint)
         {
@@ -48,12 +49,13 @@ namespace Slidventure.Game
             PlayerPrefs.SetInt(name, 1);
         }
 
-        public void Restart() { Current = Hint.None; TimeScale = 1f; _steered = _steerTime = _tapTime = 0f; _lastX = 0f; }
+        public void Restart() { Current = Hint.None; TimeScale = 1f; _steered = _steerTime = _tapTime = _powerTime = 0f; _lastX = 0f; }
 
         public void OnEvent(RunEventKind kind)
         {
             if (kind == RunEventKind.Jump || kind == RunEventKind.Rise) Learn(Hint.Up);
             else if (kind == RunEventKind.Tuck || kind == RunEventKind.Dive) Learn(Hint.Down);
+            else if (kind == RunEventKind.BigUsed) Learn(Hint.Power);
             else if (kind == RunEventKind.TrickStart) Learn(Hint.Tap);
             else if (kind == RunEventKind.RideChanged) _steered = _steerTime = 0f;
             // A big jump, or the start of a glide, is the moment for a trick.
@@ -68,6 +70,7 @@ namespace Slidventure.Game
                 case Hint.Up: return ride == RideKind.Kite ? "Rise" : ride == RideKind.Tube ? "Hop" : "Jump";
                 case Hint.Down: return ride == RideKind.Kite ? "Dive" : "Duck";
                 case Hint.Tap: return "Trick";
+                case Hint.Power: return "Big power";
                 default: return "";
             }
         }
@@ -77,7 +80,7 @@ namespace Slidventure.Game
             _ride = sim.Ride;
             _tapTime -= dt;
             Current = Choose(sim, dt);
-            float goal = Current == Hint.Up || Current == Hint.Down ? SlowDown : Current == Hint.Tap ? TrickSlowDown : 1f;
+            float goal = Current == Hint.Up || Current == Hint.Down ? SlowDown : Current == Hint.Tap || Current == Hint.Power ? TrickSlowDown : 1f;
             TimeScale = Mathf.MoveTowards(TimeScale, goal, dt * 8f);
         }
 
@@ -102,6 +105,7 @@ namespace Slidventure.Game
                 if (row.Kind == RowKind.LowBar && !Knows(_ride, Hint.Down)) return Hint.Down;
                 break;
             }
+            if (sim.BigReady && sim.Grounded && _powerTime < PowerHint && !Knows(_ride, Hint.Power)) { _powerTime += Time.unscaledDeltaTime; return Hint.Power; }
             if (_tapTime > 0f && !sim.Grounded && !sim.InTrick && !Knows(_ride, Hint.Tap)) return Hint.Tap;
 
             if (Knows(_ride, Hint.Steer)) return Hint.None;

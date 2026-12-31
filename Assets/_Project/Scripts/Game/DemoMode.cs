@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Slidventure.Game
 {
     /// <summary>
-    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|extras|riders|skins|rides|menus|money|store|child|film-<world>|storm-<world>|weather-<world>|posters|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
+    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|big|extras|riders|skins|rides|menus|money|store|child|film-<world>|storm-<world>|weather-<world>|posters|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
     /// The parts do not depend on each other, so they can run at the same time.
     /// </summary>
     public sealed partial class DemoMode : MonoBehaviour
@@ -62,6 +62,7 @@ namespace Slidventure.Game
             if (_part == "child") { StartCoroutine(Child()); return; }
             if (_part == "touch") { StartCoroutine(Touch()); return; }
             if (_part == "powers") { StartCoroutine(AllPowers()); return; }
+            if (_part == "big") { StartCoroutine(BigOnes()); return; }
             if (_part == "extras") { StartCoroutine(Extras()); return; }
             if (_part.StartsWith("hints")) { StartCoroutine(Hints()); return; }
             if (_part.StartsWith("special")) { StartCoroutine(Special()); return; }
@@ -306,6 +307,46 @@ namespace Slidventure.Game
                 if (_sim.Over) break;
             }
             Log($"powers: end {_sim.End}, {_sim.S:0} m, quality level {_game.QualityLevel}, sounds {_game.SoundsPlayed}");
+            Application.Quit();
+        }
+
+        /// <summary>The big power of every rider, used with a real double-tap, and the hint for it.</summary>
+        IEnumerator BigOnes()
+        {
+            UseTouch();
+            _game.PlainKit = false;
+            var me = SaveData.Now;
+            var low = new Vector2(0.4f, 0.3f);
+            foreach (CharacterKind who in Enum.GetValues(typeof(CharacterKind)))
+            {
+                me.Owned |= 1 << (int)who;
+                me.Choose(who);
+                _game.FixedPlace = (PlaceKind)((int)who % Places.Count);
+                _game.Prepare();
+                _game.Bot = new AutoRider();
+                _game.StartRun();
+                yield return new WaitForSeconds(2.4f);
+                if (who == CharacterKind.Kai) yield return Shot("55-0-before");
+                void Coins(int n) => _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Coin, S = _sim.S + 0.5f, X = _sim.X, H = _sim.H + 0.75f, HalfWidth = 3f, HalfLength = 0.5f, Coins = n });
+                Coins(BigPowers.Coins);
+                while (!_sim.BigReady && !_sim.Over) yield return null;
+                // Without the bot the hint appears and the finger is read.
+                _game.Bot = null;
+                _sim.Course.Items.RemoveAll(i => i.IsObstacle && i.Kind != ItemKind.Gap && i.S < _sim.S + 26f);
+                if (who == CharacterKind.Kai) { yield return new WaitForSecondsRealtime(0.45f); yield return Shot("55-0-hint"); }
+                yield return Stroke(low, low, 0.05f);
+                yield return Stroke(low, low, 0.05f);
+                bool used = _sim.BigOn;
+                _game.Coach.Restart();
+                _game.Bot = new AutoRider();
+                yield return new WaitForSeconds(0.25f);
+                yield return Shot($"55-{(int)who + 1}-{who}-a");
+                yield return new WaitForSeconds(who == CharacterKind.Luna ? 0.35f : 1.4f);
+                yield return Shot($"55-{(int)who + 1}-{who}-b");
+                float from = Time.time;
+                while (!_sim.Over && Time.time - from < 1.5f) yield return null;
+                Log($"{who}: double-tap works {used}, still riding {!_sim.Over}, hits {_sim.SmallHits}, hint learned {_game.Coach.Knows(RideKind.Sled, Hint.Power)}");
+            }
             Application.Quit();
         }
 

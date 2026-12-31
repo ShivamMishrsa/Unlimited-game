@@ -382,7 +382,7 @@ namespace Slidventure.Game
             _storm.Follow(Sim, _path, dt);
             _mood.Weather(Sim.Weather.Phase == WeatherPhase.Calm ? Sim.Span.Place : Sim.Weather.Place, Sim.Weather.Strength, _storm.Flash);
             _mood.Follow(Sim.Span.Place, dt);
-            _items.Follow(s, _state == State.Title ? Time.time : Sim.Time);
+            _items.Follow(s, _state == State.Title ? Time.time : Sim.MoveTime);
             _rider.Waiting = _state == State.Title;
             Dress();
             _rider.Follow(Sim, _path, dt);
@@ -395,11 +395,12 @@ namespace Slidventure.Game
             _effects.Snowfall(_rider.Feet + f.Fwd * 14f - f.Right * (Sim.Weather.Side * Sim.Weather.Strength * 11f));
             _effects.Storm(Sim.Weather.Phase == WeatherPhase.Calm ? Sim.Span.Place : Sim.Weather.Place, Sim.Weather.Strength, Sim.Weather.Side, f, _rider.Feet, _state == State.Riding ? Sim.Speed : 0f, dt);
             if (_state == State.Riding && Sim.Weather.Phase == WeatherPhase.Storm && Sim.Weather.Place == PlaceKind.IceCave) _camera.Shake(0.22f);
-            if (_state == State.Riding && Sim.DangerCloseness > 0.02f && !Sim.Has(PowerKind.Freeze))
+            if (_state == State.Riding && Sim.DangerCloseness > 0.02f && !Sim.DangerFrozen)
                 _effects.Front(Sim.Span.Place, _path.At(_danger.FrontS), _danger.FrontHeight, _danger.Radius, Sim.Speed, Sim.DangerCloseness, dt);
             if (_state == State.Riding)
             {
                 if (Sim.Grounded) _effects.Spray(_rider.Feet, f.Fwd, f.Right, f.Up, Sim.Speed, Sim.SideSpeed, dt);
+                if (Sim.BigOn) _effects.Sparkle(_rider.Feet + f.Up * Random.Range(0.1f, 1.6f) + f.Right * Random.Range(-1f, 1f) - f.Fwd * 0.4f, f.Fwd * (Sim.Speed * 0.45f) + f.Up * 1.5f, 1, BigView.ColorOf(Sim.Kit.Big.Value));
                 if (Sim.InWind) _effects.Sparkle(_rider.Feet + f.Up * Random.Range(-1f, 3f) + f.Right * Random.Range(-3f, 3f) + f.Fwd * 16f, f.Fwd * (Sim.Speed * -0.6f), 1, Color.white);
                 if (Sim.Flying) _effects.Sparkle(_rider.Feet + f.Up * 0.7f - f.Fwd * 0.5f, f.Fwd * (Sim.Speed * 0.3f) - f.Up * 3f, 2, new Color(1f, 0.62f, 0.15f));
                 if (Sim.DangerCloseness > 0.02f) _effects.SnowballSpray(_danger.Contact + f.Fwd * _danger.Radius * 0.7f, f.Fwd, f.Right, _danger.Radius, Sim.Speed, dt);
@@ -482,6 +483,15 @@ namespace Slidventure.Game
                         var color = (Color)PowerIcons.ColorOf(e.Power);
                         _effects.Sparkle(body, fwd * 0.9f, 26, color);
                         _hud.Say(PowerIcons.Names[(int)e.Power], Color.Lerp(color, Color.white, 0.45f));
+                        break;
+                    case RunEventKind.BigReady:
+                        _effects.Sparkle(body, fwd * 0.9f, 24, BigView.ColorOf(Sim.Kit.Big.Value));
+                        break;
+                    case RunEventKind.BigUsed:
+                        Color big = BigView.ColorOf(Sim.Kit.Big.Value);
+                        _effects.Sparkle(body, fwd * 0.9f, 60, big);
+                        _camera.Shake(0.6f);
+                        _hud.Say(BigPowers.Of(Sim.Kit.Big.Value).Name + "!", Color.Lerp(big, Color.white, 0.4f));
                         break;
                     case RunEventKind.Smash:
                         _effects.Burst(body + fwd.normalized, fwd * 0.8f, 26, 0.34f);

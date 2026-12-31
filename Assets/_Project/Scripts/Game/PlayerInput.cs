@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 namespace Slidventure.Game
 {
-    /// <summary>Touch on phones; mouse or keyboard on a computer (arrows or WASD, E for tricks).</summary>
+    /// <summary>Touch on phones; mouse or keyboard on a computer (arrows or WASD, E for tricks, Q for the big power).</summary>
     public sealed class PlayerInput
     {
         // Dragging across this part of the screen crosses the whole slope.
@@ -69,7 +69,8 @@ namespace Slidventure.Game
             else if (_gestures.Drag != 0f) sim.TargetX += _gestures.Drag / FullSlopeDrag * Tuning.HalfWidth * 2f;
             if (gesture == Gesture.SwipeUp && !sim.Gliding) sim.Jump();
             else if (gesture == Gesture.SwipeDown && !sim.Gliding) sim.Tuck();
-            else if (gesture == Gesture.Tap) sim.Trick();
+            else if (gesture == Gesture.DoubleTap && sim.UseBig()) { }
+            else if (gesture == Gesture.Tap || gesture == Gesture.DoubleTap) sim.Trick();
 
             if (keys == null) return;
             float side = (keys.rightArrowKey.isPressed || keys.dKey.isPressed ? 1f : 0f) - (keys.leftArrowKey.isPressed || keys.aKey.isPressed ? 1f : 0f);
@@ -77,6 +78,7 @@ namespace Slidventure.Game
             if (keys.upArrowKey.wasPressedThisFrame || keys.wKey.wasPressedThisFrame || keys.spaceKey.wasPressedThisFrame) sim.Jump();
             if (keys.downArrowKey.wasPressedThisFrame || keys.sKey.wasPressedThisFrame) sim.Tuck();
             if (keys.eKey.wasPressedThisFrame) sim.Trick();
+            if (keys.qKey.wasPressedThisFrame) sim.UseBig();
         }
     }
 }

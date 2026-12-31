@@ -10,6 +10,7 @@ namespace Slidventure.Game
         Material _material;
         float _size, _shieldOut, _magnetOut, _rocketOut, _cheer, _push, _goggleDown;
         bool _ghost;
+        BigView _big;
         /// <summary>On the title screen the rider looks at the player and waves.</summary>
         public bool Waiting;
         /// <summary>Set by the shop: this ride is shown instead of the one of the run, and the rider turns around slowly.</summary>
@@ -53,6 +54,9 @@ namespace Slidventure.Game
             {
                 parent = _scarf[i] = Part("Scarf", parent, i == 0 ? new Vector3(0.13f, 0.55f, -0.17f) : new Vector3(0, 0, -0.21f), null, material);
             }
+
+            _big = Pivot("Big power", transform, Vector3.zero).gameObject.AddComponent<BigView>();
+            _big.Init(material);
 
             _tracks = new TrailRenderer[2];
             for (int i = 0; i < 2; i++)
@@ -231,6 +235,7 @@ namespace Slidventure.Game
             _lean.localPosition = Vector3.zero;
             _lean.localRotation = Quaternion.identity;
             _lean.gameObject.SetActive(true);
+            _big.Hide();
         }
 
         /// <summary>Back on the ride after a crash.</summary>
@@ -257,6 +262,7 @@ namespace Slidventure.Game
             if (kind == RunEventKind.Land) _squash = 1f;
             else if (kind == RunEventKind.Jump || kind == RunEventKind.RampLaunch) _squash = -0.7f;
             else if (kind == RunEventKind.NewBest || kind == RunEventKind.PowerUp) _cheer = 0.9f;
+            else if (kind == RunEventKind.BigUsed) { _big.Begin(); _cheer = 0.9f; }
             else if (kind == RunEventKind.TrickStart) _trickKind = (_trickKind + 1) % 3;
         }
 
@@ -307,6 +313,7 @@ namespace Slidventure.Game
         public void Follow(RunSimulation sim, TrackPath path, float dt)
         {
             ShowPowers(sim, dt);
+            _big.Follow(sim, dt);
             ShowFace(dt);
             var frame = path.At(sim.S);
             if (sim.Ride != _ride || sim.Span.Place != _place) SetTracks(sim.Ride, sim.Span.Place);
@@ -323,11 +330,13 @@ namespace Slidventure.Game
             _yaw = Mathf.Lerp(_yaw, sim.SideSpeed * 2.6f, blend);
             float pitch = sim.Gliding ? Mathf.Clamp(-sim.VerticalSpeed * 3.4f, -28f, 32f) : sim.Grounded ? (sim.H > 0.05f && sim.OnRamp ? -13f : 0f) : Mathf.Clamp(-sim.VerticalSpeed * 2.2f, -20f, 24f);
             _pitch = Mathf.Lerp(_pitch, pitch, blend);
-            _tuck = Mathf.Lerp(_tuck, sim.Tucked ? 1f : 0f, 1f - Mathf.Exp(-22f * dt));
+            _tuck = Mathf.Lerp(_tuck, sim.Tucked || (sim.IsBig(CharacterKind.Pip) && !sim.Gliding) ? 1f : 0f, 1f - Mathf.Exp(-22f * dt));
             _squash = Mathf.Lerp(_squash, 0f, 1f - Mathf.Exp(-9f * dt));
 
             float trick = sim.InTrick ? Mathf.SmoothStep(0f, 1f, sim.TrickProgress) * 360f : 0f;
-            Vector3 spin = _trickKind == 0 ? new Vector3(-trick, 0, 0) : _trickKind == 1 ? new Vector3(0, trick, 0) : new Vector3(0, 0, trick);
+            bool super = sim.IsBig(CharacterKind.Luna);
+            if (super) trick = Mathf.SmoothStep(0f, 1f, 1f - sim.BigLeft) * 1080f;
+            Vector3 spin = super ? new Vector3(trick / 3f, trick, 0) : _trickKind == 0 ? new Vector3(-trick, 0, 0) : _trickKind == 1 ? new Vector3(0, trick, 0) : new Vector3(0, 0, trick);
             // Flips turn around the middle of the body, not around the feet.
             var centre = new Vector3(0, 0.6f, 0);
             var spinRot = Quaternion.Euler(spin);
@@ -348,7 +357,7 @@ namespace Slidventure.Game
             _head.localRotation = Quaternion.Euler(-10f - _tuck * 48f, _yaw * 0.6f, 0);
 
             float air = sim.Grounded ? 0f : 1f;
-            float spread = sim.InTrick ? 80f : air * 38f;
+            float spread = sim.InTrick || super ? 80f : air * 38f;
             // On the kite both hands stay on the bar.
             var left = sim.Gliding ? Quaternion.Euler(-88f, -6f, 0) : Quaternion.Euler(28f - spread * 0.7f, -spread + 8f, 0);
             var right = sim.Gliding ? Quaternion.Euler(-88f, 6f, 0) : Quaternion.Euler(28f - spread * 0.7f, spread - 8f, 0);

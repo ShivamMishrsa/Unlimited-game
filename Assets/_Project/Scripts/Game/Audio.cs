@@ -70,6 +70,9 @@ namespace Slidventure.Game
             Play(gem ? "gem" : "coin", gem ? 0.55f : 0.36f, Mathf.Pow(2f, _coinRow / 24f));
         }
 
+        // In the order of CharacterKind.
+        static readonly string[] BigSounds = { "rescue", "trick", "power", "gem", "ride", "thunder", "crack", "launch" };
+
         public void OnEvent(in RunEvent e, RunSimulation sim)
         {
             bool tube = sim.Ride == RideKind.Tube;
@@ -91,6 +94,12 @@ namespace Slidventure.Game
                 case RunEventKind.MultiplierUp: Play("multiplier", 0.7f); break;
                 case RunEventKind.NewBest: Play("best"); break;
                 case RunEventKind.PowerUp: Play("power"); Buzz.Play(25, 110); break;
+                case RunEventKind.BigReady: Play("orb", 0.8f, 1.25f); Buzz.Play(20, 100); break;
+                case RunEventKind.BigUsed:
+                    Play("best", 0.9f); Play(BigSounds[(int)sim.Kit.Big.Value], 0.8f);
+                    Buzz.Play(50, 200);
+                    break;
+                case RunEventKind.BigEnded: Play("powerend", 0.7f, 0.9f); break;
                 case RunEventKind.PowerEnded: Play("powerend", 0.8f); break;
                 case RunEventKind.Mud: Play("mud", 0.7f); Buzz.Play(20, 90); break;
                 case RunEventKind.Smash: Play("smash", 0.9f, Random.Range(0.92f, 1.1f)); Buzz.Play(25, 140); break;
@@ -110,7 +119,7 @@ namespace Slidventure.Game
             // The wind gets louder before it pushes, and howls with every gust.
             float windy = sim.Weather.Strength * Mathf.Clamp01(Weather.WindOf(sim.Weather.Place)), gust = Mathf.Abs(sim.Weather.Push) * 0.16f;
             Set(_wind, loud * Mathf.Max(sim.Gliding || sim.Flying ? 0.55f : 0.1f + fast * 0.16f, windy * (0.62f + gust)), Mathf.Lerp(0.8f + fast * 0.5f, 0.72f + gust, windy), k);
-            Set(_rumble, loud * Mathf.Pow(sim.DangerCloseness, 1.3f) * (sim.Has(PowerKind.Freeze) ? 0.2f : 0.9f), 0.9f + sim.DangerCloseness * 0.3f, k);
+            Set(_rumble, loud * Mathf.Pow(sim.DangerCloseness, 1.3f) * (sim.DangerFrozen ? 0.2f : 0.9f), 0.9f + sim.DangerCloseness * 0.3f, k);
             Worldly(sim, loud, riding || paused, k, dt);
             Set(_rocket, sim.Flying ? loud * 0.45f : 0f, 1f, k);
             // The music is softer in menus, and slows down in slow motion.
@@ -134,7 +143,7 @@ namespace Slidventure.Game
             Set(_world[_worldNow], volume, 1f, k * 0.35f);
             Set(_world[1 - _worldNow], 0f, 1f, k * 0.5f);
             _shoutWait -= dt;
-            if (loud <= 0f || sim.Over || world.Shout == null || _shoutWait > 0f || sim.DangerCloseness < 0.45f || sim.Has(PowerKind.Freeze)) return;
+            if (loud <= 0f || sim.Over || world.Shout == null || _shoutWait > 0f || sim.DangerCloseness < 0.45f || sim.DangerFrozen) return;
             _shoutWait = 4.5f;
             Play(world.Shout, 0.75f, Random.Range(0.94f, 1.06f));
         }

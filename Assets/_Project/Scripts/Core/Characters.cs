@@ -41,6 +41,8 @@ namespace Slidventure.Core
     {
         public bool StartShield, Treasure, Grip, Reach;
         public float TrickScale = 1f, PowerScale = 1f, ScoreScale = 1f, DangerExtra, FallScale = 1f;
+        /// <summary>Whose big power can be used; nobody's in the daily challenge.</summary>
+        public CharacterKind? Big;
         public readonly int[] Levels = new int[Powers.Count];
         /// <summary>The chosen look of each ride; its small bonus counts only while that ride is used.</summary>
         public readonly Skin[] Rides = new Skin[3];
@@ -53,7 +55,7 @@ namespace Slidventure.Core
 
         public static Kit For(CharacterKind who)
         {
-            var kit = new Kit();
+            var kit = new Kit { Big = who };
             switch (who)
             {
                 case CharacterKind.Kai: kit.StartShield = true; break;

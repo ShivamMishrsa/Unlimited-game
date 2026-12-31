@@ -90,6 +90,8 @@ namespace Slidventure.Game
             row.Fill.sizeDelta = new Vector2(Mathf.Max(30f, row.Width * now / target), 30);
         }
 
+        Text _showBig;
+
         void BuildPages()
         {
             _pages = Group("Pages", _safe).gameObject;
@@ -100,6 +102,7 @@ namespace Slidventure.Game
             _show = show.gameObject;
             _showName = Words(show.transform, 96, Ink, 0, -160, 800);
             _showPower = Words(show.transform, 50, Soft, 0, -290, 940);
+            _showBig = Words(show.transform, 41, Hot, 0, -312, 960);
             for (int i = 0; i < 10; i++) _dots.Add(Box("Dot", show.transform, _dot, Grey, Top, Top, new Vector2((i - 3.5f) * 44f, -400), new Vector2(26, 26)));
             _showButton = TextButton("Choose", show.transform, new Vector2(0, -470), new Vector2(760, 170), Green, 80, Tap.Bought, UseShown);
             _showButtonText = _showButton.GetComponentInChildren<Text>();
@@ -292,6 +295,8 @@ namespace Slidventure.Game
                 var c = Characters.Of(ShownRider);
                 _showName.text = c.Name;
                 _showPower.text = c.Power;
+                var big = BigPowers.Of(ShownRider);
+                _showBig.text = "Double-tap: " + big.About.ToLowerInvariant();
                 bool open = me.GoalDone(ShownRider);
                 ShowButton(me.Owns(ShownRider), me.Who == ShownRider, c.Price, !open);
                 if (!open) Fill(_showSpecial, c.GoalText, me.GoalProgress(ShownRider), c.Target);
@@ -309,8 +314,9 @@ namespace Slidventure.Game
                 if (prize) Fill(_showSpecial, "Get all 9 world stamps", me.StampCount, Places.Count);
             }
             // The buttons for the three rides need some room.
-            _showName.rectTransform.anchoredPosition = new Vector2(0, riders ? -160 : -72);
-            _showPower.rectTransform.anchoredPosition = new Vector2(0, riders ? -290 : -194);
+            _showName.rectTransform.anchoredPosition = new Vector2(0, riders ? -100 : -72);
+            _showPower.rectTransform.anchoredPosition = new Vector2(0, riders ? -232 : -194);
+            _showBig.enabled = riders;
             if (rides) _showThen.text = "";
             _rideTabs.SetActive(rides);
             int count = riders ? Characters.Count : Skins.CountOf(ShownRide), at = riders ? (int)ShownRider : _shownSkin[(int)ShownRide];
