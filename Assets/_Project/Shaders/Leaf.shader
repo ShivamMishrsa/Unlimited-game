@@ -38,7 +38,7 @@ Shader "Slidventure/Leaf"
             #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
 
             struct Varyings
@@ -80,7 +80,7 @@ Shader "Slidventure/Leaf"
                 half through = pow(saturate(dot(-eye, sun.direction)), 3.0h) * 0.5h * shade;
                 half3 ambient = lerp(_SlideAmbientDown.rgb, _SlideAmbientUp.rgb, n.y * 0.5h + 0.5h);
                 half3 col = base * (ambient + sun.color * (lit + through));
-                return half4(Haze(col, dist, eye), cover);
+                return half4(Haze(Film(col), dist, eye), cover);
             }
             ENDHLSL
         }

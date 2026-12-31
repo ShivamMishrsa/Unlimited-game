@@ -19,7 +19,7 @@ Shader "Slidventure/LowPoly"
             #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
-            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SLIDE_SIMPLE
             #pragma multi_compile_local_fragment _ _FADE
@@ -64,7 +64,7 @@ Shader "Slidventure/LowPoly"
                 float dist = length(toEye);
                 half3 eye = (half3)(toEye / dist);
                 half3 base = i.color.rgb;
-                half gloss = 0.0h, shine = 40.0h, mirror = 0.0h, own = i.color.a;
+                half gloss = 0.0h, shine = 40.0h, mirror = 0.0h, own = i.color.a, least = 0.06h;
 
                 int kind = (int)(i.skin.w + 0.5);
                 float3 t = i.skin.xyz;
@@ -80,11 +80,11 @@ Shader "Slidventure/LowPoly"
                 {
                     // Two sets of ripples that run downhill at different speeds.
                     half4 a = Noise(t.xz * float2(0.1, 0.075) - float2(0, _Time.y * 0.11)), b = SECOND(t.zx * float2(0.2, 0.275) + float2(-_Time.y * 0.16, _Time.y * 0.02));
-                    half2 bump = (a.ba + b.ba - 1.0h) * (0.25h + 0.55h * near);
+                    half2 bump = (a.ba + b.ba - 1.0h) * (0.18h + 0.36h * near);
                     n = normalize(n + half3(bump.x, 0, bump.y));
                     base *= 0.62h + 0.62h * a.r;
                     base = lerp(base, half3(0.86, 0.95, 1), smoothstep(0.66h, 0.84h, a.r * 0.55h + b.g * 0.5h) * 0.5h * near);
-                    gloss = 0.9h; shine = 90.0h; mirror = 0.75h;
+                    gloss = 1.1h; shine = 110.0h; mirror = 0.92h; least = 0.1h;
                 }
                 else if (kind == STREET)
                 {
@@ -166,7 +166,17 @@ Shader "Slidventure/LowPoly"
                     half rim = 1.0h - saturate(dot(n, eye));
                     base *= 1.0h + rim * rim * 0.55h;
                 }
-                else if (kind != PLAIN && kind != WING)
+                else if (kind == METAL)
+                {
+                    // Coins and gems: hardly any colour of their own light, mostly what is around them.
+                    gloss = 1.3h; shine = 36.0h; mirror = 1.0h; least = 0.3h;
+                }
+                else if (kind == PLAIN)
+                {
+                    // Paint and plastic under a thin clear coat.
+                    gloss = 0.22h; shine = 48.0h; mirror = 0.38h; least = 0.04h;
+                }
+                else if (kind != WING)
                 {
                     half up = smoothstep(0.45h, 0.8h, abs(n.y));
                     // Everything repeats after 5 or 10 metres, so the pieces of the slope fit together.
@@ -191,7 +201,7 @@ Shader "Slidventure/LowPoly"
                         // White cracks.
                         half crack = 1.0h - saturate(abs(lumps + grain * 0.12h) * (22.0h - 13.0h * _SlideStorm.w));
                         base = lerp(base, lerp(half3(0.9, 0.97, 1), half3(0.01, 0.05, 0.16), _SlideStorm.w), crack * (0.45h + 0.45h * _SlideStorm.w));
-                        gloss = 0.8h; shine = 70.0h; mirror = 0.45h;
+                        gloss = 0.8h; shine = 70.0h; mirror = 0.8h; least = 0.12h;
                     }
                     else if (kind == EARTH)
                     {
@@ -225,11 +235,15 @@ Shader "Slidventure/LowPoly"
                     base = lerp(base, _SlideDrift.rgb, stream * _SlideDrift.a);
                 }
                 // Rain makes everything that faces up dark and shiny.
-                if (_SlideStorm.z > 0.01h && kind != WATER && kind != CLOTH && kind != FUR)
+                half damp = max(_SlideStorm.z, _SlideShine.y);
+                if (damp > 0.01h && kind != WATER && kind != CLOTH && kind != FUR && kind != PLAIN && kind != METAL && kind != ICE)
                 {
-                    half wet = _SlideStorm.z * saturate(n.y * 1.5h - 0.3h);
+                    // Puddles stay in the low places; a storm fills them up until everything is wet.
+                    half pool = smoothstep(0.34h, 0.56h, Noise(i.world.xz * 0.045).r);
+                    half wet = max(_SlideStorm.z, _SlideShine.y * (0.35h + 0.65h * pool)) * saturate(i.normal.y * 3.0h - 1.9h);
+                    n = normalize(lerp(n, normalize(i.normal), wet * 0.85h));
                     base *= 1.0h - 0.35h * wet;
-                    gloss = max(gloss, 0.55h * wet); shine = lerp(shine, 60.0h, wet); mirror = max(mirror, 0.5h * wet);
+                    gloss = max(gloss, 0.55h * wet); shine = lerp(shine, 60.0h, wet); mirror = max(mirror, 0.85h * wet); least = max(least, 0.1h * wet);
                 }
 
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
@@ -238,7 +252,21 @@ Shader "Slidventure/LowPoly"
                 half facing = saturate(dot(n, eye)), away = 1.0h - facing;
                 half rim = away * away * away * away * 0.14h;
                 half3 col = base * (ambient + sun.color * lit) + _SlideAmbientUp.rgb * rim * i.color.a;
-                if (mirror > 0.0h) col = lerp(col, lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, saturate(reflect(-eye, n).y * 1.6h)), (0.06h + 0.94h * away * away * away) * mirror);
+                if (mirror > 0.0h)
+                {
+                    half3 seen = Around(reflect(-eye, n));
+                    #if !_SLIDE_SIMPLE
+                    if (_SlideShine.x > 0.01h && i.normal.y > 0.6h && kind != PLAIN && kind != METAL)
+                    {
+                        // The picture of the mirror camera, moved a little by the ripples.
+                        float2 at = GetNormalizedScreenSpaceUV(i.pos) + (n.xz - i.normal.xz) * float2(0.045, 0.075) / (1 + dist * 0.05);
+                        half4 real = SAMPLE_TEXTURE2D(_SlideMirror, sampler_SlideMirror, at);
+                        seen = lerp(seen, real.rgb, real.a * _SlideShine.x * saturate(2.1h - dist * 0.03h));
+                    }
+                    #endif
+                    if (kind == METAL) seen *= lerp(base * 2.9h, half3(1, 1, 1), away * away * away);
+                    col = lerp(col, seen, saturate(least + (1.0h - least) * away * away * away) * mirror * (kind == WATER ? 1.0h : i.color.a));
+                }
                 if (gloss > 0.0h) col += sun.color * sun.shadowAttenuation * gloss * pow(saturate(dot(n, normalize(sun.direction + eye))), shine);
                 // Neon tubes (they carry their own "how lit" value) lose power now and then in the rain. Slow and soft, never a strobe.
                 if (_SlideStorm.z > 0.01h && abs(i.color.a * 255.0h - 10.0h) < 0.6h)
@@ -248,6 +276,7 @@ Shader "Slidventure/LowPoly"
                     base *= lerp(1.0h, 0.35h + 0.65h * smoothstep(0.36h, 0.5h, power), saturate(_SlideStorm.z * 2.0h));
                 }
                 col = lerp(base * 1.15h, col, own);
+                col = Film(col);
                 col = lerp(col, _Glow.rgb, _Glow.a);
                 return half4(Haze(col, dist, eye), 1);
             }

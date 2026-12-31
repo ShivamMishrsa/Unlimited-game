@@ -210,8 +210,16 @@ namespace Slidventure.Game
         {
             var m = new LowPolyMesh();
             m.Place(new Vector3(0, 0, -0.06f), new Vector3(90, 0, 0));
-            m.Cone(Vector3.zero, 0.36f, 0.36f, 0.12f, 14, GoldEdge, Gold);
-            m.Cone(new Vector3(0, -0.025f, 0), 0.2f, 0.2f, 0.17f, 6, GoldEdge, C(0xFFE680, 90));
+            // A round rim, a face that is a little domed, so light runs over it, and a star on both sides.
+            m.Of(Surface.Metal);
+            m.Ring(new Vector3(0, 0.06f, 0), 0.315f, 0.058f, 16, 6, GoldEdge);
+            m.Ball(new Vector3(0, 0.06f, 0), new Vector3(0.3f, 0.055f, 0.3f), 2, Gold);
+            for (int k = -1; k <= 1; k += 2)
+                for (int i = 0; i < 10; i++)
+                {
+                    Vector3 P(int n) { float a = n * Mathf.PI / 5f, r = n % 2 == 0 ? 0.19f : 0.085f; return new Vector3(Mathf.Sin(a) * r, 0.06f + 0.05f * k, Mathf.Cos(a) * r * k); }
+                    m.Tri(new Vector3(0, 0.06f + 0.085f * k, 0), P(i), P(i + 1), C(0xFFE680, 110));
+                }
             return m;
         }
 
@@ -230,7 +238,7 @@ namespace Slidventure.Game
         /// <summary>A blue gem, worth several coins.</summary>
         public static LowPolyMesh Gem()
         {
-            var m = new LowPolyMesh();
+            var m = new LowPolyMesh().Of(Surface.Metal);
             Color32 light = C(0x8FF0FF, 70), mid = C(0x2FB6F5, 90), deep = C(0x1673D6, 120);
             const int n = 6;
             for (int i = 0; i < n; i++)

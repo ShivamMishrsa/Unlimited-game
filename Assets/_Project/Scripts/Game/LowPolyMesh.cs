@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Slidventure.Game
 {
     /// <summary>What a triangle is made of. The shader draws each one differently and uses the same numbers.</summary>
-    public enum Surface { Plain, Snow, Rock, Wood, Water, Earth, Brick, Roof, Facade, Leaf, Ice, Strata, Wing, Street, Cloth, Fur, Lava }
+    public enum Surface { Plain, Snow, Rock, Wood, Water, Earth, Brick, Roof, Facade, Leaf, Ice, Strata, Wing, Street, Cloth, Fur, Lava, Metal }
 
     /// <summary>Collects vertex-coloured triangles. All models are made with it. Round shapes get soft shading by themselves.</summary>
     public sealed class LowPolyMesh
@@ -262,6 +262,7 @@ namespace Slidventure.Game
             var top = foot + Vector3.up * height;
             bool round = Round && sides >= 6;
             if (round && _fine) sides = sides >= 8 ? Mathf.Min(24, sides * 3 / 2) : sides + 3;
+            else if (round && sides < 12) sides += 3;
             int from = Verts.Count;
             for (int i = 0; i < sides; i++)
             {

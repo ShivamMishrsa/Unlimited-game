@@ -25,6 +25,7 @@ namespace Slidventure.Game
         PlaceKind _place;
         float _nextFlash, _flash, _boltLeft, _thunderIn = -1f, _boltX;
 
+        public float Wet { get; private set; }
         /// <summary>Light of the lightning, from 0 to 1.</summary>
         public float Flash => _flash;
         /// <summary>Called when something comes down: where, and how close to the rider.</summary>
@@ -187,6 +188,7 @@ namespace Slidventure.Game
             var wind = f.Right * (w.Side * k * Mathf.Clamp01(Weather.WindOf(_place) + 0.15f));
             Shader.SetGlobalVector("_SlideWind", new Vector4(wind.x, wind.y, wind.z, k));
             var storm = Worlds.Of(_place).Storm;
+            Wet = storm.Wet * k;
             Shader.SetGlobalVector("_SlideStorm", new Vector4(k, _flash, storm.Wet * k, _place == PlaceKind.IceCave ? k : 0f));
             var drift = storm.Drift.linear; drift.a = storm.Drift.a * k;
             Shader.SetGlobalColor("_SlideDrift", drift);

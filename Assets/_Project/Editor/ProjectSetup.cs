@@ -38,7 +38,7 @@ namespace Slidventure.EditorTools
         {
             PlayerSettings.companyName = "Slidventure";
             PlayerSettings.productName = GameName;
-            PlayerSettings.bundleVersion = "0.12.0";
+            PlayerSettings.bundleVersion = "0.13.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SplashScreen.showUnityLogo = false;
@@ -103,8 +103,8 @@ namespace Slidventure.EditorTools
                 pipeline = UniversalRenderPipelineAsset.Create(renderer);
                 AssetDatabase.CreateAsset(pipeline, pipelinePath);
             }
-            pipeline.shadowDistance = 62f;
-            pipeline.shadowCascadeCount = 1;
+            pipeline.shadowDistance = 95f;
+            pipeline.shadowCascadeCount = 2;
             pipeline.msaaSampleCount = 4;
             pipeline.supportsHDR = false;
             pipeline.supportsCameraDepthTexture = false;
@@ -139,6 +139,7 @@ namespace Slidventure.EditorTools
             MakeMaterial("Assets/_Project/Resources/Leaf.mat", "Slidventure/Leaf");
             MakeMaterial(SnowPath, "Slidventure/Snowflake");
             MakeMaterial("Assets/_Project/Resources/Puff.mat", "Slidventure/Puff");
+            MakeMaterial("Assets/_Project/Resources/Contact.mat", "Slidventure/Contact");
             MakeMaterial("Assets/_Project/Resources/Glow.mat", "Slidventure/Glow");
             MakeMaterial("Assets/_Project/Resources/Sky.mat", "Slidventure/Sky");
         }

@@ -18,6 +18,7 @@ namespace Slidventure.Core
     {
         const float Step = 1f;
         const float StraightStart = 50f;
+        const float Lean = 9f;                    // degrees for each degree of turning in a metre
 
         readonly List<TrackFrame> _samples = new List<TrackFrame>(512);
         int _first;                       // sample number stored at _samples[0]
@@ -41,9 +42,11 @@ namespace Slidventure.Core
         TrackFrame MakeFrame(float s)
         {
             float bend = Mathf.SmoothStep(0f, 1f, s / StraightStart);
-            float yaw = bend * (24f * Mathf.Sin(s / 95f + _b) + 10f * Mathf.Sin(s / 41f + _c));
+            // Wide bends with smaller ones in them. The slope leans into each bend, like a real run.
+            float yaw = bend * (33f * Mathf.Sin(s / 95f + _b) + 13f * Mathf.Sin(s / 41f + _c));
+            float turning = bend * (33f / 95f * Mathf.Cos(s / 95f + _b) + 13f / 41f * Mathf.Cos(s / 41f + _c));
             float pitch = 13f + bend * 6f * Mathf.Sin(s / 38f + _a);
-            var rot = Quaternion.Euler(pitch, yaw, 0f);
+            var rot = Quaternion.Euler(pitch, yaw, -Lean * turning);
             return new TrackFrame { Fwd = rot * Vector3.forward, Right = rot * Vector3.right, Up = rot * Vector3.up };
         }
 

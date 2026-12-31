@@ -112,7 +112,7 @@ namespace Slidventure.Game
                 SetModel(_armR, look.Arm);
                 SetModel(_goggles, Goggles(look.GoggleFrame, look.GoggleGlass));
                 for (int i = 0; i < _scarf.Length; i++)
-                    SetModel(_scarf[i], new LowPolyMesh().Of(Surface.Cloth).Box(new Vector3(0, 0, -0.11f), new Vector3(0.17f - i * 0.02f, 0.05f, 0.24f), i % 2 == 0 ? look.ScarfA : look.ScarfB));
+                    SetModel(_scarf[i], new LowPolyMesh().Of(Surface.Cloth).Ball(new Vector3(0, 0, -0.11f), new Vector3(0.1f - i * 0.011f, 0.032f, 0.15f), 2, i % 2 == 0 ? look.ScarfA : look.ScarfB));
                 _scarf[0].gameObject.SetActive(look.Scarf);
                 _eyes.localPosition = new Vector3(0, 0.22f, look.EyeZ);
                 _turn = -55f;       // the face comes into view first

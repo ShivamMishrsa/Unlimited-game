@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Slidventure.Game
 {
     /// <summary>
-    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|big|extras|riders|skins|rides|menus|money|store|child|film-<world>|storm-<world>|weather-<world>|posters|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
+    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|big|extras|riders|skins|rides|menus|money|store|child|film-<world>|storm-<world>|weather-<world>|look-<world>|posters|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
     /// The parts do not depend on each other, so they can run at the same time.
     /// </summary>
     public sealed partial class DemoMode : MonoBehaviour
@@ -66,6 +66,7 @@ namespace Slidventure.Game
             if (_part == "extras") { StartCoroutine(Extras()); return; }
             if (_part.StartsWith("hints")) { StartCoroutine(Hints()); return; }
             if (_part.StartsWith("special")) { StartCoroutine(Special()); return; }
+            if (_part.StartsWith("look")) { StartCoroutine(Look()); return; }
             if (_part.StartsWith("weather")) { StartCoroutine(Storms()); return; }
             if (_part.StartsWith("danger")) { StartCoroutine(Dangers()); return; }
             bool ride = _part != "long" && _part != "fail";
@@ -109,6 +110,7 @@ namespace Slidventure.Game
             canvas.planeDistance = cam.nearClipPlane + 0.05f;
             canvas.enabled = texts;
             Canvas.ForceUpdateCanvases();
+            FindFirstObjectByType<MirrorView>().DrawNow();
             cam.Render();
             canvas.enabled = true;
             RenderTexture.active = target;
@@ -307,6 +309,49 @@ namespace Slidventure.Game
                 if (_sim.Over) break;
             }
             Log($"powers: end {_sim.End}, {_sim.S:0} m, quality level {_game.QualityLevel}, sounds {_game.SoundsPlayed}");
+            Application.Quit();
+        }
+
+        /// <summary>Four quick pictures of one world, and how long a frame takes. SLIDE_LEVEL picks the quality level.</summary>
+        IEnumerator Look()
+        {
+            Quality.Locked = true;
+            if (Environment.GetEnvironmentVariable("SLIDE_FREE") == "1") Application.targetFrameRate = -1;      // as fast as it can, to compare levels
+            if (int.TryParse(Environment.GetEnvironmentVariable("SLIDE_LEVEL"), out int level)) _game.SetQuality(level);
+            if (_game.FixedPlace == PlaceKind.Snow)
+            {
+                // One with a frozen lake early on.
+                var course = new CourseGenerator();
+                for (int seed = 1; seed < 3000; seed++) { course.Reset(seed, PlaceKind.Snow); course.ExtendTo(220f); if (course.IsIce(150f)) { _game.FixedSeed = seed; break; } }
+            }
+            _game.Prepare();
+            _game.Bot = new AutoRider { DoTricks = true };
+            _game.StartRun();
+            _measure = true;
+            for (int i = 0; i < 4; i++)
+            {
+                yield return new WaitForSeconds(i == 0 ? 3.2f : 2.7f);
+                yield return Shot($"80-{_game.FixedPlace}-{i}");
+            }
+            if (Environment.GetEnvironmentVariable("SLIDE_FREE") == "1")
+            {
+                // How long the graphics card needs for one picture of a phone screen. Reading one pixel waits for it.
+                var cam = Camera.main; var mirror = FindFirstObjectByType<MirrorView>();
+                var target = new RenderTexture(1080, 2340, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = level < 3 ? 4 : 2 };
+                var one = new Texture2D(1, 1, TextureFormat.RGB24, false);
+                cam.targetTexture = target;
+                var clock = new System.Diagnostics.Stopwatch();
+                for (int i = 0; i < 130; i++)
+                {
+                    if (i == 30) clock.Start();
+                    mirror.DrawNow(); cam.Render();
+                    RenderTexture.active = target; one.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = null;
+                }
+                Log($"one picture takes {clock.Elapsed.TotalMilliseconds / 100:0.00} ms at level {level}");
+                cam.targetTexture = null;
+            }
+            _times.Sort();
+            Log($"{_sim.S:0} m, end {_sim.End}, frame median {_times[_times.Count / 2]:0.0} ms, 95% {_times[_times.Count * 95 / 100]:0.0} ms, level {_game.QualityLevel}");
             Application.Quit();
         }
 

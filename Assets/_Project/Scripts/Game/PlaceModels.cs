@@ -420,15 +420,35 @@ namespace Slidventure.Game
         {
             var m = new LowPolyMesh();
             Vector3 nose = new Vector3(0, 2.05f, 1.15f), tail = new Vector3(0, 2.16f, -0.62f);
-            for (int k = -1; k <= 1; k += 2)
+            // A sail that is full of wind: curved from side to side and from front to back.
+            const int across = 20, along = 6;
+            Vector3 P(int i, int j)
             {
-                Vector3 tip = new Vector3(1.75f * k, 1.86f, -0.78f), mid = new Vector3(0.9f * k, 2.2f, 0.12f), back = new Vector3(0.9f * k, 2.02f, -0.62f);
-                m.Sheet(nose, mid, new Vector3(0, 2.3f, 0.1f), colors[0]);
-                m.Sheet(new Vector3(0, 2.3f, 0.1f), mid, back, colors[1]);
-                m.Sheet(new Vector3(0, 2.3f, 0.1f), back, tail, colors[2]);
-                m.Sheet(mid, tip, back, colors[3]);
-                Bar(m, new Vector3(0.34f * k, 1.12f, 0.42f), new Vector3(0.05f * k, 2.2f, 0.1f));
+                float u = i / (float)across * 2f - 1f, au = Mathf.Abs(u), v = j / (float)along;
+                float front = Mathf.Lerp(1.15f, -0.66f, Mathf.Pow(au, 1.25f)), rear = -0.62f - 0.2f * au + 0.16f * Mathf.Sin(au * Mathf.PI);
+                float full = Mathf.Sin(v * Mathf.PI) * (1f - au * au) * 0.2f + 0.07f * Mathf.Sin(v * Mathf.PI) * Mathf.Abs(Mathf.Sin(u * Mathf.PI * 3f));
+                return new Vector3(u * 1.75f, 2.1f + 0.12f * Mathf.Sin(au * Mathf.PI) - 0.26f * au * au + full, Mathf.Lerp(front, rear, v));
             }
+            int from = m.Verts.Count;
+            m.Of(Surface.Plain);
+            for (int i = 0; i < across; i++)
+                for (int j = 0; j < along; j++)
+                {
+                    float au = Mathf.Abs((i + 0.5f) / across * 2f - 1f);
+                    var c = au > 0.62f ? colors[3] : j < 2 ? colors[0] : j < 4 ? colors[1] : colors[2];
+                    m.Quad(P(i, j), P(i + 1, j), P(i + 1, j + 1), P(i, j + 1), c);
+                }
+            m.Smooth(from);
+            from = m.Verts.Count;
+            for (int i = 0; i < across; i++)
+                for (int j = 0; j < along; j++)
+                {
+                    float au = Mathf.Abs((i + 0.5f) / across * 2f - 1f);
+                    var c = au > 0.62f ? colors[3] : j < 2 ? colors[0] : j < 4 ? colors[1] : colors[2];
+                    m.Quad(P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j), c);
+                }
+            m.Smooth(from);
+            for (int k = -1; k <= 1; k += 2) Bar(m, new Vector3(0.34f * k, 1.12f, 0.42f), new Vector3(0.05f * k, 2.2f, 0.1f));
             Bar(m, new Vector3(-0.36f, 1.12f, 0.42f), new Vector3(0.36f, 1.12f, 0.42f));
             Bar(m, nose, tail);
             return m;

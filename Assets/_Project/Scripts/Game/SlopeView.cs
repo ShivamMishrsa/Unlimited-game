@@ -8,7 +8,7 @@ namespace Slidventure.Game
     public sealed class SlopeView : MonoBehaviour
     {
         const float Length = 40f;
-        const float RowStep = 2.5f;
+        const float RowStep = 2f;
         static readonly float[] Cols = { -36f, -25f, -17f, -11.5f, -7.6f, -5.6f, -3.4f, -1.15f, 1.15f, 3.4f, 5.6f, 7.6f, 11.5f, 17f, 25f, 36f };
 
         sealed class Piece { public GameObject Go; public Mesh Mesh; public int Index; }

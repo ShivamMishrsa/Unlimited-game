@@ -14,8 +14,11 @@ half4 _SlideAmbientUp, _SlideAmbientDown, _SlideSkyMiddle, _SlideSkyTop;
 float4 _SlideSunDir;
 float4 _SlideWind;      // xyz where it blows to, w how strong
 half4 _SlideStorm;      // x how strong, y lightning, z how wet, w cracks in the ice
+half4 _SlideShine;      // x how much of the mirror picture can be used, y how wet or polished the ground of this world is
 half4 _SlideDrift;      // dust that streams over the ground, a how much
-TEXTURE2D(_SlideNoise); SAMPLER(sampler_SlideNoise);   // r soft lumps, g fine grain, ba slope of the lumps
+TEXTURE2D(_SlideNoise); SAMPLER(sampler_SlideNoise);
+TEXTURE2D(_SlideMirror); SAMPLER(sampler_SlideMirror); // the world upside down; alpha 0 where only sky is
+// _SlideNoise: r soft lumps, g fine grain, ba slope of the lumps
 TEXTURE2D(_SlideLeaves); SAMPLER(sampler_SlideLeaves); // r shade, g where snow lies, a shape
 
 // The same numbers as the enum Surface.
@@ -35,6 +38,7 @@ TEXTURE2D(_SlideLeaves); SAMPLER(sampler_SlideLeaves); // r shade, g where snow 
 #define CLOTH 14
 #define FUR 15
 #define LAVA 16
+#define METAL 17
 
 struct Attributes { float4 pos : POSITION; float3 normal : NORMAL; half4 color : COLOR; float4 skin : TEXCOORD0; };
 
@@ -47,6 +51,23 @@ float3 SlideWorld(Attributes v)
 }
 
 half4 Noise(float2 uv) { return SAMPLE_TEXTURE2D(_SlideNoise, sampler_SlideNoise, uv); }
+
+// Very bright places keep some of their shape instead of turning flat white.
+half3 Film(half3 c)
+{
+    half3 over = max(c - 0.72h, 0);
+    return min(c, 0.72h) + over / (1.0h + over * 3.4h);
+}
+
+// What can be seen in a shiny thing: sky above, a bright edge at the horizon, the sun and the ground.
+half3 Around(half3 dir)
+{
+    half3 sky = lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, smoothstep(0.0h, 0.3h, dir.y));
+    sky = lerp(sky, _SlideSkyTop.rgb, smoothstep(0.25h, 0.85h, dir.y));
+    half3 ground = _SlideAmbientDown.rgb * (0.55h + 0.45h * saturate(1.0h + dir.y));
+    half3 c = lerp(ground, sky, smoothstep(-0.09h, 0.05h, dir.y));
+    return c + _MainLightColor.rgb * pow(saturate(dot(dir, (half3)_SlideSunDir.xyz)), 60.0h) * 1.4h;
+}
 
 half3 Haze(half3 col, float dist, half3 toEye)
 {

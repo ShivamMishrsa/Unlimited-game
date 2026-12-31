@@ -32,6 +32,8 @@ namespace Slidventure.Core
         public float SideSpeed { get; private set; }
         public float VerticalSpeed { get; private set; }
         public float Speed { get; private set; }
+        /// <summary>Height of what is under the rider; NaN over a gap.</summary>
+        public float GroundBelow { get; private set; }
         public float Time { get; private set; }
         public bool Grounded { get; private set; }
         public bool Tucked => _tuck > 0f && Grounded;
@@ -137,6 +139,7 @@ namespace Slidventure.Core
             _level = 0;
             _glideTrick = _revived = false;
             Events.Clear();
+            GroundBelow = 0f;
             S = X = H = SideSpeed = VerticalSpeed = Time = 0f;
             Speed = Tuning.StartSpeed;
             Grounded = true;
@@ -421,6 +424,7 @@ namespace Slidventure.Core
             if (_tuck > 0f) _tuck -= dt;
             float ground = GroundHeight();
             bool hole = _hole = float.IsNaN(ground);
+            GroundBelow = ground;
             if (Flying || Floating)
             {
                 const float w = 6f;
