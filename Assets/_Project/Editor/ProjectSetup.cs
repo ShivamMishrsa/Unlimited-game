@@ -38,7 +38,7 @@ namespace Slidventure.EditorTools
         {
             PlayerSettings.companyName = "Slidventure";
             PlayerSettings.productName = GameName;
-            PlayerSettings.bundleVersion = "0.11.0";
+            PlayerSettings.bundleVersion = "0.12.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SplashScreen.showUnityLogo = false;

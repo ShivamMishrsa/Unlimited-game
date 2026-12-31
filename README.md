@@ -2,7 +2,7 @@
 
 An endless 3D downhill game for Android and iPhone, made in Unity. "Slidventure" is a working name.
 
-**Status:** version 0.11.0. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
+**Status:** version 0.12.0. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
 
 <p>
 <img src="Docs/Screenshots/world-dunes.png" width="180"> <img src="Docs/Screenshots/world-volcano.png" width="180"> <img src="Docs/Screenshots/world-town.png" width="180"> <img src="Docs/Screenshots/world-jungle.png" width="180"> <img src="Docs/Screenshots/world-icecave.png" width="180"> <img src="Docs/Screenshots/world-canyon.png" width="180"> <img src="Docs/Screenshots/world-sky.png" width="180"> <img src="Docs/Screenshots/world-city.png" width="180">
@@ -50,15 +50,32 @@ Eight riders, each with one small power:
 | Rider | Power | How to get |
 |---|---|---|
 | Kai | Starts with a shield | Free |
-| Luna | Tricks give 20% more points | 1,000 coins |
-| Pip | Steers better on ice and water | 2,000 coins |
-| Max | Power-ups last 20% longer | 3,000 coins |
-| Zuri | Finds more gems and shortcuts | 4,000 coins |
-| Bolt | Always pulls in close coins | 6,000 coins |
-| Yuki | Danger starts further behind | Ride 3,000 m in the snow |
-| Coco | Falls slowly after jumps | Do 100 tricks |
+| Luna | Tricks give 20% more points | 200 tricks and 25,000 coins |
+| Pip | Steers better on ice and water | 50,000 m on the tube and 50,000 coins |
+| Max | Power-ups last 20% longer | 500 power-ups and 90,000 coins |
+| Zuri | Finds more gems and shortcuts | 1,000 gems and 150,000 coins |
+| Bolt | Always pulls in close coins | 50,000 points in one run and 250,000 coins |
+| Yuki | Danger starts further behind | Ride 75,000 m in the snow |
+| Coco | Falls slowly after jumps | Do 3,000 tricks |
 
-- **Shop:** riders, four colours for each ride, and five upgrades for each power-up.
+Ten special rides have their own shape and a very small bonus while they are ridden:
+
+| Ride | Bonus | Coins |
+|---|---|---|
+| Race Sled | 5% more points | 10,000 |
+| Snow Scooter | Tricks give 15% more points | 25,000 |
+| Dragon Sled | 5% more coins | 45,000 |
+| Rocket Sled | 10% more coins | 80,000 |
+| Duck | 5% more points | 8,000 |
+| Donut | 5% more coins | 20,000 |
+| Shark | 10% more coins | 50,000 |
+| Eagle Wings | 5% more points | 15,000 |
+| Paper Plane | 5% more coins | 35,000 |
+| Dragon Wings | 10% more coins and points | 100,000 |
+
+<img src="Docs/Screenshots/ride-dragon.png" width="180"> <img src="Docs/Screenshots/ride-shark.png" width="180"> <img src="Docs/Screenshots/ride-wings.png" width="180">
+
+- **Shop:** riders, ten special rides, four colours for each ride (3,000 to 15,000 coins), and five upgrades for each power-up (800 to 20,000 coins).
 - **Missions:** three at a time. Finishing all three raises all points by 0.1, up to x3.
 - **World stamps:** ride 300 m in a world for its stamp. All nine give the Rainbow rides.
 - **Daily gift:** seven gifts in a row. A missed day does not reset it.
@@ -160,4 +177,4 @@ If a phone cannot keep up, `Quality.cs` lowers the drawing sharpness and shadow 
 
 ## Self-playing test
 
-The Windows build can play itself and save screenshots, without sound; add `-batchmode` to run it without a window: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-`, `special-`, `weather-` or `storm-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `menus`, `money`, `store`, `child`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`, `posters`, `film-` before a world).
+The Windows build can play itself and save screenshots, without sound; add `-batchmode` to run it without a window: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-`, `special-`, `weather-` or `storm-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `rides`, `menus`, `money`, `store`, `child`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`, `posters`, `film-` before a world).

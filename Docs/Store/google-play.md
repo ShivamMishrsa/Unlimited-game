@@ -44,6 +44,7 @@ Checked against Google's pages in December 2026. The forms change, so read each 
 > • A daily gift. Miss a day and you lose nothing
 > • A daily challenge with the same slope for everyone
 > • World stamps and new colours for your rides
+> • Ten special rides: a dragon sled, a shark tube, a paper plane and more
 >
 > EASY TO START
 > Drag to steer, swipe up to jump, swipe down to duck, tap in the air for a trick. The game shows you how, once, and then lets you ride. You can also play without internet.
@@ -112,9 +113,9 @@ Create these under *Monetise > Products*. The IDs must be exactly the same.
 |---|---|---|---|
 | `starter_pack` | One time | $2.99 | ₹149 |
 | `remove_ads` | One time | $3.99 | ₹199 |
-| `coins_2000` | Can be bought again | $0.99 | ₹49 |
-| `coins_6000` | Can be bought again | $2.49 | ₹129 |
-| `coins_15000` | Can be bought again | $4.99 | ₹249 |
+| `coins_10000` | Can be bought again | $0.99 | ₹49 |
+| `coins_40000` | Can be bought again | $2.49 | ₹129 |
+| `coins_120000` | Can be bought again | $4.99 | ₹249 |
 
 The prices are a first guess. Google fills in the other countries, and you can change them.
 

@@ -121,6 +121,7 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [x] Daily challenge, same slope for everyone
 - [x] 7-day reward that pauses if a day is missed
 - [x] World stamps and their special skin
+- [x] Ten special rides, and higher prices with a goal for every rider
 - [x] Saving on the phone
 - [ ] Google Play Games leaderboard and cloud save (needs the Google Play developer account and the final app ID)
 - [ ] Coin prices balanced from real play (first prices are set from simulated runs)
