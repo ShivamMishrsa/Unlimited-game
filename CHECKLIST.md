@@ -124,7 +124,9 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [x] Ten special rides, and higher prices with a goal for every rider
 - [x] A big double-tap power for every rider
 - [x] Real reflections, better shadows, leaning bends and rounder shapes (0.13.0)
-- [ ] 0.13.0 tried on a phone: still smooth, and the double-tap is easy
+- [x] 0.13.0 tried on a phone (Realme 9): runs well
+- [x] Smoother controls, two thumbs, steering choice in the settings, fairer hits (0.14.0)
+- [ ] 0.14.0 tried on a phone: steering, swipes and hits feel right
 - [x] Saving on the phone
 - [ ] Google Play Games leaderboard and cloud save (needs the Google Play developer account and the final app ID)
 - [ ] Coin prices balanced from real play (first prices are set from simulated runs)
