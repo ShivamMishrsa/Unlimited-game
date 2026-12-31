@@ -5,7 +5,7 @@ namespace Slidventure.Core
 {
     public enum RunEnd { None, Crashed, Fell, Caught }
 
-    public enum RunEventKind { RideChanged, Rise, Bounce, Jump, Dive, Tuck, RampLaunch, Land, SmallHit, TrickStart, TrickDone, TrickFailed, NearMiss, Coin, Orb, PowerUp, PowerEnded, Mud, Smash, Rescue, MultiplierUp, NewBest, Ended, Revived }
+    public enum RunEventKind { RideChanged, Rise, Bounce, Jump, Dive, Tuck, RampLaunch, Land, SmallHit, TrickStart, TrickDone, TrickFailed, NearMiss, Coin, Orb, PowerUp, PowerEnded, Mud, Smash, Rescue, MultiplierUp, NewBest, Ended, Revived, StormComing, StrikeLanded }
 
     public struct RunEvent
     {
@@ -21,6 +21,7 @@ namespace Slidventure.Core
         public readonly CourseGenerator Course = new CourseGenerator();
         public readonly List<RunEvent> Events = new List<RunEvent>();
         public readonly RunStats Stats = new RunStats();
+        public readonly Weather Weather = new Weather();
         /// <summary>The powers and upgrades of this run.</summary>
         public Kit Kit { get; private set; } = Kit.Plain;
 
@@ -100,6 +101,7 @@ namespace Slidventure.Core
             Kit = kit ?? Kit.Plain;
             _dangerMax = Tuning.DangerMax + Kit.DangerExtra;
             Stats.Reset();
+            Weather.Reset(seed);
             Course.Reset(seed, firstPlace, Kit.Treasure);
             Course.ExtendTo(Tuning.ViewAhead);
             Span = Course.SpanAt(0f);
@@ -245,7 +247,7 @@ namespace Slidventure.Core
             Time += dt;
             _grace = Mathf.Max(0f, _grace - dt);
             _stumble = Mathf.Max(0f, _stumble - dt / Tuning.StumbleRecover);
-            Speed = Tuning.SpeedAt(S) * Mathf.Lerp(1f, Tuning.StumbleSlow, _stumble) * _boost * (OnIce ? Tuning.IceSpeed : 1f) * (_mud > 0f ? Tuning.MudSlow : 1f) * Mathf.Lerp(1f, Tuning.WindSpeed, _wind);
+            Speed = Tuning.SpeedAt(S) * Mathf.Lerp(1f, Tuning.StumbleSlow, _stumble) * _boost * (OnIce ? Tuning.IceSpeed : 1f) * (_mud > 0f ? Tuning.MudSlow : 1f) * Mathf.Lerp(1f, Tuning.WindSpeed, _wind) * Weather.SpeedScale;
             float ds = Speed * dt;
             S += ds;
             if (S >= Span.End) EnterNextSpan();
@@ -255,11 +257,13 @@ namespace Slidventure.Core
             InWind = Gliding && Course.IsWind(S);
             _wind = Mathf.MoveTowards(_wind, InWind ? 1f : 0f, dt * 2.5f);
             OnIce = Grounded && Course.IsIce(S);
+            if (Weather.Step(dt, S, Speed, Time, Span, Course)) Emit(RunEventKind.StormComing);
             Steer(real);        // steering keeps its normal speed in slow motion, which is the point of it
             MoveVertically(dt);
             if (Over) return;
             Touch(dt);
             if (Over) return;
+            FeelStrikes();
             UpdateTrick(dt);
             UpdateScore(dt, ds);
             UpdateDanger(dt);
@@ -273,6 +277,8 @@ namespace Slidventure.Core
             float want = Mathf.Clamp((_targetX - X) * gain, -max, max);
             SideSpeed = Mathf.Lerp(SideSpeed, want, 1f - Mathf.Exp(-smooth * dt));
             X += SideSpeed * dt;
+            // The wind carries the rider and the place they are heading for, so it has to be steered against.
+            if (Weather.Push != 0f && !Flying) { float carried = Weather.Push * TimeScale * dt; X += carried; _targetX += carried; }
             float limit = SideLimit, edge = Mathf.Abs(X);
             _targetX = Mathf.Clamp(_targetX, -limit, limit);
             BankTilt = Grounded && _bank > 0f && edge > Tuning.BankFrom ? Mathf.Sign(X) * _bank * Mathf.InverseLerp(Tuning.BankFrom, Tuning.BankFrom + 0.8f, edge) : 0f;
@@ -535,6 +541,23 @@ namespace Slidventure.Core
             int drop = 0;
             while (drop < items.Count && items[drop].S + items[drop].HalfLength < S - Tuning.KeepBehind) drop++;
             if (drop > 0) items.RemoveRange(0, drop);
+        }
+
+        /// <summary>A strike costs as much as a small hit and never ends the run by itself.</summary>
+        void FeelStrikes()
+        {
+            var strikes = Weather.Strikes;
+            for (int i = 0; i < strikes.Count; i++)
+            {
+                var k = strikes[i];
+                if (Time < k.Lands) continue;
+                if (!k.Landed) { k.Landed = true; Emit(RunEventKind.StrikeLanded); }
+                if (k.Gone || Time > k.Lands + Tuning.StrikeBurns) continue;
+                if (Mathf.Abs(S - k.S) > Tuning.StrikeRadius || Mathf.Abs(X - k.X) > Tuning.StrikeRadius + Tuning.RiderHalfWidth || (!Gliding && H > 2f)) continue;
+                k.Gone = true;
+                if (Flying || _safe > 0f || Has(PowerKind.Ghost) || Has(PowerKind.Giant)) continue;
+                SmallHit(null);
+            }
         }
 
         void SmallHit(TrackItem item)

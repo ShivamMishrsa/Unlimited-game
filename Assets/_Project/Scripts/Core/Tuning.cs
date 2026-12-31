@@ -83,6 +83,14 @@ namespace Slidventure.Core
         public const float BankFrom = 3.4f, BankMid = 5.6f, BankMidHeight = 1.5f, BankSlope = 0.95f;
         public const float BankExtra = 1.3f;                         // how much further the walls of the cave let the rider go
 
+        // Weather
+        public const float WeatherFirst = 300f;       // no storm before this distance
+        public const float WeatherWarning = 2.4f;     // seconds between the first signs and the storm
+        public const float WeatherSeconds = 9.5f;
+        public const float StrikeWarning = 1.9f;      // how long a mark is seen before something lands on it
+        public const float StrikeBurns = 0.45f;       // it can still hurt this long after landing
+        public const float StrikeRadius = 1.05f;
+
         // Danger
         public const float DangerStart = 17f;         // two early hits are survivable, a third is not
         public const float DangerNear = 14f;          // closer than this it can be seen on screen

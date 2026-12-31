@@ -119,6 +119,78 @@ namespace Slidventure.Tests
         }
 
         [Test]
+        public void EveryWorldHasAStormWithAWarningFirst()
+        {
+            foreach (PlaceKind place in System.Enum.GetValues(typeof(PlaceKind)))
+            {
+                var sim = new RunSimulation(); var bot = new AutoRider();
+                sim.Reset(12, 0, place);
+                float warned = -1f, storm = -1f, warnedS = 0f, most = 0f;
+                for (int i = 0; i < 60 * 45 && !sim.Over && storm < 0f; i++)
+                {
+                    bot.Drive(sim); sim.Step(Dt);
+                    if (warned < 0f && sim.Events.Exists(e => e.Kind == RunEventKind.StormComing)) { warned = sim.Time; warnedS = sim.S; Assert.AreEqual(place, sim.Weather.Place); }
+                    if (warned < 0f) { Assert.AreEqual(0f, sim.Weather.Push); Assert.AreEqual(0f, sim.Weather.Strength); }
+                    if (sim.Weather.Phase == WeatherPhase.Storm) storm = sim.Time;
+                    most = Mathf.Max(most, Mathf.Abs(sim.Weather.Push));
+                    sim.Events.Clear();
+                }
+                Assert.GreaterOrEqual(warnedS, Tuning.WeatherFirst, place.ToString());
+                Assert.Greater(storm, warned + 1.9f, place + " needs a warning of two seconds");
+            }
+        }
+
+        [Test]
+        public void WindPushesButSteeringAlwaysWins()
+        {
+            foreach (PlaceKind place in System.Enum.GetValues(typeof(PlaceKind)))
+            {
+                if (Weather.WindOf(place) <= 0f) continue;
+                var free = EmptyRun(); free.Weather.Force(place);
+                float far = 0f, off = 0f;
+                for (int i = 0; i < 60 * 6; i++) { free.Weather.Step(Dt, 0f, 14f, free.Time, new Span { Start = -10f, End = 9999f, Place = place }, free.Course); far += free.Weather.Push * Dt; }
+                Assert.Greater(Mathf.Abs(far), 0.5f, place + " wind can be felt");
+                // Holding the finger still on one place is enough to stay there.
+                off = Weather.WindOf(place) / RideFeel.Of(Places.RideOf(place)).SteerGain;
+                Assert.Less(off, 0.3f, place + " wind is too strong");
+            }
+        }
+
+        [Test]
+        public void StrikesAreMarkedInTimeAndNeverHitTheSafePath()
+        {
+            int seen = 0;
+            foreach (var place in new[] { PlaceKind.Volcano, PlaceKind.IceCave, PlaceKind.Sky })
+                for (int seed = 0; seed < 25; seed++)
+                {
+                    var sim = new RunSimulation(); var bot = new AutoRider();
+                    sim.Reset(seed, 0, place);
+                    var known = new System.Collections.Generic.HashSet<Strike>();
+                    while (!sim.Over && sim.S < 1100f)
+                    {
+                        bot.Drive(sim); sim.Step(Dt);
+                        foreach (var k in sim.Weather.Strikes) if (known.Add(k)) { seen++; Assert.Greater(k.Lands - sim.Time, 1.5f); Assert.Greater(k.S, sim.S + 15f); Assert.LessOrEqual(Mathf.Abs(k.X), Tuning.HalfWidth); }
+                        sim.Events.Clear();
+                    }
+                    Assert.IsFalse(sim.Over, place + " " + seed);
+                    Assert.AreEqual(0, sim.SmallHits, place + " " + seed);
+                }
+            Assert.Greater(seen, 100);
+        }
+
+        [Test]
+        public void AStrikeOnTheRiderIsASmallHit()
+        {
+            var sim = EmptyRun();
+            sim.Weather.Strikes.Add(new Strike { S = 20f, X = 0f, Born = 0f, Lands = 0.9f });
+            float before = sim.DangerDistance;
+            Ride(sim, 40f);
+            Assert.IsFalse(sim.Over);
+            Assert.AreEqual(1, sim.SmallHits);
+            Assert.Less(sim.DangerDistance, before);
+        }
+
+        [Test]
         public void SpeedRisesToALimit()
         {
             Assert.AreEqual(Tuning.StartSpeed, Tuning.SpeedAt(0f), 0.01f);
@@ -751,11 +823,11 @@ namespace Slidventure.Tests
                 Assert.Greater(Mathf.Abs(x - row.SafeX), Tuning.DeckHalfWidth + CourseGenerator.Corridor, "safe path is too close to the roofs");
                 sim.Course.Items.RemoveAll(i => i.Kind != ItemKind.Deck && i.Kind != ItemKind.Ramp && i.Kind != ItemKind.Coin);
                 sim.Course.Items.RemoveAll(i => i.Kind == ItemKind.Ramp && Mathf.Abs(i.S - row.S) > row.HalfLength + 6f);
-                sim.TargetX = x;
-                Ride(sim, row.S);
+                void Hold(float to) { while (!sim.Over && sim.S < to) { sim.TargetX = x; sim.Step(Dt); } }
+                Hold(row.S);
                 Assert.AreEqual(Tuning.DeckTop, sim.H, 0.05f, $"seed {seed}: not on the roof");
                 Assert.IsTrue(sim.Grounded);
-                Ride(sim, row.S + row.HalfLength + 25f);
+                Hold(row.S + row.HalfLength + 25f);
                 Assert.IsFalse(sim.Over);
                 Assert.AreEqual(0, sim.SmallHits);
                 Assert.GreaterOrEqual(sim.Coins, 6 * Tuning.GemCoins);
@@ -1012,8 +1084,8 @@ namespace Slidventure.Tests
                 Assert.Greater(Mathf.Abs(middle - row.SafeX), Tuning.TunnelRail + 0.3f + CourseGenerator.Corridor, "safe path is too close to the tunnel");
                 // Only the tunnel is kept, and the rider goes for the gems.
                 sim.Course.Items.RemoveAll(i => i.Kind != ItemKind.Rail && i.Kind != ItemKind.Coin);
-                sim.TargetX = middle;
-                Ride(sim, row.S + row.HalfLength + 2f);
+                // The finger stays on the tunnel, also when the wind blows.
+                while (!sim.Over && sim.S < row.S + row.HalfLength + 2f) { sim.TargetX = middle; sim.Step(Dt); }
                 Assert.IsFalse(sim.Over);
                 Assert.AreEqual(0, sim.SmallHits);
                 Assert.GreaterOrEqual(sim.Coins, 6 * Tuning.GemCoins);
