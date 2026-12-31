@@ -2,7 +2,7 @@
 
 An endless 3D downhill game for Android and iPhone, made in Unity. "Slidventure" is a working name.
 
-**Status:** version 0.9.1. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
+**Status:** version 0.10.0. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
 
 <p>
 <img src="Docs/Screenshots/world-dunes.png" width="180"> <img src="Docs/Screenshots/world-volcano.png" width="180"> <img src="Docs/Screenshots/world-town.png" width="180"> <img src="Docs/Screenshots/world-jungle.png" width="180"> <img src="Docs/Screenshots/world-icecave.png" width="180"> <img src="Docs/Screenshots/world-canyon.png" width="180"> <img src="Docs/Screenshots/world-sky.png" width="180"> <img src="Docs/Screenshots/world-city.png" width="180">
@@ -131,6 +131,8 @@ The parts `posters` and `film-snow` (or another world) of the self-playing test 
 | `Scripts/Game` | Everything you see: worlds (`Worlds.cs` has the colours and texts of each), models, rides, dangers, camera, effects, hints, screens and controls |
 | `Editor` | Project setup and builds |
 | `Tests` | Automatic tests. Run them in *Window > General > Test Runner*. |
+
+Materials such as bark, rock, brick, snow, water and leaves are drawn by the shaders in `Assets/_Project/Shaders`; `Surfaces.cs` says which colour gets which material.
 
 All models, music and sounds are made in code (`Tools/make_audio.py` makes the audio). See [LICENSES.md](LICENSES.md).
 

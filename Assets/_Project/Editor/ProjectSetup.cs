@@ -38,7 +38,7 @@ namespace Slidventure.EditorTools
         {
             PlayerSettings.companyName = "Slidventure";
             PlayerSettings.productName = GameName;
-            PlayerSettings.bundleVersion = "0.9.1";
+            PlayerSettings.bundleVersion = "0.10.0";
             PlayerSettings.colorSpace = ColorSpace.Linear;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             PlayerSettings.SplashScreen.showUnityLogo = false;
@@ -136,6 +136,7 @@ namespace Slidventure.EditorTools
         static void SetUpMaterials()
         {
             MakeMaterial(MaterialPath, "Slidventure/LowPoly");
+            MakeMaterial("Assets/_Project/Resources/Leaf.mat", "Slidventure/Leaf");
             MakeMaterial(SnowPath, "Slidventure/Snowflake");
             MakeMaterial("Assets/_Project/Resources/Sky.mat", "Slidventure/Sky");
         }
