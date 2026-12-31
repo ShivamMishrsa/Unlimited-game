@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using Slidventure.Core;
 using UnityEngine;
 
@@ -167,14 +168,17 @@ namespace Slidventure.Game
             return l;
         }
 
-        public static Sprite ToSprite(PowerKind kind) => ToSprite(Draw(kind));
-        public static Sprite ButtonSprite(string name) => ToSprite(DrawButton(name));
+        // Many screens use the same icon: it is drawn only once.
+        static readonly Dictionary<string, Sprite> _made = new Dictionary<string, Sprite>();
+        public static Sprite ToSprite(PowerKind kind) => _made.TryGetValue("power " + kind, out var s) && s != null ? s : _made["power " + kind] = ToSprite(Draw(kind));
+        public static Sprite ButtonSprite(string name) => _made.TryGetValue(name, out var s) && s != null ? s : _made[name] = ToSprite(DrawButton(name));
 
         static Sprite ToSprite(List<Shape> shapes)
         {
             const int size = 96, sub = 3;
             var px = new Color32[size * size];
-            for (int y = 0; y < size; y++)
+            Parallel.For(0, size, y =>
+            {
                 for (int x = 0; x < size; x++)
                 {
                     float r = 0, g = 0, b = 0, a = 0;
@@ -187,6 +191,7 @@ namespace Slidventure.Game
                     if (a > 0f) px[y * size + x] = new Color32((byte)(r / a), (byte)(g / a), (byte)(b / a), (byte)(a / (sub * sub) * 255f));
                     else px[y * size + x] = new Color32(255, 255, 255, 0);
                 }
+            });
             var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
             tex.SetPixels32(px);
             tex.Apply(false, true);
