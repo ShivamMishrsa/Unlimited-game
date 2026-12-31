@@ -99,6 +99,7 @@ namespace Slidventure.Game
             _camera.gameObject.tag = "MainCamera";
             _hud = new GameObject("Hud").AddComponent<Hud>(); _hud.Init();
             _audio = new GameObject("Audio").AddComponent<Audio>(); _audio.Init();
+            _wild.Call = (kind, side) => { if (_state == State.Riding) _audio.Animal(kind, side); };
             _quality = new Quality();
             _input.Catch = OnPress;
             SetUpMoney();
@@ -134,6 +135,7 @@ namespace Slidventure.Game
                 var at = _camera.transform;
                 foreach (var one in some)
                 {
+                    if (one.Key == null || one.Value == null) continue;      // the rider was dressed again meanwhile
                     var look = new RenderParams(one.Key) { shadowCastingMode = ShadowCastingMode.On, receiveShadows = true, worldBounds = new Bounds(at.position + at.forward * 3f, Vector3.one) };
                     var place = Matrix4x4.TRS(at.position + at.forward * 3f - at.up * 1.4f, Quaternion.identity, Vector3.one * 0.0005f);
                     for (int k = 0; k < one.Value.subMeshCount; k++) Graphics.RenderMesh(look, one.Value, k, place);
@@ -535,7 +537,7 @@ namespace Slidventure.Game
                         if (Sim.Span.Place != _place) { _place = Sim.Span.Place; _effects.SetPlace(_place); }
                         _effects.Burst(body, fwd * 0.9f, 26, 0.3f);
                         _hud.Say(Sim.Ride == RideKind.Tube ? "Tube!" : Sim.Ride == RideKind.Kite ? "Fly!" : "Sled!", new Color(1f, 0.82f, 0.2f));
-                        if (Sim.Span.NewPlace) _hud.Say(Worlds.Of(_place).Name, Color.white);
+                        if (Sim.Span.NewPlace) { _hud.Say(Worlds.Of(_place).Name, Color.white); _audio.Play("newworld", 0.6f); }
                         break;
                     case RunEventKind.StormComing: Warn(); break;
                     case RunEventKind.Mud: _effects.Burst(_rider.Feet, fwd * 0.6f, 14, 0.26f); _camera.Shake(0.4f); _hud.Say("Sinking sand!", new Color(1f, 0.8f, 0.45f)); break;

@@ -17,12 +17,13 @@ namespace Slidventure.Game
 
         static Vector4 P(float x, float y, float z, float w) => new Vector4(x, y, z, w);
 
-        public static LowPolyMesh Of(AnimalKind kind)
+        public static LowPolyMesh Of(AnimalKind kind, bool far = false)
         {
             // Small and beside the track: few triangles are enough.
             bool fine = LowPolyMesh.FineByDefault;
-            LowPolyMesh.FineByDefault = false;
+            LowPolyMesh.FineByDefault = false; LowPolyMesh.Simpler = far ? 2 : 1;
             var m = Make(kind);
+            LowPolyMesh.Simpler = 0;
             LowPolyMesh.FineByDefault = fine;
             return m;
         }

@@ -128,7 +128,11 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [x] Smoother controls, two thumbs, steering choice in the settings, fairer hits (0.14.0)
 - [x] Boosters for the start: rocket launcher (2 free), magnet, double score (0.15.0)
 - [x] Livelier first minute: jump, power-up, distance gates, second world sooner (0.15.0)
-- [ ] 0.15.0 tried on a phone: steering, swipes and hits feel right, rocket start is fun
+- [x] No stop when one world changes into the next (0.16.0)
+- [x] Animals, homes, trees and better reflections in all nine worlds; volcano repainted (0.16.0)
+- [x] A song for every world, new surroundings, animal voices (0.16.0)
+- [ ] 0.16.0 tried on a phone: steering, swipes and hits feel right, rocket start is fun, world changes are smooth, songs sound good
+- [ ] Store pictures and videos updated to 0.16.0
 - [x] Saving on the phone
 - [ ] Google Play Games leaderboard and cloud save (needs the Google Play developer account and the final app ID)
 - [ ] Coin prices balanced from real play (first prices are set from simulated runs)

@@ -10,6 +10,8 @@ namespace Slidventure.Game
     public sealed class LowPolyMesh
     {
         /// <summary>True for things seen from close by: softer boxes and rounder balls. New models take it over.</summary>
+        /// <summary>Round shapes get simpler: 1 for small things close to the track, 2 for those further away.</summary>
+        [System.ThreadStatic] public static int Simpler;
         public static bool FineByDefault { get => !_coarse; set => _coarse = !value; }
         [System.ThreadStatic] static bool _coarse;      // models are made on several threads at once
 
@@ -291,7 +293,8 @@ namespace Slidventure.Game
         /// </summary>
         public LowPolyMesh Tube(Color32 color, int sides, Vector2 flat, params Vector4[] line)
         {
-            const int steps = 3;
+            int steps = Simpler == 0 ? 3 : Simpler == 1 ? 2 : 1;
+            if (Simpler > 0) sides = Mathf.Max(4, Simpler == 1 ? sides * 3 / 4 : sides * 3 / 5);
             var rings = new List<Vector4>();
             for (int i = 0; i + 1 < line.Length; i++)
                 for (int k = 0; k < steps; k++)
@@ -378,6 +381,7 @@ namespace Slidventure.Game
             bool stone = lumps > 0.095f && (kind == Surface.Rock || kind == Surface.Strata);
             float size = Mathf.Max(radius.x, Mathf.Max(radius.y, radius.z));
             if (detail > 0 && (stone || (_fine && size > 0.12f && detail < 2))) detail++;
+            if (Simpler > 0 && detail > 0 && size < (Simpler == 1 ? 0.06f : 0.34f)) detail--;
             int from = Verts.Count;
             var keep = Skin;
             Skin = kind;

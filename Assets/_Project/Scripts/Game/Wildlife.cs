@@ -61,7 +61,7 @@ namespace Slidventure.Game
     /// <summary>Moves the animals beside the track. They are reused, and nobody can touch them.</summary>
     public sealed class Wildlife : MonoBehaviour
     {
-        sealed class Animal { public GameObject Go; public Transform T; public Herd Herd; public int Number; public float Clock, Off; }
+        sealed class Animal { public GameObject Go; public Transform T; public Herd Herd; public int Number; public float Clock, Off; public bool Called; }
 
         readonly List<Herd> _waiting = new List<Herd>();
         readonly List<Animal> _live = new List<Animal>();
@@ -74,6 +74,9 @@ namespace Slidventure.Game
         /// <summary>Slow phones show fewer of them.</summary>
         public static int Most = 24;
         public int Shown => _live.Count;
+        /// <summary>The first of a group says something when the rider comes near: who, and on which side (-1 to 1).</summary>
+        public System.Action<AnimalKind, float> Call;
+        float _quiet;
 
         public void Init(TrackPath path, Material material)
         {
@@ -111,6 +114,7 @@ namespace Slidventure.Game
 
         public void Follow(float s, float dt)
         {
+            _quiet -= dt;
             // One new group in a frame at most.
             for (int i = 0; i < _waiting.Count; i++)
             {
@@ -120,7 +124,7 @@ namespace Slidventure.Game
                 for (int k = 0; k < h.Count && _live.Count < Most; k++)
                 {
                     var a = Get(h.Kind, Key(h.Kind, h.Move));
-                    a.Herd = h; a.Number = k; a.Clock = 0f; a.Off = ((h.Seed * 13 + k * 37) % 100) * 0.0628f;
+                    a.Herd = h; a.Number = k; a.Clock = 0f; a.Called = false; a.Off = ((h.Seed * 13 + k * 37) % 100) * 0.0628f;
                     _live.Add(a);
                 }
                 break;
@@ -130,6 +134,12 @@ namespace Slidventure.Game
                 var a = _live[i];
                 a.Clock += dt;
                 float at = Move(a, s);
+                if (a.Number == 0 && !a.Called && at < s + (a.Herd.Kind == AnimalKind.Whale ? 70f : 24f))
+                {
+                    a.Called = true;
+                    // Never two at once, or it turns into noise.
+                    if (_quiet <= 0f && at > s - 2f) { _quiet = 2.6f; Call?.Invoke(a.Herd.Kind, Mathf.Clamp(a.Herd.X * 0.09f, -0.7f, 0.7f)); }
+                }
                 if (at > s - 14f) continue;
                 Recycle(a);
                 _live[i] = _live[_live.Count - 1];

@@ -26,3 +26,5 @@ GoogleService-Info.plist
 # Made for a release build only
 live-settings.json*
 release.json
+
+__pycache__/

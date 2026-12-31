@@ -56,9 +56,9 @@ namespace Slidventure.Game
             _gondolas = new[] { Models.Gondola(0), Models.Gondola(1), Models.Gondola(2) };
             _oasis = SceneryModels.Oasis();
             _streetTrees = new[] { SceneryModels.StreetTree(0), SceneryModels.StreetTree(1), SceneryModels.StreetTree(2) };
-            _mushrooms = new[] { SceneryModels.GlowMushrooms(0), SceneryModels.GlowMushrooms(1) };
+            LowPolyMesh.Simpler = 2; _mushrooms = new[] { SceneryModels.GlowMushrooms(0), SceneryModels.GlowMushrooms(1) }; LowPolyMesh.Simpler = 0;
             _neonPalms = new[] { SceneryModels.NeonPalm(0), SceneryModels.NeonPalm(1) };
-            _goat = AnimalModels.Of(AnimalKind.Goat).Still(); _sheep = AnimalModels.Of(AnimalKind.Sheep).Still();
+            _goat = AnimalModels.Of(AnimalKind.Goat, true).Still(); _sheep = AnimalModels.Of(AnimalKind.Sheep, true).Still();
             _bush = SceneryModels.FlowerBush(Models.C(0x4C8A3C), Models.C(0xA6D46A), Models.C(0xFF7AB8));
             _cactus = PlaceModels.CactusPlant();
             _clayRock = Stone(PlaceModels.Clay, PlaceModels.Cream, 0.5f);
@@ -550,7 +550,7 @@ namespace Slidventure.Game
                     case PlaceKind.City:
                         // Two rows of towers on each side; the row further away is taller.
                         if (i < 6) PutAt(_towers[pick % 4], s0 + (i / 2 + 0.2f + size * 0.4f) * 13.3f, (i % 2 * 2 - 1) * R(15.5f, 18f), 0f, 1f, R(-9f, 7f));
-                        else if (i > 17 && !g.Open) Put(_neonPalms[pick % 2], s, side * 7.1f, turn, 0.9f + size * 0.3f, 0f);
+                        else if (i > 17 && i % 2 == 0 && !g.Open) Put(_neonPalms[pick % 2], s, side * 7.1f, turn, 0.9f + size * 0.3f, 0f);
                         else if (i < 12) PutAt(_towers[pick % 4], s0 + ((i - 6) / 2 + 0.2f + size * 0.4f) * 13.3f, (i % 2 * 2 - 1) * R(26f, 34f), 0f, 1.25f, R(2f, 19f));
                         break;
                     case PlaceKind.IceCave:

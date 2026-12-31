@@ -103,12 +103,10 @@ _clips = {}
 
 def clip(name):
     if name not in _clips:
-        with wave.open(os.path.join(AUDIO, name + ".wav")) as f:
-            data = np.frombuffer(f.readframes(f.getnframes()), dtype=np.int16).astype(np.float32) / 32768
-            if f.getnchannels() == 2: data = data.reshape(-1, 2).mean(axis=1)
-            if f.getframerate() != RATE:
-                data = np.interp(np.arange(0, len(data), f.getframerate() / RATE), np.arange(len(data)), data)
-            _clips[name] = data
+        import imageio_ffmpeg
+        file = next(p for p in (os.path.join(AUDIO, name + end) for end in (".wav", ".ogg")) if os.path.exists(p))
+        raw = subprocess.run([imageio_ffmpeg.get_ffmpeg_exe(), "-loglevel", "error", "-i", file, "-f", "s16le", "-ac", "1", "-ar", str(RATE), "-"], capture_output=True, check=True).stdout
+        _clips[name] = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768
     return _clips[name]
 
 
@@ -133,7 +131,7 @@ def sound(shots, parts):
                     c = c[: len(mix) - s]
                     mix[s:s + len(c)] += c
         for name, volume in loops.items():
-            if name == "music": continue
+            if name == "music" or name.startswith("song-"): continue      # a film has one tune from start to end
             c = np.resize(clip(name), count * step)
             mix[at * step:(at + count) * step] += c * np.repeat(volume, step)
         at += count

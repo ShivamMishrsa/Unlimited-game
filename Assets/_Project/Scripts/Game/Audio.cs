@@ -9,10 +9,14 @@ namespace Slidventure.Game
     {
         readonly Dictionary<string, AudioClip> _clips = new Dictionary<string, AudioClip>();
         readonly AudioSource[] _voices = new AudioSource[10];
-        AudioSource _music, _slide, _water, _wind, _rumble, _rocket;
+        AudioSource _slide, _water, _wind, _rumble, _rocket;
         // Two of them, so one world can fade out while the next one fades in.
         readonly AudioSource[] _world = new AudioSource[2];
         int _worldNow;
+        // The same for the songs. The next one starts exactly on a bar of the old one.
+        readonly AudioSource[] _song = new AudioSource[2];
+        int _songNow;
+        double _songAt;
         float _shoutWait;
         int _next, _coinRow;
         float _lastCoin = -9f;
@@ -27,7 +31,7 @@ namespace Slidventure.Game
         {
             foreach (var clip in Resources.LoadAll<AudioClip>("Audio")) _clips[clip.name] = clip;
             for (int i = 0; i < _voices.Length; i++) _voices[i] = Source(null, false);
-            _music = Source("music", true);
+            for (int i = 0; i < 2; i++) _song[i] = Source(i == 0 ? "music" : null, true);
             _slide = Source("slide", true);
             _water = Source("water", true);
             _wind = Source("wind", true);
@@ -47,14 +51,14 @@ namespace Slidventure.Game
             return s;
         }
 
-        public void Play(string name, float volume = 1f, float pitch = 1f)
+        public void Play(string name, float volume = 1f, float pitch = 1f, float side = 0f)
         {
             if (!Settings.Sound) return;
             if (!_clips.TryGetValue(name, out var clip)) { Debug.LogError("Sound missing: " + name); return; }
             var s = _voices[_next];
             _next = (_next + 1) % _voices.Length;
             s.Stop();
-            s.clip = clip; s.volume = volume; s.pitch = pitch;
+            s.clip = clip; s.volume = volume; s.pitch = pitch; s.panStereo = side;
             s.Play();
             Played++;
 #if UNITY_EDITOR || SLIDVENTURE_DEMO
@@ -68,6 +72,20 @@ namespace Slidventure.Game
             _coinRow = Time.time - _lastCoin < 0.45f ? Mathf.Min(_coinRow + 1, 12) : 0;
             _lastCoin = Time.time;
             Play(gem ? "gem" : "coin", gem ? 0.55f : 0.36f, Mathf.Pow(2f, _coinRow / 24f));
+        }
+
+        // In the order of AnimalKind; the quiet ones have none.
+        static readonly string[] Calls =
+        {
+            "call-penguin", "call-bear", "call-seal", "call-fox", "call-camel", "call-meerkat", null, "call-vulture", null, null, "call-firebird", "call-cat", "call-dog", "call-duck", "call-pigeon",
+            "call-flamingo", "call-crocodile", "call-monkey", "call-parrot", "call-bat", "call-penguin", "call-goat", "call-eagle", "call-sheep", "call-pigeon", "call-whale", "call-cat", "call-robot", "call-robot"
+        };
+
+        public void Animal(AnimalKind kind, float side)
+        {
+            if (Calls[(int)kind] == null) return;
+            float own = kind == AnimalKind.NeonCat ? 1.35f : kind == AnimalKind.IcePenguin ? 1.12f : kind == AnimalKind.NightDrone ? 0.8f : 1f;
+            Play(Calls[(int)kind], kind == AnimalKind.Whale ? 0.55f : 0.4f, own * Random.Range(0.94f, 1.07f), side);
         }
 
         // In the order of CharacterKind.
@@ -128,7 +146,33 @@ namespace Slidventure.Game
             Worldly(sim, loud, riding || paused, k, dt);
             Set(_rocket, sim.Flying ? loud * 0.45f : 0f, 1f, k);
             // The music is softer in menus, and slows down in slow motion.
-            Set(_music, Settings.Music ? (riding ? 0.5f : paused ? 0.16f : 0.34f) : 0f, riding ? Mathf.Lerp(0.84f, 1f, Mathf.InverseLerp(Tuning.SlowScale, 1f, sim.TimeScale)) : 1f, k * 0.6f);
+            Music(riding || paused ? Worlds.Of(sim.Span.Place).Song : "music", Settings.Music ? (riding ? 0.5f : paused ? 0.16f : 0.34f) : 0f, riding ? Mathf.Lerp(0.84f, 1f, Mathf.InverseLerp(Tuning.SlowScale, 1f, sim.TimeScale)) : 1f, k * 0.6f, dt);
+        }
+
+        /// <summary>Each world has its own song. A new one waits for the end of the bar, so the beat goes on without a stumble.</summary>
+        void Music(string name, float volume, float pitch, float k, float dt)
+        {
+            var now = _song[_songNow]; var other = _song[1 - _songNow]; double time = AudioSettings.dspTime;
+            bool changing = time < _songAt;
+            if (!changing && now.clip != _clips[name] && other.volume < 0.01f)
+            {
+                double bar = now.clip.length / (now.clip == _clips["music"] ? 32 : 16), left = bar - now.timeSamples / (double)now.clip.frequency % bar;
+                if (left < 0.3) left += bar;           // the phone needs a moment to open the next song
+                other.Stop();
+                other.clip = _clips[name]; other.volume = 0f; other.pitch = 1f;
+                _songAt = time + left;
+                other.PlayScheduled(_songAt);
+                _songNow = 1 - _songNow;
+                (now, other) = (other, now);
+                changing = true;
+#if UNITY_EDITOR || SLIDVENTURE_DEMO
+                Debug.Log($"[Music] {other.clip.name} -> {name} in {left:0.00} s");
+#endif
+            }
+            if (changing) { Set(other, volume, pitch, k); return; }
+            Set(now, volume, pitch, 1f - Mathf.Exp(-9f * dt));
+            Set(other, 0f, 1f, 1f - Mathf.Exp(-4f * dt));
+            if (other.isPlaying && other.volume == 0f) other.Stop();
         }
 
         /// <summary>The sound of the world itself, and a warning call when its danger is close.</summary>

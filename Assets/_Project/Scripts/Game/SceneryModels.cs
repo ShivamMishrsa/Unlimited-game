@@ -219,7 +219,7 @@ namespace Slidventure.Game
             var m = New; Color32 leaf = v == 0 ? C(0x38F0FF, 10) : C(0xFF4FC8, 10), stem = v == 0 ? C(0xFF4FC8, 10) : C(0xFFC23A, 10);
             m.Of(Surface.Earth).Box(new Vector3(0, 0.16f, 0), new Vector3(0.7f, 0.5f, 0.7f), C(0x2C2A4C), 1.15f).Of(Surface.Plain); m.Box(new Vector3(0, 0.42f, 0), new Vector3(0.84f, 0.05f, 0.84f), stem);
             m.Tube(stem, 5, Vector2.one, P(0, 0.3f, 0, 0.05f), P(0.12f, 1.2f, 0, 0.045f), P(0.05f, 2.1f, 0, 0.04f));
-            for (int i = 0; i < 7; i++) { var r = Quaternion.Euler(0, i * 51.4f, 0); Vector3 top = new Vector3(0.05f, 2.1f, 0), b = top + r * new Vector3(0, 0.35f, 0.5f), c = top + r * new Vector3(0, -0.12f, 1.05f); m.Tube(leaf, 4, new Vector2(1f, 0.6f), P(top.x, top.y, top.z, 0.03f), P(b.x, b.y, b.z, 0.05f), P(c.x, c.y, c.z, 0.015f)); }
+            for (int i = 0; i < 7; i++) { var r = Quaternion.Euler(0, i * 51.4f, 0); Vector3 top = new Vector3(0.05f, 2.1f, 0), b = top + r * new Vector3(0, 0.35f, 0.5f), c = top + r * new Vector3(0, -0.12f, 1.05f), wide = r * new Vector3(0.075f, 0, 0), tall = Vector3.up * 0.07f; m.Sheet(top - wide * 0.5f, b - wide, b + wide, leaf); m.Sheet(b - wide, c, b + wide, leaf); m.Sheet(top, b + tall, b - tall, leaf); m.Sheet(b + tall, c, b - tall, leaf); }
             return m.Of(null);
         }
 
