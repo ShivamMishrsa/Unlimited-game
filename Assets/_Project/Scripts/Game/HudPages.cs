@@ -28,7 +28,7 @@ namespace Slidventure.Game
         public int ShownSkin(RideKind ride) => _shownSkin[(int)ride];
 
         readonly List<Image> _tabFaces = new List<Image>(), _rideFaces = new List<Image>(), _dots = new List<Image>();
-        Text _showName, _showPower, _showButtonText, _missionsBonus, _missionsPrize, _stampsHead, _giftText, _dailyBest;
+        Text _showName, _showPower, _showThen, _showButtonText, _missionsBonus, _missionsPrize, _stampsHead, _giftText, _dailyBest;
         Image _showButton, _giftButton;
         Row _showSpecial;
         readonly Row[] _missionRows = new Row[Missions.PerSet], _specialRows = new Row[2], _overRows = new Row[Missions.PerSet];
@@ -100,10 +100,11 @@ namespace Slidventure.Game
             _show = show.gameObject;
             _showName = Words(show.transform, 96, Ink, 0, -160, 800);
             _showPower = Words(show.transform, 50, Soft, 0, -290, 940);
-            for (int i = 0; i < Characters.Count; i++) _dots.Add(Box("Dot", show.transform, _dot, Grey, Top, Top, new Vector2((i - 3.5f) * 44f, -400), new Vector2(26, 26)));
+            for (int i = 0; i < 10; i++) _dots.Add(Box("Dot", show.transform, _dot, Grey, Top, Top, new Vector2((i - 3.5f) * 44f, -400), new Vector2(26, 26)));
             _showButton = TextButton("Choose", show.transform, new Vector2(0, -470), new Vector2(760, 170), Green, 80, Tap.Bought, UseShown);
             _showButtonText = _showButton.GetComponentInChildren<Text>();
-            _showSpecial = MakeRow(show.transform, -500, 880, 46);
+            _showSpecial = MakeRow(show.transform, -466, 880, 46);
+            _showThen = Words(show.transform, 52, Ink, 0, -590, 900);
             _rideTabs = Group("Ride tabs", show.transform).gameObject;
             for (int i = 0; i < 3; i++)
             {
@@ -247,7 +248,7 @@ namespace Slidventure.Game
         void Turn(int step)
         {
             if (Page == Page.Riders) ShownRider = (CharacterKind)(((int)ShownRider + step + Characters.Count) % Characters.Count);
-            else { int i = (int)ShownRide; _shownSkin[i] = (_shownSkin[i] + step + Skins.Count) % Skins.Count; }
+            else { int i = (int)ShownRide; _shownSkin[i] = (_shownSkin[i] + step + Skins.CountOf(ShownRide)) % Skins.CountOf(ShownRide); }
         }
 
         /// <summary>The big button: choose what is owned, or buy it.</summary>
@@ -263,6 +264,7 @@ namespace Slidventure.Game
         {
             var me = SaveData.Now;
             _titleCoins.text = me.Coins.ToString("N0");
+            _titleCoins.fontSize = me.Coins < 100000 ? 62 : me.Coins < 1000000 ? 50 : 38;
             _dailyDot.SetActive(me.GiftReady(Today));
             bool riders = Page == Page.Riders, rides = Page == Page.Rides, shop = riders || rides || Page == Page.Powers || Page == Page.Coins;
             _show.SetActive(riders || rides);
@@ -290,21 +292,28 @@ namespace Slidventure.Game
                 var c = Characters.Of(ShownRider);
                 _showName.text = c.Name;
                 _showPower.text = c.Power;
-                ShowButton(me.Owns(ShownRider), me.Who == ShownRider, c.Price, c.IsSpecial);
-                if (c.IsSpecial) Fill(_showSpecial, string.Format(c.Special, c.SpecialTarget.ToString("N0")), me.SpecialProgress(ShownRider), c.SpecialTarget);
+                bool open = me.GoalDone(ShownRider);
+                ShowButton(me.Owns(ShownRider), me.Who == ShownRider, c.Price, !open);
+                if (!open) Fill(_showSpecial, c.GoalText, me.GoalProgress(ShownRider), c.Target);
+                _showThen.text = c.IsSpecial ? "Then free!" : "Then " + c.Price.ToString("N0") + " coins";
             }
             else if (rides)
             {
                 int skin = _shownSkin[(int)ShownRide];
                 bool prize = skin == Skins.Prize;
-                _showName.text = Skins.Names[skin];
+                var look = Skins.Of(ShownRide, skin);
+                _showName.text = look.Name;
+                _showPower.text = look.About;
                 for (int i = 0; i < 3; i++) _rideFaces[i].color = i == (int)ShownRide ? Sun : Blue;
-                ShowButton(me.OwnsSkin(ShownRide, skin), me.Skin[(int)ShownRide] == skin, Skins.PriceOf(skin), prize);
+                ShowButton(me.OwnsSkin(ShownRide, skin), me.Skin[(int)ShownRide] == skin, look.Price, prize);
                 if (prize) Fill(_showSpecial, "Get all 9 world stamps", me.StampCount, Places.Count);
             }
-            _showPower.enabled = riders;
+            // The buttons for the three rides need some room.
+            _showName.rectTransform.anchoredPosition = new Vector2(0, riders ? -160 : -72);
+            _showPower.rectTransform.anchoredPosition = new Vector2(0, riders ? -290 : -194);
+            if (rides) _showThen.text = "";
             _rideTabs.SetActive(rides);
-            int count = riders ? Characters.Count : Skins.Count, at = riders ? (int)ShownRider : _shownSkin[(int)ShownRide];
+            int count = riders ? Characters.Count : Skins.CountOf(ShownRide), at = riders ? (int)ShownRider : _shownSkin[(int)ShownRide];
             for (int i = 0; i < _dots.Count; i++)
             {
                 _dots[i].enabled = i < count;
@@ -330,7 +339,7 @@ namespace Slidventure.Game
                 {
                     var who = i == 0 ? CharacterKind.Yuki : CharacterKind.Coco;
                     var c = Characters.Of(who);
-                    Fill(_specialRows[i], c.Name + ": " + string.Format(c.Special, c.SpecialTarget.ToString("N0")), me.Owns(who) ? c.SpecialTarget : me.SpecialProgress(who), c.SpecialTarget);
+                    Fill(_specialRows[i], c.Name + ": " + c.GoalText.ToLowerInvariant(), me.Owns(who) ? c.Target : me.GoalProgress(who), c.Target);
                 }
                 _stampsHead.text = $"World stamps {me.StampCount}/{Places.Count}";
                 for (int i = 0; i < Places.Count; i++)
@@ -367,6 +376,7 @@ namespace Slidventure.Game
             bool locked = special && !owned;
             _showButton.gameObject.SetActive(!locked);
             ShowRow(_showSpecial, locked);
+            _showThen.enabled = locked;
             if (locked) return;
             _showButtonText.text = used ? "Riding now" : owned ? "Choose" : price.ToString("N0") + " coins";
             _showButton.color = used ? Grey : owned || SaveData.Now.Coins >= price ? Green : Grey;

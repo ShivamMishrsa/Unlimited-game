@@ -70,6 +70,7 @@ namespace Slidventure.Core
         // Score
         public int Score => (int)_score;
         public int Coins { get; private set; }
+        float _coinRest;
         public int Multiplier { get; private set; }
         public int SmallHits { get; private set; }
         public int Tricks { get; private set; }
@@ -121,6 +122,7 @@ namespace Slidventure.Core
             Speed = Tuning.StartSpeed;
             Grounded = true;
             DangerDistance = _dangerGoal = Tuning.DangerStart + Kit.DangerExtra;
+            _coinRest = 0f;
             Coins = SmallHits = Tricks = NearMisses = 0;
             Multiplier = 1;
             End = RunEnd.None;
@@ -489,7 +491,15 @@ namespace Slidventure.Core
                     float reachH = Gliding || giant ? 1.7f : it.Kind == ItemKind.Coin ? 1f : 1.4f;
                     if (Mathf.Abs(rise + height * 0.5f - it.H) > reachH) continue;
                     it.Used = true;
-                    if (it.Kind == ItemKind.Coin) { Coins += it.Coins; Emit(RunEventKind.Coin, AddPoints(Tuning.CoinPoints * it.Coins), it); }
+                    if (it.Kind == ItemKind.Coin)
+                    {
+                        Coins += it.Coins;
+                        // The bonus of the ride adds up until it is a whole coin.
+                        _coinRest += it.Coins * Kit.On(Ride).Coins;
+                        int extra = (int)(_coinRest + 0.0001f);
+                        if (extra > 0) { _coinRest -= extra; Coins += extra; Stats.Add(StatKind.Coins, extra); }
+                        Emit(RunEventKind.Coin, AddPoints(Tuning.CoinPoints * it.Coins), it);
+                    }
                     else if (it.Kind == ItemKind.Power) Give((PowerKind)it.Variant);
                     else { _dangerGoal = Mathf.Min(_dangerMax, _dangerGoal + Tuning.DangerOrb); Emit(RunEventKind.Orb, 0, it); }
                     continue;
@@ -579,19 +589,19 @@ namespace Slidventure.Core
             if (_trick < Tuning.TrickTime) return;
             _trick = -1f;
             Tricks++;
-            Emit(RunEventKind.TrickDone, AddPoints(Mathf.RoundToInt(Tuning.TrickPoints * Kit.TrickScale)));
+            Emit(RunEventKind.TrickDone, AddPoints(Mathf.RoundToInt(Tuning.TrickPoints * Kit.TrickScale * (1f + Kit.On(Ride).Tricks))));
         }
 
         int AddPoints(int points)
         {
-            points = Mathf.RoundToInt(points * Multiplier * (Has(PowerKind.DoubleScore) ? 2 : 1) * Kit.ScoreScale);
+            points = Mathf.RoundToInt(points * Multiplier * (Has(PowerKind.DoubleScore) ? 2 : 1) * Kit.ScoreScale * (1f + Kit.On(Ride).Score));
             _score += points;
             return points;
         }
 
         void UpdateScore(float dt, float ds)
         {
-            _score += ds * Multiplier * (Has(PowerKind.DoubleScore) ? 2 : 1) * Kit.ScoreScale;
+            _score += ds * Multiplier * (Has(PowerKind.DoubleScore) ? 2 : 1) * Kit.ScoreScale * (1f + Kit.On(Ride).Score);
             Stats.Move(Span.Place, Gliding, ds, Score);
             _clean += dt;
             int m = Mathf.Min(Tuning.MultiplierMax, 1 + (int)(_clean / Tuning.MultiplierStep));

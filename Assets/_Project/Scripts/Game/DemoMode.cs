@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Slidventure.Game
 {
     /// <summary>
-    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|extras|riders|skins|menus|money|store|child|film-<world>|storm-<world>|weather-<world>|posters|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
+    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|extras|riders|skins|rides|menus|money|store|child|film-<world>|storm-<world>|weather-<world>|posters|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
     /// The parts do not depend on each other, so they can run at the same time.
     /// </summary>
     public sealed partial class DemoMode : MonoBehaviour
@@ -52,6 +52,7 @@ namespace Slidventure.Game
             _game.Prepare();
             if (_part == "riders") { StartCoroutine(Riders()); return; }
             if (_part == "skins") { StartCoroutine(SkinTour()); return; }
+            if (_part == "rides") { StartCoroutine(SpecialRides()); return; }
             if (_part == "menus") { StartCoroutine(Menus()); return; }
             if (_part.StartsWith("save")) { StartCoroutine(Saving()); return; }
             if (_part.StartsWith("film") || _part.StartsWith("storm")) { StartCoroutine(Film()); return; }
@@ -606,12 +607,13 @@ namespace Slidventure.Game
         IEnumerator SkinTour()
         {
             UseTouch();
+            SaveData.Now.Coins = 123456;
             yield return TapOn("Shop");
             yield return TapOn("Rides");
             foreach (RideKind ride in Enum.GetValues(typeof(RideKind)))
             {
                 yield return TapOn(ride.ToString());
-                for (int i = 0; i < Skins.Count; i++)
+                for (int i = 0; i < Skins.CountOf(ride); i++)
                 {
                     yield return new WaitForSeconds(1.1f);
                     yield return Shot($"61-{ride}-{i}");
@@ -622,13 +624,36 @@ namespace Slidventure.Game
             Application.Quit();
         }
 
+        /// <summary>The special rides on the slope, seen from behind.</summary>
+        IEnumerator SpecialRides()
+        {
+            _game.PlainKit = false;
+            var me = SaveData.Now;
+            foreach (RideKind ride in Enum.GetValues(typeof(RideKind)))
+                for (int i = Skins.Colours; i < Skins.CountOf(ride); i++)
+                {
+                    me.SkinsOwned[(int)ride] |= 1 << i;
+                    me.ChooseSkin(ride, i);
+                    _game.FixedPlace = (PlaceKind)((int)ride * 3 + (i - Skins.Colours) % 3);
+                    _game.Prepare();
+                    _game.Bot = new AutoRider();
+                    _game.StartRun();
+                    float from = Time.time;
+                    while (Time.time - from < 2.2f || (ride == RideKind.Kite && !_sim.Gliding && Time.time - from < 14f)) yield return null;
+                    yield return new WaitForSeconds(1f);
+                    yield return Shot($"63-{ride}-{i}");
+                }
+            Log("special rides done");
+            Application.Quit();
+        }
+
         /// <summary>Uses every page with a finger, like a player would.</summary>
         IEnumerator Menus()
         {
             UseTouch();
             var me = SaveData.Now;
             var beside = new Vector2(0.5f, 0.75f);
-            me.Coins = 1300;
+            me.Coins = 26100; me.Tricks = 200;
             yield return new WaitForSeconds(0.6f);
             yield return TapOn("Shop");
             yield return Shot("62-shop-riders");
@@ -639,15 +664,16 @@ namespace Slidventure.Game
             yield return new WaitForSeconds(0.5f);
             yield return Shot("62-shop-luna");
             yield return TapOn("Choose");
-            Log($"buying Luna: {me.Who == CharacterKind.Luna && me.Coins == 300} ({me.Coins} coins left)");
+            Log($"buying Luna: {me.Who == CharacterKind.Luna && me.Coins == 1100} ({me.Coins} coins left)");
             yield return TapOn("right");
-            yield return TapOn("Choose");
-            Log($"Max is too expensive: {me.Who == CharacterKind.Luna && me.Coins == 300}");
+            yield return new WaitForSeconds(0.5f);
+            yield return Shot("62-shop-max");
+            Log($"Max is locked until his goal is reached: {!me.Buy(CharacterKind.Max) && me.Coins == 1100}");
             yield return TapOn("Powers");
             yield return TapOn("Up Magnet");
             yield return TapOn("Up Rocket");
             yield return Shot("62-shop-powers");
-            Log($"one upgrade bought, one too expensive: {me.Levels[0] == 1 && me.Levels[2] == 0 && me.Coins == 50}");
+            Log($"one upgrade bought, one too expensive: {me.Levels[0] == 1 && me.Levels[2] == 0 && me.Coins == 300}");
             yield return TapOn("back");
             yield return new WaitForSeconds(0.4f);
             yield return Shot("62-title");
@@ -655,7 +681,7 @@ namespace Slidventure.Game
             yield return Shot("62-daily-before");
             yield return TapOn("Take gift");
             yield return Shot("62-daily-after");
-            Log($"gift: {me.Coins == 150}, a second one is refused: {me.TakeGift(Profile.DayOf(DateTime.Now)) == 0}");
+            Log($"gift: {me.Coins == 400}, a second one is refused: {me.TakeGift(Profile.DayOf(DateTime.Now)) == 0}");
             _game.PlainKit = false;
             _game.Bot = new AutoRider { DoTricks = true };
             yield return TapOn("Ride it");
@@ -672,7 +698,7 @@ namespace Slidventure.Game
             yield return Shot("62-over-news-a");
             yield return new WaitForSeconds(1.8f);
             yield return Shot("62-over-news-b");
-            Log($"daily goal paid {me.DailyPaid}, best {me.DailyScore == _sim.Score}, coins right {me.Coins == 150 + 250 + _sim.Coins}, set {me.Set}, stamps {me.StampCount}");
+            Log($"daily goal paid {me.DailyPaid}, best {me.DailyScore == _sim.Score}, coins right {me.Coins == 400 + 250 + _sim.Coins}, set {me.Set}, stamps {me.StampCount}");
             yield return TapOn("home");
             yield return new WaitForSeconds(0.3f);
             yield return TapOn("Missions");
@@ -828,8 +854,8 @@ namespace Slidventure.Game
             yield return Shot("65-riders");
             yield return TapOn("Coins tab");
             yield return Shot("65-coins");
-            Log($"shop open {_game.Shop.Ready}, price {_game.Shop.PriceOf("coins_2000")}");
-            yield return TapOn("Get coins_2000");
+            Log($"shop open {_game.Shop.Ready}, price {_game.Shop.PriceOf("coins_10000")}");
+            yield return TapOn("Get coins_10000");
             yield return new WaitForSeconds(0.3f);
             yield return Shot("65-test-buy");
             yield return TapOn("Cancel");
@@ -942,10 +968,16 @@ namespace Slidventure.Game
             UseTouch();
             if (_part == "save1")
             {
-                me.Coins += 5000;
+                me.Coins += 80000;
+                me.Tricks = 200;
                 yield return TapOn("Shop");
                 yield return TapOn("right");
                 yield return TapOn("Choose");
+                yield return TapOn("Rides");
+                yield return TapOn("Tube");
+                yield return TapOn("left");
+                yield return TapOn("Choose");
+                Log($"bought Luna {me.Owns(CharacterKind.Luna)} and the last tube {me.Skin[1] == Skins.CountOf(RideKind.Tube) - 1}");
                 yield return TapOn("Powers");
                 yield return TapOn("Up Ghost");
                 yield return TapOn("back");

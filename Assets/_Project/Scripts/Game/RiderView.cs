@@ -398,7 +398,8 @@ namespace Slidventure.Game
             Scale(_tube, _tubeOut);
             Scale(_glider, _kiteOut);
             _tubeSpin += sim.SideSpeed * 26f * dt;
-            _tube.localRotation = Quaternion.Euler(0, _tubeSpin, 0);
+            // Things with a face look ahead.
+            _tube.localRotation = Quaternion.Euler(0, RideModels.HasFace(_skin[(int)RideKind.Tube]) ? 0f : _tubeSpin, 0);
         }
 
         static void Scale(Transform t, float out01)

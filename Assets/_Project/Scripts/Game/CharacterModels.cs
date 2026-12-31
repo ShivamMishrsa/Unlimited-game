@@ -320,6 +320,7 @@ namespace Slidventure.Game
         };
 
         public static LowPolyMesh RideOf(RideKind ride, int skin) =>
+            skin >= Skins.Colours ? RideModels.Of(ride, skin - Skins.Colours) :
             ride == RideKind.Sled ? Sled(SledColors[skin]) : ride == RideKind.Tube ? PlaceModels.Tube(TubeColors[skin]) : PlaceModels.Glider(KiteColors[skin]);
 
         static LowPolyMesh Sled(Color32[] slats)

@@ -66,6 +66,8 @@ namespace Slidventure.Game
         void Awake()
         {
             float began = Time.realtimeSinceStartup;
+            // Numbers look the same on every phone; the font does not have the signs of all languages.
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
             Application.targetFrameRate = 60;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
             Surfaces.Init();
@@ -136,6 +138,8 @@ namespace Slidventure.Game
         void Prepare(int seed)
         {
             float began = Time.realtimeSinceStartup;
+            // Numbers look the same on every phone; the font does not have the signs of all languages.
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
             var me = SaveData.Now;
             bool daily = _daily >= 0;
             if (daily) me.OpenDaily(_daily);

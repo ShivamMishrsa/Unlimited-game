@@ -434,7 +434,7 @@ namespace Slidventure.Game
             return m;
         }
 
-        static void Bar(LowPolyMesh m, Vector3 a, Vector3 b)
+        public static void Bar(LowPolyMesh m, Vector3 a, Vector3 b)
         {
             m.At = Matrix4x4.TRS(a, Quaternion.FromToRotation(Vector3.up, b - a), Vector3.one);
             m.Cone(Vector3.zero, 0.035f, 0.035f, Vector3.Distance(a, b), 5, Models.StoneGrey);

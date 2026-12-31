@@ -4,15 +4,6 @@ using UnityEngine;
 
 namespace Slidventure.Core
 {
-    /// <summary>Colours for the sled, tube and kite. The last one cannot be bought: it is the prize for all nine stamps.</summary>
-    public static class Skins
-    {
-        public const int Count = 5, Prize = Count - 1;
-        public static readonly string[] Names = { "Classic", "Ocean", "Candy", "Night", "Rainbow" };
-        static readonly int[] Prices = { 0, 500, 1000, 2000, 0 };
-        public static int PriceOf(int skin) => Prices[skin];
-    }
-
     /// <summary>What one finished run changed.</summary>
     public sealed class RunReport
     {
@@ -39,8 +30,8 @@ namespace Slidventure.Core
         public int[] Levels = new int[Powers.Count];
         public int Set;                                 // mission sets finished
         public int[] MissionProgress = new int[Missions.PerSet];
-        public float SnowMetres;
-        public int Tricks;
+        public float SnowMetres, TubeMetres;            // counted over all runs, for the goals of the riders
+        public int Tricks, PowersTaken, GemsTaken;
         public int Stamps;                              // one bit for each world
         public int GiftsTaken, GiftDay = -1;            // the day of the last gift
         public int DailyDay = -1, DailyScore;
@@ -61,11 +52,22 @@ namespace Slidventure.Core
         public bool Owns(CharacterKind who) => (Owned & 1 << (int)who) != 0;
         public bool OwnsSkin(RideKind ride, int skin) => (SkinsOwned[(int)ride] & 1 << skin) != 0;
 
-        public int SpecialProgress(CharacterKind who, RunStats run = null)
+        public int GoalProgress(CharacterKind who)
         {
-            float n = who == CharacterKind.Yuki ? SnowMetres + (run?.PlaceMetres[(int)PlaceKind.Snow] ?? 0f) : Tricks + (run?.Get(StatKind.Tricks) ?? 0);
-            return Mathf.Min((int)n, Characters.Of(who).SpecialTarget);
+            float n = 0f;
+            switch (who)
+            {
+                case CharacterKind.Luna: case CharacterKind.Coco: n = Tricks; break;
+                case CharacterKind.Max: n = PowersTaken; break;
+                case CharacterKind.Zuri: n = GemsTaken; break;
+                case CharacterKind.Pip: n = TubeMetres; break;
+                case CharacterKind.Bolt: n = BestScore; break;
+                case CharacterKind.Yuki: n = SnowMetres; break;
+            }
+            return Mathf.Min((int)n, Characters.Of(who).Target);
         }
+
+        public bool GoalDone(CharacterKind who) => GoalProgress(who) >= Characters.Of(who).Target;
 
         bool Pay(int price)
         {
@@ -83,7 +85,7 @@ namespace Slidventure.Core
 
         public bool Buy(CharacterKind who)
         {
-            if (Owns(who) || Characters.Of(who).IsSpecial || !Pay(Characters.Of(who).Price)) return false;
+            if (Owns(who) || !GoalDone(who) || !Pay(Characters.Of(who).Price)) return false;
             Owned |= 1 << (int)who;
             return Choose(who);
         }
@@ -97,7 +99,7 @@ namespace Slidventure.Core
 
         public bool BuySkin(RideKind ride, int skin)
         {
-            if (OwnsSkin(ride, skin) || !Pay(Skins.PriceOf(skin))) return false;
+            if (OwnsSkin(ride, skin) || !Pay(Skins.Of(ride, skin).Price)) return false;
             SkinsOwned[(int)ride] |= 1 << skin;
             return ChooseSkin(ride, skin);
         }
@@ -116,6 +118,7 @@ namespace Slidventure.Core
             var kit = Kit.For(Who);
             kit.ScoreScale = ScoreScale;
             Array.Copy(Levels, kit.Levels, kit.Levels.Length);
+            for (int i = 0; i < 3; i++) kit.Rides[i] = Skins.Of((RideKind)i, Skin[i]);
             return kit;
         }
 
@@ -229,6 +232,8 @@ namespace Slidventure.Core
         {
             var stats = sim.Stats;
             var report = new RunReport { Set = Set };
+            int doneBefore = 0;
+            for (int i = 0; i < Characters.Count; i++) if (GoalDone((CharacterKind)i)) doneBefore |= 1 << i;
             Runs++;
             RunsSinceAd++;
             Coins += sim.Coins;
@@ -264,11 +269,16 @@ namespace Slidventure.Core
 
             SnowMetres += stats.PlaceMetres[(int)PlaceKind.Snow];
             Tricks += stats.Get(StatKind.Tricks);
-            foreach (var who in new[] { CharacterKind.Yuki, CharacterKind.Coco })
+            PowersTaken += stats.Get(StatKind.Powers);
+            GemsTaken += stats.Get(StatKind.Gems);
+            for (int i = 0; i < Places.Count; i++) if (Places.RideOf((PlaceKind)i) == RideKind.Tube) TubeMetres += stats.PlaceMetres[i];
+            for (int i = 0; i < Characters.Count; i++)
             {
-                if (Owns(who) || SpecialProgress(who) < Characters.Of(who).SpecialTarget) continue;
-                Owned |= 1 << (int)who;
-                report.News.Add($"New rider: {Characters.Of(who).Name}!");
+                var who = (CharacterKind)i;
+                var c = Characters.Of(who);
+                if (Owns(who) || !GoalDone(who)) continue;
+                if (c.IsSpecial) { Owned |= 1 << i; report.News.Add($"New rider: {c.Name}!"); }
+                else if ((doneBefore & 1 << i) == 0) report.News.Add($"{c.Name} is in the shop now!");
             }
 
             bool all = Stamps == AllStamps;
@@ -291,7 +301,7 @@ namespace Slidventure.Core
             {
                 SkinsOwned[i] |= 1;
                 if (Stamps == AllStamps) SkinsOwned[i] |= 1 << Skins.Prize;
-                if (Skin[i] < 0 || Skin[i] >= Skins.Count || !OwnsSkin((RideKind)i, Skin[i])) Skin[i] = 0;
+                if (Skin[i] < 0 || Skin[i] >= Skins.CountOf((RideKind)i) || !OwnsSkin((RideKind)i, Skin[i])) Skin[i] = 0;
             }
             for (int i = 0; i < Levels.Length; i++) Levels[i] = Mathf.Clamp(Levels[i], 0, Powers.MaxLevel);
             if (Rider < 0 || Rider >= Characters.Count || !Owns(Who)) Rider = 0;

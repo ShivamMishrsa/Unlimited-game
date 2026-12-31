@@ -212,12 +212,12 @@ namespace Slidventure.Tests
         public void OneReceiptCountsOnceAndCoinsCanBeBoughtAgain()
         {
             var me = new Profile();
-            me.Grant("coins_2000", "a"); me.Grant("coins_2000", "a");
-            Assert.AreEqual(2000, me.Coins);
-            me.Grant("coins_2000", "b");
-            Assert.AreEqual(4000, me.Coins);
+            me.Grant("coins_10000", "a"); me.Grant("coins_10000", "a");
+            Assert.AreEqual(10000, me.Coins);
+            me.Grant("coins_10000", "b");
+            Assert.AreEqual(20000, me.Coins);
             me.Grant(Products.Starter, "c"); me.Grant(Products.Starter, "d");
-            Assert.AreEqual(7000, me.Coins, "restoring gives no second pack");
+            Assert.AreEqual(30000, me.Coins, "restoring gives no second pack");
         }
 
         [Test]
@@ -227,13 +227,13 @@ namespace Slidventure.Tests
             try
             {
                 var me = new Profile { BirthYear = 2001 };
-                me.Grant(Products.RemoveAds, "a"); me.Grant("coins_2000", "b");
+                me.Grant(Products.RemoveAds, "a"); me.Grant("coins_10000", "b");
                 me.WinPower(1); me.Usage.CountRun(5); me.Usage.Earned(0.25, "USD");
                 new SaveStore(folder).Save(me);
                 var back = new SaveStore(folder).Load();
                 Assert.AreEqual(JsonUtility.ToJson(me), JsonUtility.ToJson(back));
-                back.Grant("coins_2000", "b");
-                Assert.AreEqual(2000, back.Coins);
+                back.Grant("coins_10000", "b");
+                Assert.AreEqual(10000, back.Coins);
             }
             finally { if (Directory.Exists(folder)) Directory.Delete(folder, true); }
         }
@@ -247,8 +247,8 @@ namespace Slidventure.Tests
             Assert.AreEqual(-1, old.NextPower);
             Assert.IsNull(old.UsePower());
             Assert.IsFalse(old.NoAds);
-            Assert.IsTrue(old.Grant("coins_2000", "x"));
-            Assert.AreEqual(2070, old.Coins);
+            Assert.IsTrue(old.Grant("coins_10000", "x"));
+            Assert.AreEqual(10070, old.Coins);
         }
 
         // ---- Counting ----

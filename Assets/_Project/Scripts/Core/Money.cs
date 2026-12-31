@@ -74,11 +74,11 @@ namespace Slidventure.Core
 
         public static readonly Product[] All =
         {
-            new Product { Id = Starter, Name = "Starter pack", About = "Rider Max and 3,000 coins", Once = true, Coins = 3000, Rider = CharacterKind.Max },
+            new Product { Id = Starter, Name = "Starter pack", About = "Rider Max and 10,000 coins", Once = true, Coins = 10000, Rider = CharacterKind.Max },
             new Product { Id = RemoveAds, Name = "Remove ads", About = "No more ads between runs", Once = true, NoAds = true },
-            new Product { Id = "coins_2000", Name = "2,000 coins", About = "A small bag", Coins = 2000 },
-            new Product { Id = "coins_6000", Name = "6,000 coins", About = "A full backpack", Coins = 6000 },
-            new Product { Id = "coins_15000", Name = "15,000 coins", About = "A whole sled", Coins = 15000 },
+            new Product { Id = "coins_10000", Name = "10,000 coins", About = "A small bag", Coins = 10000 },
+            new Product { Id = "coins_40000", Name = "40,000 coins", About = "A full backpack", Coins = 40000 },
+            new Product { Id = "coins_120000", Name = "120,000 coins", About = "A whole sled", Coins = 120000 },
         };
 
         public static Product Of(string id) => Array.Find(All, p => p.Id == id);

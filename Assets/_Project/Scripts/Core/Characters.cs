@@ -4,31 +4,33 @@ namespace Slidventure.Core
 {
     public enum CharacterKind { Kai, Luna, Max, Zuri, Pip, Bolt, Yuki, Coco }
 
-    /// <summary>What one character costs and can do. Prices are a first guess from simulated runs; see Prices in Profile.</summary>
+    /// <summary>What one character can do, and what it takes to get it: a goal, and coins for most of them.</summary>
     public sealed class Character
     {
         public string Name, Power;
-        public int Price;           // 0 = free, or earned with a special mission
-        public string Special;      // the special mission, with {0} for its target
-        public int SpecialTarget;
-        public bool IsSpecial => Special != null;
+        public int Price;           // 0 = no coins needed
+        public string Goal;         // {0} is the target
+        public int Target;
+        public bool IsSpecial => Price == 0 && Target > 0;      // joins by itself when the goal is reached
+        public string GoalText => string.Format(Goal, Target.ToString("N0"));
     }
 
     public static class Characters
     {
         public const int Count = 8;
 
-        // In the order of CharacterKind.
+        // In the order of CharacterKind. Prices are a first guess from simulated runs: a player who rides
+        // half an hour a day earns about 3,500 coins.
         static readonly Character[] All =
         {
             new Character { Name = "Kai", Power = "Starts with a shield" },
-            new Character { Name = "Luna", Price = 1000, Power = "Tricks give 20% more points" },
-            new Character { Name = "Max", Price = 3000, Power = "Power-ups last 20% longer" },
-            new Character { Name = "Zuri", Price = 4000, Power = "Finds more gems and shortcuts" },
-            new Character { Name = "Pip", Price = 2000, Power = "Steers better on ice and water" },
-            new Character { Name = "Bolt", Price = 6000, Power = "Always pulls in close coins" },
-            new Character { Name = "Yuki", Special = "Ride {0} m in the snow", SpecialTarget = 3000, Power = "Danger starts further behind" },
-            new Character { Name = "Coco", Special = "Do {0} tricks", SpecialTarget = 100, Power = "Falls slowly after jumps" },
+            new Character { Name = "Luna", Price = 25000, Goal = "Do {0} tricks", Target = 200, Power = "Tricks give 20% more points" },
+            new Character { Name = "Max", Price = 90000, Goal = "Pick up {0} power-ups", Target = 500, Power = "Power-ups last 20% longer" },
+            new Character { Name = "Zuri", Price = 150000, Goal = "Collect {0} gems", Target = 1000, Power = "Finds more gems and shortcuts" },
+            new Character { Name = "Pip", Price = 50000, Goal = "Ride {0} m on the tube", Target = 50000, Power = "Steers better on ice and water" },
+            new Character { Name = "Bolt", Price = 250000, Goal = "Score {0} in one run", Target = 50000, Power = "Always pulls in close coins" },
+            new Character { Name = "Yuki", Goal = "Ride {0} m in the snow", Target = 75000, Power = "Danger starts further behind" },
+            new Character { Name = "Coco", Goal = "Do {0} tricks", Target = 3000, Power = "Falls slowly after jumps" },
         };
 
         public static Character Of(CharacterKind kind) => All[(int)kind];
@@ -40,6 +42,11 @@ namespace Slidventure.Core
         public bool StartShield, Treasure, Grip, Reach;
         public float TrickScale = 1f, PowerScale = 1f, ScoreScale = 1f, DangerExtra, FallScale = 1f;
         public readonly int[] Levels = new int[Powers.Count];
+        /// <summary>The chosen look of each ride; its small bonus counts only while that ride is used.</summary>
+        public readonly Skin[] Rides = new Skin[3];
+        static readonly Skin NoBonus = new Skin();
+
+        public Skin On(RideKind ride) => Rides[(int)ride] ?? NoBonus;
 
         /// <summary>Nothing special. The daily challenge uses it, so it is the same for everyone.</summary>
         public static readonly Kit Plain = new Kit();

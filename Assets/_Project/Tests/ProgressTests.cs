@@ -176,10 +176,10 @@ namespace Slidventure.Tests
         [Test]
         public void BuyingNeedsEnoughCoinsAndHappensOnce()
         {
-            var p = new Profile { Coins = 999 };
+            var p = new Profile { Coins = 24999, Tricks = 200 };
             Assert.IsFalse(p.Buy(CharacterKind.Luna));
-            Assert.AreEqual(999, p.Coins);
-            p.Coins = 1500;
+            Assert.AreEqual(24999, p.Coins);
+            p.Coins = 25500;
             Assert.IsTrue(p.Buy(CharacterKind.Luna));
             Assert.AreEqual(500, p.Coins);
             Assert.AreEqual(CharacterKind.Luna, p.Who);
@@ -187,6 +187,84 @@ namespace Slidventure.Tests
             Assert.AreEqual(500, p.Coins);
             Assert.IsFalse(p.Choose(CharacterKind.Max));
             Assert.IsTrue(p.Choose(CharacterKind.Kai));
+        }
+
+        [Test]
+        public void CoinsAloneDoNotBuyARider()
+        {
+            var p = new Profile { Coins = 10000000 };
+            for (int i = 1; i < Characters.Count; i++) Assert.IsFalse(p.Buy((CharacterKind)i), ((CharacterKind)i).ToString());
+            Assert.AreEqual(10000000, p.Coins);
+            var r = p.AddRun(Finished(s =>
+            {
+                s.Add(StatKind.Tricks, 200); s.Add(StatKind.Powers, 500); s.Add(StatKind.Gems, 1000);
+                for (int i = 3; i < 6; i++) s.PlaceMetres[i] = 17000f;
+            }));
+            foreach (var who in new[] { CharacterKind.Luna, CharacterKind.Max, CharacterKind.Zuri, CharacterKind.Pip })
+            {
+                Assert.AreEqual(1, r.News.Count(n => n.StartsWith(Characters.Of(who).Name + " is in the shop")), who.ToString());
+                Assert.IsTrue(p.Buy(who), who.ToString());
+            }
+            Assert.IsFalse(p.Buy(CharacterKind.Bolt));
+            p.BestScore = 50000;
+            Assert.IsTrue(p.Buy(CharacterKind.Bolt));
+            Assert.IsFalse(p.AddRun(Finished(s => { })).News.Any(n => n.Contains("shop")), "the news comes once");
+        }
+
+        [Test]
+        public void RidersFromBeforeTheNewPricesStay()
+        {
+            var p = JsonUtility.FromJson<Profile>("{\"Owned\":67,\"Rider\":6,\"Tricks\":20,\"SnowMetres\":3100,\"SkinsOwned\":[3,1,1],\"Skin\":[1,0,0]}");
+            p.Repair();
+            Assert.AreEqual(CharacterKind.Yuki, p.Who);
+            Assert.IsTrue(p.Choose(CharacterKind.Luna));
+            Assert.AreEqual(1, p.Skin[0]);
+        }
+
+        [Test]
+        public void SpecialRidesHaveASmallBonusOnlyOnTheirOwnRide()
+        {
+            var p = new Profile { Coins = 100000 };
+            int wings = Skins.CountOf(RideKind.Kite) - 1;
+            Assert.IsTrue(p.BuySkin(RideKind.Kite, wings));
+            Assert.AreEqual(0, p.Coins);
+            p.Repair();
+            Assert.AreEqual(wings, p.Skin[(int)RideKind.Kite]);
+            var kit = p.MakeKit();
+            Assert.AreEqual(0.1f, kit.On(RideKind.Kite).Coins, 0.001f);
+            Assert.AreEqual(0f, kit.On(RideKind.Sled).Coins);
+            Assert.AreEqual(0f, Kit.Plain.On(RideKind.Kite).Coins);
+
+            int special = 0;
+            foreach (RideKind ride in Enum.GetValues(typeof(RideKind)))
+                for (int i = Skins.Colours; i < Skins.CountOf(ride); i++)
+                {
+                    var look = Skins.Of(ride, i);
+                    special++;
+                    Assert.IsNotEmpty(look.About);
+                    Assert.Greater(look.Price, 0);
+                    Assert.LessOrEqual(Mathf.Max(look.Coins, look.Score), 0.1f);
+                }
+            Assert.AreEqual(10, special);
+        }
+
+        [Test]
+        public void TheRocketSledGivesOneCoinMoreForTen()
+        {
+            int Coins(int skin)
+            {
+                var kit = new Kit();
+                kit.Rides[0] = Skins.Of(RideKind.Sled, skin);
+                var sim = new RunSimulation();
+                sim.Reset(1, 0, PlaceKind.Snow, kit);
+                sim.Course.Items.Clear();
+                for (int i = 0; i < 20; i++) sim.Course.Items.Add(new TrackItem { Kind = ItemKind.Coin, Coins = 1, S = 10f + i, X = 0f, H = 0.55f, HalfWidth = 0.55f, HalfLength = 0.5f });
+                while (sim.S < 32f) sim.Step(Dt);
+                Assert.AreEqual(sim.Coins, sim.Stats.Get(StatKind.Coins));
+                return sim.Coins;
+            }
+            Assert.AreEqual(20, Coins(0));
+            Assert.AreEqual(22, Coins(Skins.CountOf(RideKind.Sled) - 1));
         }
 
         [Test]
@@ -202,7 +280,7 @@ namespace Slidventure.Tests
         [Test]
         public void SkinsBelongToOneRide()
         {
-            var p = new Profile { Coins = 600 };
+            var p = new Profile { Coins = 4000 };
             Assert.IsTrue(p.BuySkin(RideKind.Tube, 1));
             Assert.AreEqual(1, p.Skin[(int)RideKind.Tube]);
             Assert.IsFalse(p.OwnsSkin(RideKind.Sled, 1));
@@ -298,9 +376,9 @@ namespace Slidventure.Tests
         public void SnowMetresUnlockYukiAndTricksUnlockCoco()
         {
             var p = new Profile();
-            p.AddRun(Finished(s => s.PlaceMetres[(int)PlaceKind.Snow] = 2900f));
+            p.AddRun(Finished(s => s.PlaceMetres[(int)PlaceKind.Snow] = 74900f));
             Assert.IsFalse(p.Owns(CharacterKind.Yuki));
-            var r = p.AddRun(Finished(s => { s.PlaceMetres[(int)PlaceKind.Snow] = 200f; s.Add(StatKind.Tricks, 100); }));
+            var r = p.AddRun(Finished(s => { s.PlaceMetres[(int)PlaceKind.Snow] = 200f; s.Add(StatKind.Tricks, 3000); }));
             Assert.IsTrue(p.Owns(CharacterKind.Yuki));
             Assert.IsTrue(p.Owns(CharacterKind.Coco));
             Assert.AreEqual(2, r.News.Count(n => n.StartsWith("New rider")));
@@ -388,7 +466,7 @@ namespace Slidventure.Tests
 
         static Profile Rich()
         {
-            var p = new Profile { Coins = 20000, BestScore = 1234, BestDistance = 567.8f, Set = 3, Stamps = 5, Tricks = 44, SnowMetres = 321.5f, DailyDay = 9, DailyPaid = true };
+            var p = new Profile { Coins = 300000, BestScore = 51234, BestDistance = 567.8f, Set = 3, Stamps = 5, Tricks = 44, SnowMetres = 321.5f, DailyDay = 9, DailyPaid = true };
             p.Buy(CharacterKind.Bolt); p.BuySkin(RideKind.Kite, 2); p.Upgrade(PowerKind.Ghost); p.TakeGift(100);
             p.MissionProgress[1] = 7;
             return p;
@@ -444,11 +522,11 @@ namespace Slidventure.Tests
 
         /// <summary>A casual player, from the first run on: when is each thing affordable? The numbers are printed for balancing.</summary>
         [Test]
-        public void FirstRidersComeSoonButNotAtOnce()
+        public void PricesFitTheTimeTheyShouldTake()
         {
             // Real beginners ride worse than the simulated rider, so runs are cut off at random between 20 and 90 seconds.
             const int players = 24, runs = 60;
-            var firstBuy = new int[players];
+            var gems = new float[players]; var powers = new float[players]; var tube = new float[players]; var best = new int[players]; var metres = new float[players];
             var coins = new float[players]; var minutes = new float[players]; var sets = new int[players]; var stamps = new int[players]; var snow = new float[players]; var tricks = new float[players];
             Parallel.For(0, players, Cores, n =>
             {
@@ -468,13 +546,16 @@ namespace Slidventure.Tests
                     }
                     p.AddRun(sim);
                     minutes[n] += sim.Time / 60f;
-                    if (firstBuy[n] == 0 && p.Coins >= Characters.Of(CharacterKind.Luna).Price) firstBuy[n] = run + 1;
+                    metres[n] += sim.S;
                 }
-                coins[n] = p.Coins; sets[n] = p.Set; stamps[n] = p.StampCount; snow[n] = p.SnowMetres; tricks[n] = p.Tricks;
+                coins[n] = p.Coins; sets[n] = p.Set; stamps[n] = p.StampCount; snow[n] = p.SnowMetres; tricks[n] = p.Tricks; gems[n] = p.GemsTaken; powers[n] = p.PowersTaken; tube[n] = p.TubeMetres; best[n] = p.BestScore;
             });
-            string report = $"after {runs} short runs ({minutes.Average():0} min): {coins.Average():0} coins, {coins.Sum() / minutes.Sum():0} a minute, {sets.Average():0.0} mission sets, {stamps.Average():0.0} stamps, {snow.Average():0} m snow, {tricks.Average():0} tricks; first rider after {firstBuy.Average():0} runs";
+            string report = $"after {runs} short runs ({minutes.Average():0} min): {coins.Average():0} coins, {coins.Sum() / minutes.Sum():0} a minute, {sets.Average():0.0} mission sets, {stamps.Average():0.0} stamps, {snow.Average():0} m snow, {tricks.Average():0} tricks; a minute: {metres.Sum() / minutes.Sum():0} m, {gems.Sum() / minutes.Sum():0.0} gems, {powers.Sum() / minutes.Sum():0.0} powers, {tube.Sum() / minutes.Sum():0} m tube, {snow.Sum() / minutes.Sum():0} m snow, {tricks.Sum() / minutes.Sum():0.0} tricks; best score {best.Average():0}, highest {best.Max()}";
             TestContext.WriteLine(report);
-            Assert.That(firstBuy.Average(), Is.InRange(6, 25), report);
+            // Half an hour of play a day, with a third of it lost to menus and starting again, plus a gift and the daily ride.
+            float day = 20f * coins.Sum() / minutes.Sum() + (float)Profile.Gifts.Average() + Profile.DailyCoins;
+            TestContext.WriteLine($"{day:0} coins a day: Luna after {Characters.Of(CharacterKind.Luna).Price / day:0.0} days, Bolt after {Characters.Of(CharacterKind.Bolt).Price / day:0.0}");
+            Assert.That(Characters.Of(CharacterKind.Luna).Price / day, Is.InRange(4f, 11f), report);
         }
     }
 }
