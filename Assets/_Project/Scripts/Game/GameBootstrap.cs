@@ -12,7 +12,7 @@ namespace Slidventure.Game
         const float OverDelay = 0.75f;        // time to watch the crash
         const float TapDelay = 0.3f;          // stops an accidental restart
         const float CountStep = 0.5f;         // 3, 2, 1 after a pause
-        const float ShiftDistance = 1200f;
+        const float ShiftDistance = 2500f;
 
         public readonly RunSimulation Sim = new RunSimulation();
         public AutoRider Bot;                 // set by the demo mode only
@@ -109,6 +109,34 @@ namespace Slidventure.Game
             Debug.Log($"[Demo] start: {SetUpSeconds:0.00} s");
             gameObject.AddComponent<DemoMode>();
 #endif
+        }
+
+        /// <summary>
+        /// The first pictures of the title draw every material once, as small as a dot. Phones prepare a material when it is
+        /// first seen, and that would make the game stop for a moment in the middle of a ride, when a new world begins.
+        /// </summary>
+        System.Collections.IEnumerator Start()
+        {
+            var some = new System.Collections.Generic.Dictionary<Material, Mesh>();
+            foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                var mesh = r.TryGetComponent<MeshFilter>(out var filter) ? filter.sharedMesh : null;
+                if (mesh == null || mesh.vertexCount == 0) continue;
+                foreach (var m in r.sharedMaterials) if (m != null && !some.ContainsKey(m)) some[m] = mesh;
+            }
+            _hud.Warm();
+            for (int i = 0; i < 3; i++)
+            {
+                _mirror.Warm();
+                var at = _camera.transform;
+                foreach (var one in some)
+                {
+                    var look = new RenderParams(one.Key) { shadowCastingMode = ShadowCastingMode.On, receiveShadows = true, worldBounds = new Bounds(at.position + at.forward * 3f, Vector3.one) };
+                    var place = Matrix4x4.TRS(at.position + at.forward * 3f - at.up * 1.4f, Quaternion.identity, Vector3.one * 0.0005f);
+                    for (int k = 0; k < one.Value.subMeshCount; k++) Graphics.RenderMesh(look, one.Value, k, place);
+                }
+                yield return null;
+            }
         }
 
         T Add<T>(string label) where T : Component
@@ -315,8 +343,11 @@ namespace Slidventure.Game
                     _hud.ShowHint(Coach.Current, Sim.Ride);
                     _quality.Measure(Time.unscaledDeltaTime);
                     dt *= Coach.TimeScale;
+                    Timing.Begin();
                     Sim.Step(dt);
+                    Timing.Mark("rules");
                     HandleEvents();
+                    Timing.Mark("events");
                     Announce();
                     if (Sim.Over)
                     {
@@ -385,24 +416,34 @@ namespace Slidventure.Game
 
         void Show(float dt)
         {
-            float s = Sim.S;
+            float s = Timing.S = Sim.S;
+            Timing.Begin();
             _path.ExtendTo(s + Tuning.ViewAhead + 60f);
             _path.ForgetBefore(s - 60f);
             KeepNearOrigin(s);
+            Timing.Mark("path");
             _slope.Follow(s, false);
+            Timing.Mark("slope");
             _storm.Follow(Sim, _path, dt);
             _mood.Weather(Sim.Weather.Phase == WeatherPhase.Calm ? Sim.Span.Place : Sim.Weather.Place, Sim.Weather.Strength, _storm.Flash);
-            _mood.Follow(Sim.Span.Place, dt);
+            _mood.Follow(Sim.Course.SpanAt(s + 16f).Place, dt);
+            Timing.Mark("weather, mood");
             _items.Follow(s, _state == State.Title ? Time.time : Sim.MoveTime);
+            Timing.Mark("items");
             _rider.Waiting = _state == State.Title;
             Dress();
             _rider.Follow(Sim, _path, dt);
+            Timing.Mark("rider");
             _audio.Follow(Sim, _state == State.Riding, false, dt);
+            Timing.Mark("audio");
             _danger.Follow(Sim, _path, dt);
+            Timing.Mark("danger");
             _camera.Follow(Sim, _path, _rider.Feet, dt, _state == State.Title);
             _mirror.Follow(Sim, _path, _storm.Wet, dt);
             _contact.Follow(Sim, _path);
+            Timing.Mark("camera, mirror");
             _hud.Follow(Sim, _state == State.Riding);
+            Timing.Mark("hud");
 
             var f = _path.At(s);
             _effects.Snowfall(_rider.Feet + f.Fwd * 14f - f.Right * (Sim.Weather.Side * Sim.Weather.Strength * 11f));

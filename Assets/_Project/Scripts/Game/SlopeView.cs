@@ -58,17 +58,28 @@ namespace Slidventure.Game
             _stalactite = WorldModels.Stalactite();
             _grass = new[] { PlaceModels.Tuft(Models.C(0x2F6A30), Models.C(0x8CC052)), PlaceModels.Tuft(Models.C(0x9A7A44), Models.C(0xD9BE78)), PlaceModels.Tuft(Models.C(0x4C8A3C), Models.C(0xB4DC78)) };
             LowPolyMesh.FineByDefault = true;
+
+            // Made as small as possible now. At their first use it would cost time, just when a new world begins.
+            var all = new HashSet<LowPolyMesh> { _liftPost, _cable, _cactus, _clayRock, _lamp, _cloud, _stalactite };
+            foreach (var set in new[] { _gondolas, _spires, _houses, _islands, _towers, _crystals, _grass }) all.UnionWith(set);
+            foreach (var p in _props) if (p != null) { all.UnionWith(p.Near); if (p.Rock != null) all.Add(p.Rock); if (p.Homes != null) all.UnionWith(p.Homes); }
+            System.Threading.Tasks.Parallel.ForEach(all, m => m.Weld());
         }
 
         public void Restart(int seed)
         {
             foreach (var p in _pieces) { p.Go.SetActive(false); _free.Push(p); }
             _pieces.Clear();
+            _work = null;
             _next = -1;
             _seed = seed % 1000 * 1.37f;
         }
 
-        /// <summary>Adds missing pieces. During play at most one per frame, so there is never a stutter.</summary>
+        IEnumerator<bool> _work;              // the piece that is being built now
+        readonly System.Diagnostics.Stopwatch _clock = new System.Diagnostics.Stopwatch();
+        const double Budget = 0.6;            // milliseconds a frame
+
+        /// <summary>Adds missing pieces. During play a piece is built little by little over many frames, so there is never a stutter.</summary>
         public void Follow(float s, bool all)
         {
             while (_pieces.Count > 0 && (_pieces[0].Index + 1) * Length < s - 30f)
@@ -78,14 +89,22 @@ namespace Slidventure.Game
                 _pieces.RemoveAt(0);
             }
             // Obstacles must already exist this far ahead, because gaps and cliffs are cut into the mesh.
-            while ((_next + 1) * Length < s + Tuning.ViewAhead - 30f)
+            _clock.Restart();
+            while (_work != null || (_next + 1) * Length < s + Tuning.ViewAhead - 30f)
             {
-                Build(_next++);
-                if (!all) break;
+                if (_work == null) _work = Build(_next++);
+                if (!_work.MoveNext()) _work = null;
+                // Very fast riders must never catch up with the end of the slope.
+                bool late = _next * Length < s + Tuning.ViewAhead - 75f;
+                if (!all && !late && _clock.Elapsed.TotalMilliseconds > Budget) break;
             }
         }
 
-        void Build(int index)
+        float _s0;                            // where the piece that is being built starts
+        /// <summary>Asked again for everything, because the world may move while a piece is being built.</summary>
+        Vector3 Origin => _path.At(_s0).Pos;
+
+        IEnumerator<bool> Build(int index)
         {
             Piece piece;
             if (_free.Count > 0) piece = _free.Pop();
@@ -102,21 +121,24 @@ namespace Slidventure.Game
             _pieces.Add(piece);
 
             float s0 = index * Length, s1 = s0 + Length;
-            var origin = _path.At(s0).Pos;
+            _s0 = s0;
             _build.Clear();
-            AddGround(s0, s1, origin);
-            AddRoof(s0, s1, origin);
-            AddScenery(index, s0, s1, origin);
+            for (var part = AddGround(s0, s1); part.MoveNext();) yield return true;
+            AddRoof(s0, s1);
+            yield return true;
+            for (var part = AddScenery(index, s0, s1); part.MoveNext();) yield return true;
+            Timing.Mark("slope");
             _build.WriteTo(piece.Mesh);
+            Timing.Mark("slope to card");
             Surfaces.Dress(piece.Go.GetComponent<MeshRenderer>(), piece.Mesh, _material);
-            piece.Go.transform.position = origin;
+            piece.Go.transform.position = Origin;
             piece.Go.SetActive(true);
         }
 
         // ---- What the ground is like at one distance ----
 
         const float LandingLength = 12f;      // ground comes back this far before a glide ends
-        const float BlendLength = 14f;
+        const float BlendLength = 26f;
 
         struct Ground
         {
@@ -162,7 +184,7 @@ namespace Slidventure.Game
         readonly int[] _left = new int[Faces], _right = new int[Faces];
         readonly Surface[] _was = new Surface[Faces];
 
-        void AddGround(float s0, float s1, Vector3 origin)
+        IEnumerator<bool> AddGround(float s0, float s1)
         {
             _gaps.Clear();
             foreach (var it in _course.Items)
@@ -183,10 +205,11 @@ namespace Slidventure.Game
             {
                 var ground = At(_rows[r]);
                 var frame = _path.At(_rows[r]);
-                frame.Pos -= origin;
+                frame.Pos -= Origin;
                 _grounds.Add(ground); _frames.Add(frame);
                 if (_heights.Count <= r) _heights.Add(new float[Faces + 1]);
                 for (int c = 0; c <= Faces; c++) _heights[r][c] = Height(c, ground);
+                if (r % 6 == 5) yield return true;
             }
 
             for (int c = 0; c < Faces; c++) _left[c] = -1;
@@ -219,6 +242,7 @@ namespace Slidventure.Game
                     else { _build.Face(_left[c], l, _right[c]); _build.Face(_right[c], l, k); }
                     _left[c] = l; _right[c] = k;
                 }
+                if (r % 3 == 2) yield return true;
             }
         }
 
@@ -442,7 +466,7 @@ namespace Slidventure.Game
             return 0f;
         }
 
-        void AddScenery(int index, float s0, float s1, Vector3 origin)
+        IEnumerator<bool> AddScenery(int index, float s0, float s1)
         {
             var rng = new System.Random(index * 7919 + (int)(_seed * 100f));
             float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
@@ -456,11 +480,14 @@ namespace Slidventure.Game
             if (homes == null || home.Open || home.Blend > 0f || NearGap(homeS, 5f)) homeSide = 0;
             if (homeSide != 0) Put(homes[(index * 31 + (int)_seed) % homes.Length], homeS, 13.5f * homeSide, R(-25f, 25f) - 60f * homeSide, 1.15f, -0.5f);
 
-            AddLift(index, s0, origin);
+            yield return true;
+            AddLift(index, s0);
+            yield return true;
             AddStreet();
 
             for (int i = 0; i < 24; i++)
             {
+                if (i % 2 == 0) yield return true;
                 float s = R(s0, s1), side = rng.Next(2) * 2 - 1;
                 float x = side * (i < 9 ? R(8f, 12.5f) : R(12f, 33f)), turn = R(0f, 360f), size = R(0f, 1f);
                 int pick = rng.Next(12);
@@ -510,6 +537,7 @@ namespace Slidventure.Game
             // Tufts of grass near the track, where they show the speed.
             for (int i = 0; i < 26; i++)
             {
+                if (i % 6 == 0) yield return true;
                 float s = R(s0, s1), side = rng.Next(2) * 2 - 1, x = side * R(7.9f, i < 16 ? 12f : 20f), turn = R(0f, 180f), size = R(0.8f, 1.5f);
                 var g = At(s);
                 if (g.Open || g.Blend > 0.1f || NearGap(s, 1.5f) || NearCliff(s)) continue;
@@ -538,7 +566,7 @@ namespace Slidventure.Game
             {
                 var f = _path.At(s);
                 // Trees stand straight up, not at right angles to the slope.
-                var pos = f.Point(x, height) - origin;
+                var pos = f.Point(x, height) - Origin;
                 var rot = Quaternion.LookRotation(Vector3.ProjectOnPlane(f.Fwd, Vector3.up)) * Quaternion.Euler(0, turn, 0);
                 _build.Append(model, Matrix4x4.TRS(pos, rot, Vector3.one * scale));
             }
@@ -547,8 +575,9 @@ namespace Slidventure.Game
         static readonly Vector2[] RoofShape = { new Vector2(-19f, 13f), new Vector2(-10f, 17.5f), new Vector2(0f, 19f), new Vector2(10f, 17.5f), new Vector2(19f, 13f) };
 
         /// <summary>The roof of the ice cave. It is only drawn from below, so it does not throw a shadow.</summary>
-        void AddRoof(float s0, float s1, Vector3 origin)
+        void AddRoof(float s0, float s1)
         {
+            var origin = Origin;
             const float step = 5f;
             for (float s = s0; s < s1 - 0.1f; s += step)
             {
@@ -580,9 +609,10 @@ namespace Slidventure.Game
             return g.Place == PlaceKind.Snow && g.Blend <= 0f && !g.Open;
         }
 
-        void AddLift(int index, float s0, Vector3 origin)
+        void AddLift(int index, float s0)
         {
             if (!Lift(index)) return;
+            var origin = Origin;
             const float x = 16f;
             var here = Post(s0 + 20f);
             _build.Append(_liftPost, Matrix4x4.TRS(here, Turn(s0 + 20f), Vector3.one));

@@ -6,7 +6,7 @@ namespace Slidventure.Game
     public sealed class Effects : MonoBehaviour
     {
         ParticleSystem _snow, _spray, _danger, _burst, _spark, _puffs, _streaks, _rain;
-        ParticleSystem.Particle[] _buffer;
+        readonly ParticleSystem.Particle[] _buffer = new ParticleSystem.Particle[800];
         float _sprayDebt, _dangerDebt, _frontDebt, _veilDebt, _streakDebt, _splashDebt;
 
         public void Init(Material material)
@@ -226,7 +226,6 @@ namespace Slidventure.Game
 
         public void Shift(Vector3 offset)
         {
-            if (_buffer == null) _buffer = new ParticleSystem.Particle[800];
             foreach (var ps in new[] { _snow, _spray, _danger, _burst, _spark, _puffs, _rain })
             {
                 int n = ps.GetParticles(_buffer);

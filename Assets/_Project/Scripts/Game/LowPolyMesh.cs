@@ -435,6 +435,8 @@ namespace Slidventure.Game
             Weld();
             var m = new Mesh { name = name };
             WriteTo(m);
+            // Straight to the graphics card, not when it is first seen.
+            m.UploadMeshData(true);
             return m;
         }
     }

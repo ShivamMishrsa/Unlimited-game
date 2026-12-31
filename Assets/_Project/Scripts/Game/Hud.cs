@@ -542,6 +542,13 @@ namespace Slidventure.Game
             return "Wipeout!";
         }
 
+        /// <summary>Draws all signs of the messages into the font now; doing it in the middle of a ride costs time.</summary>
+        public void Warm()
+        {
+            var t = _popups[0].Text;
+            _font.RequestCharactersInTexture("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!+-,.'%: ", Mathf.RoundToInt(t.fontSize * t.pixelsPerUnit), t.fontStyle);
+        }
+
         public void Say(string text, Color color)
         {
             var p = _popups[_nextPopup];

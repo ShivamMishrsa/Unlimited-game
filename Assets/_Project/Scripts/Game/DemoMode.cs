@@ -68,6 +68,7 @@ namespace Slidventure.Game
             if (_part.StartsWith("hints")) { StartCoroutine(Hints()); return; }
             if (_part.StartsWith("special")) { StartCoroutine(Special()); return; }
             if (_part.StartsWith("look")) { StartCoroutine(Look()); return; }
+            if (_part == "change") { StartCoroutine(Changes()); return; }
             if (_part.StartsWith("weather")) { StartCoroutine(Storms()); return; }
             if (_part.StartsWith("danger")) { StartCoroutine(Dangers()); return; }
             bool ride = _part != "long" && _part != "fail";
@@ -165,6 +166,40 @@ namespace Slidventure.Game
             }
             _times.Sort();
             Log($"{_sim.S:0} m, end {_sim.End}, hits {_sim.SmallHits}, score {_sim.Score}; set up in {_game.SetUpSeconds:0.00} s, most slope triangles {_most / 3:N0}; frame median {_times[_times.Count / 2]:0.0} ms, 99% {_times[_times.Count * 99 / 100]:0.0} ms, worst {_times[_times.Count - 1]:0.0} ms");
+            Application.Quit();
+        }
+
+        /// <summary>From world to world: how long the frames around every change take. Only worth something with real drawing.</summary>
+        IEnumerator Changes()
+        {
+            Quality.Locked = true;
+            if (Environment.GetEnvironmentVariable("SLIDE_FREE") == "1") { QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; }
+            _game.Bot = new AutoRider { DoTricks = false };
+            _game.StartRun();
+            yield return new WaitForSeconds(2f);
+            Timing.On = true;
+            Time.timeScale = 3f;
+            Span span = _sim.Span;
+            var all = new List<float>(); var near = new List<float>();
+            float since = 99f, worst = 0f; string worsts = "";
+            int gc = GC.CollectionCount(0);
+            while (!_sim.Over && _sim.S < 3700f && Time.realtimeSinceStartup < 58f)
+            {
+                yield return null;
+                float ms = Time.unscaledDeltaTime * 1000f;
+                since += Time.unscaledDeltaTime;
+                all.Add(ms);
+                if (ms > 21f) Log($"slow frame {ms:0.0} ms at {_sim.S:0} m, garbage {GC.CollectionCount(0) - gc}, all steps {Timing.Total():0.0} ms");
+                Timing.Total(true);
+                if (since < 1f) { near.Add(ms); worst = Mathf.Max(worst, ms); }
+                else if (worst > 0f) { worsts += $" {worst:0.0}"; worst = 0f; }
+                if (_sim.Span == span) continue;
+                span = _sim.Span; since = 0f; worsts += $" | {span.Place} {span.Ride}:";
+            }
+            all.Sort(); near.Sort();
+            Log($"{_sim.S:0} m, end {_sim.End}, {all.Count} frames, median {all[all.Count / 2]:0.0} ms, 99% {all[all.Count * 99 / 100]:0.0}, worst {all[all.Count - 1]:0.0} {all[all.Count - 2]:0.0} {all[all.Count - 3]:0.0}; near a change 95% {near[near.Count * 95 / 100]:0.0}, garbage {GC.CollectionCount(0) - gc}");
+            Log("worst after each change" + worsts);
+            foreach (var step in Timing.Steps) Log($"{step.Key}: mean {step.Value.Sum / step.Value.Count:0.00} ms, worst {step.Value.Worst:0.00} at {step.Value.At:0} m");
             Application.Quit();
         }
 

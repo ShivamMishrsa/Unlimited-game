@@ -72,6 +72,9 @@ namespace Slidventure.Game
 
         public void Restart() { _strong = _wet = 0f; }
 
+        /// <summary>Makes the picture and draws it once before it is needed.</summary>
+        public void Warm() { if (Allowed) _strong = Mathf.Max(_strong, 0.1f); }
+
         void Aim()
         {
             int w = Mathf.Max(64, Mathf.RoundToInt(_main.pixelWidth * Size)), h = Mathf.Max(64, Mathf.RoundToInt(_main.pixelHeight * Size));

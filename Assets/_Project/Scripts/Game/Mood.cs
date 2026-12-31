@@ -10,13 +10,14 @@ namespace Slidventure.Game
 
         readonly Light _sun;
         readonly Material _far;
-        Look _now;
-        float _k, _flash;
+        Look _now, _from;
+        PlaceKind _place;
+        float _k, _flash, _t = 1f;
         Storm _storm = Worlds.All[0].Storm;
 
         public Mood(Light sun, Material far) { _sun = sun; _far = far; }
 
-        public void Set(PlaceKind place) { _now = LookOf(place); _k = _flash = 0f; Apply(); }
+        public void Set(PlaceKind place) { _now = LookOf(place); _place = place; _t = 1f; _k = _flash = 0f; Apply(); }
 
         /// <summary>Darker, closer and greyer while a storm is on. The flash is lightning.</summary>
         public void Weather(PlaceKind place, float strength, float flash) { _storm = Worlds.Of(place).Storm; _k = Mathf.SmoothStep(0f, 1f, strength); _flash = flash; }
@@ -29,8 +30,19 @@ namespace Slidventure.Game
 
         public void Follow(PlaceKind place, float dt)
         {
-            var to = LookOf(place);
-            float k = 1f - Mathf.Exp(-2.2f * dt);
+            if (place != _place) { _place = place; _from = _now; _t = 0f; }
+            if (_t < 1f)
+            {
+                // It starts slowly and ends slowly, so nobody sees when a new world begins.
+                _t = Mathf.Min(1f, _t + dt / 2.6f);
+                Mix(_from, LookOf(place), Mathf.SmoothStep(0f, 1f, _t));
+            }
+            Apply();
+        }
+
+        void Mix(in Look a, in Look to, float k)
+        {
+            _now = a;
             _now.Haze = Color.Lerp(_now.Haze, to.Haze, k);
             _now.SkyMiddle = Color.Lerp(_now.SkyMiddle, to.SkyMiddle, k);
             _now.SkyTop = Color.Lerp(_now.SkyTop, to.SkyTop, k);
@@ -41,7 +53,6 @@ namespace Slidventure.Game
             _now.Disc = Color.Lerp(_now.Disc, to.Disc, k);
             _now.Stars = Mathf.Lerp(_now.Stars, to.Stars, k);
             _now.Clouds = Mathf.Lerp(_now.Clouds, to.Clouds, k);
-            Apply();
         }
 
         static readonly int Haze = Shader.PropertyToID("_SlideHaze"), Mid = Shader.PropertyToID("_SlideSkyMiddle"), Top = Shader.PropertyToID("_SlideSkyTop"),
