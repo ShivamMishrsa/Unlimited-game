@@ -105,10 +105,10 @@ namespace Slidventure.Game
                     if (snow) return v == 4 ? Models.IceHole() : Models.Bump(v % 4);
                     return place == PlaceKind.Canyon ? PlaceModels.CanyonBump(v % 4) : WorldModels.Bump(place, v % 4);
                 case ItemKind.Block:
-                    if (air) return PlaceModels.Spire(-40f, 13f, 0.88f, v % 4 + 1, set);
+                    if (air) return SceneryModels.Pillar(place, -40f, 13f, 0.88f, v % 4 + 1);
                     if (snow) return v % 4 == 0 ? Models.PineTree() : v % 4 == 1 ? Models.Boulder() : v % 4 == 2 ? Models.Snowman() : Models.LogPile();
                     return place == PlaceKind.Canyon ? PlaceModels.CanyonBlock(v % 4) : WorldModels.Block(place, place == PlaceKind.Volcano ? v : v % 4);
-                case ItemKind.LowBar: return air ? PlaceModels.Arch(set) : WorldModels.LowBar(place);
+                case ItemKind.LowBar: return air ? PlaceModels.Arch(set, place) : WorldModels.LowBar(place);
                 case ItemKind.Rail: return Models.Rail(v % 2);
                 case ItemKind.Deck: return WorldModels.Deck(v % 2);
                 case ItemKind.Hill: return WorldModels.Hill(place);

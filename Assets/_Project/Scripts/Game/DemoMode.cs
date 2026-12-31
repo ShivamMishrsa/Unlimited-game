@@ -68,6 +68,8 @@ namespace Slidventure.Game
             if (_part.StartsWith("hints")) { StartCoroutine(Hints()); return; }
             if (_part.StartsWith("special")) { StartCoroutine(Special()); return; }
             if (_part.StartsWith("look")) { StartCoroutine(Look()); return; }
+            if (_part.StartsWith("wild")) { StartCoroutine(Wild()); return; }
+            if (_part == "zoo") { StartCoroutine(ZooTour()); return; }
             if (_part == "change") { StartCoroutine(Changes()); return; }
             if (_part.StartsWith("weather")) { StartCoroutine(Storms()); return; }
             if (_part.StartsWith("danger")) { StartCoroutine(Dangers()); return; }
@@ -166,6 +168,74 @@ namespace Slidventure.Game
             }
             _times.Sort();
             Log($"{_sim.S:0} m, end {_sim.End}, hits {_sim.SmallHits}, score {_sim.Score}; set up in {_game.SetUpSeconds:0.00} s, most slope triangles {_most / 3:N0}; frame median {_times[_times.Count / 2]:0.0} ms, 99% {_times[_times.Count * 99 / 100]:0.0} ms, worst {_times[_times.Count - 1]:0.0} ms");
+            Application.Quit();
+        }
+
+        /// <summary>Rides through one world and takes a picture whenever animals or a home are close.</summary>
+        IEnumerator Wild()
+        {
+            Quality.Locked = true;
+            if (int.TryParse(Environment.GetEnvironmentVariable("SLIDE_LEVEL"), out int level)) _game.SetQuality(level);
+            if (int.TryParse(Environment.GetEnvironmentVariable("SLIDE_SEED"), out int other)) _game.FixedSeed = other;
+            var slope = FindFirstObjectByType<SlopeView>();
+            var stops = new List<(float S, string Name, float X)>(); float home = 0f;
+            var add = slope.Settled;
+            slope.Settled = h => { add(h); stops.Add((h.Move >= AnimalMove.Fly ? h.S + 26f : h.S + 7f, h.Kind + " " + h.Move, h.X)); };
+            _game.Prepare();
+            _game.Bot = new AutoRider();
+            _game.StartRun();
+            int taken = 0; string seen = ""; var had = new HashSet<string>();
+            while (taken < 4 && _sim.S < 420f && !_sim.Over && Time.realtimeSinceStartup < 60f)
+            {
+                if (slope.LastHome != home) { home = slope.LastHome; stops.Add((home, "home", 0f)); }
+                for (int i = 0; i < stops.Count; i++)
+                {
+                    if (_sim.S < 18f || _sim.S < stops[i].S - 21f || had.Contains(stops[i].Name)) continue;
+                    if (_sim.S < stops[i].S - 15f) { had.Add(stops[i].Name); seen += $" {stops[i].Name} x {stops[i].X:0}"; yield return Shot($"80-{_game.FixedPlace}-{taken++}"); }
+                    stops.RemoveAt(i); break;
+                }
+                yield return null;
+            }
+            Log(taken + " pictures:" + seen);
+            Application.Quit();
+        }
+
+        /// <summary>One picture of every animal and every new thing beside the track.</summary>
+        IEnumerator ZooTour()
+        {
+            var material = Resources.Load<Material>("LowPoly");
+            yield return null; yield return null;
+            var models = new List<(string Name, LowPolyMesh Model, float Size)>();
+            foreach (AnimalKind k in Enum.GetValues(typeof(AnimalKind))) models.Add((k.ToString(), AnimalModels.Of(k), k == AnimalKind.Whale ? 7f : k == AnimalKind.Camel || k == AnimalKind.PolarBear || k == AnimalKind.Crocodile ? 2.6f : 1.3f));
+            models.Add(("village", SceneryModels.IglooVillage(), 6f)); models.Add(("igloo", SceneryModels.Igloo(), 4f)); models.Add(("frost", SceneryModels.FrostTree(), 3.4f)); models.Add(("acacia", SceneryModels.Acacia(), 3.4f));
+            models.Add(("oasis", SceneryModels.Oasis(), 5f)); models.Add(("ember", SceneryModels.EmberTree(0), 3.4f)); models.Add(("crater", SceneryModels.Crater(), 8f)); models.Add(("obsidian", SceneryModels.Obsidian(0), 3.4f));
+            models.Add(("street", SceneryModels.StreetTree(1), 3.6f)); models.Add(("banana", SceneryModels.Banana(), 2.8f)); models.Add(("bush", SceneryModels.FlowerBush(Models.C(0x2A6A34), Models.C(0x7CBC4E), Models.C(0xF0508C)), 1.4f)); models.Add(("mushroom", SceneryModels.GlowMushrooms(0), 2.2f));
+            models.Add(("palm", SceneryModels.NeonPalm(0), 2.6f)); models.Add(("hoodoo", SceneryModels.Pillar(PlaceKind.Canyon, 0f, 9f, 0.88f, 1), 9f)); models.Add(("column", SceneryModels.Pillar(PlaceKind.Sky, 0f, 9f, 0.88f, 1), 9f)); models.Add(("pylon", SceneryModels.Pillar(PlaceKind.City, 0f, 9f, 0.88f, 1), 9f));
+            var cam = Camera.main;
+            foreach (var f in FindObjectsByType<ChaseCamera>(FindObjectsSortMode.None)) f.enabled = false;
+            var go = new GameObject("Zoo"); var filter = go.AddComponent<MeshFilter>(); var draw = go.AddComponent<MeshRenderer>();
+            var target = new RenderTexture(300, 300, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 };
+            int cols = 9, rows = (models.Count + cols - 1) / cols, most = 0; string heavy = "";
+            var sheet = new Texture2D(cols * 300, rows * 300, TextureFormat.RGB24, false);
+            Shader.SetGlobalVector("_SlideHazeRange", new Vector4(400f, 0.001f, 0, 0));
+            for (int i = 0; i < models.Count; i++)
+            {
+                var (name, model, size) = models[i];
+                var mesh = model.ToMesh(name);
+                heavy += $" {name} {model.Triangles}"; most = Mathf.Max(most, model.Triangles);
+                filter.sharedMesh = mesh; Surfaces.Dress(draw, mesh, material);
+                bool animal = i <= (int)AnimalKind.NightDrone;
+                go.transform.SetPositionAndRotation(new Vector3(0, 500, 0), Quaternion.Euler(0, animal ? 145f : 25f, 0));
+                var middle = go.transform.position + Vector3.up * (size * 0.4f);
+                cam.transform.position = middle + new Vector3(0, size * 0.45f, -size * 1.5f);
+                cam.transform.LookAt(middle); cam.fieldOfView = 40f; cam.targetTexture = target;
+                cam.Render();
+                RenderTexture.active = target;
+                sheet.ReadPixels(new Rect(0, 0, 300, 300), i % cols * 300, (rows - 1 - i / cols) * 300);
+                RenderTexture.active = null;
+            }
+            File.WriteAllBytes(Path.Combine(_folder, "zoo.jpg"), sheet.EncodeToJPG(90));
+            Log("triangles:" + heavy);
             Application.Quit();
         }
 
@@ -432,6 +502,7 @@ namespace Slidventure.Game
                 var course = new CourseGenerator();
                 for (int seed = 1; seed < 3000; seed++) { course.Reset(seed, PlaceKind.Snow); course.ExtendTo(220f); if (course.IsIce(150f)) { _game.FixedSeed = seed; break; } }
             }
+            if (int.TryParse(Environment.GetEnvironmentVariable("SLIDE_SEED"), out int other)) _game.FixedSeed = other;
             _game.Prepare();
             _game.Bot = new AutoRider { DoTricks = true };
             _game.StartRun();

@@ -23,6 +23,8 @@ namespace Slidventure.Game
 
         readonly Props[] _props = new Props[Places.Count];
         LowPolyMesh[] _spires, _houses, _islands, _towers, _crystals;
+        LowPolyMesh _oasis, _goat, _sheep, _bush;
+        LowPolyMesh[] _streetTrees, _mushrooms, _neonPalms;
         LowPolyMesh _liftPost, _cable, _cactus, _clayRock, _lamp, _cloud, _stalactite;
         LowPolyMesh[] _gondolas, _grass;
         TrackPath _path;
@@ -31,21 +33,33 @@ namespace Slidventure.Game
         int _next;
         float _seed;
 
+        /// <summary>Called for every group of animals that lives on a new piece.</summary>
+        public System.Action<Herd> Settled;
+        /// <summary>For the pictures of the tests.</summary>
+        public float LastHome { get; private set; }
+
         public void Init(TrackPath path, CourseGenerator course, Material material)
         {
+            Surfaces.Of(default);
             _path = path; _course = course; _material = material;
             // Things beside the track are many and further away, so they get fewer triangles.
             LowPolyMesh.FineByDefault = false;
             LowPolyMesh Stone(Color32 c, Color32 top, float cap) => new LowPolyMesh().Ball(Vector3.zero, new Vector3(1.2f, 0.9f, 1f), 1, c, 0.16f, top, cap);
-            _props[(int)PlaceKind.Snow] = new Props { Near = new[] { Models.PineTree(), Models.PineTree(4f), Models.PineTree(-5f) }, Rock = Stone(Models.Rock, Models.Snow, 0.4f), Homes = new[] { Models.Cabin(), Models.Igloo(), Models.Cabin() } };
-            _props[(int)PlaceKind.Dunes] = new Props { Near = new[] { WorldModels.Palm(7f), WorldModels.Palm(-5f), PlaceModels.CactusPlant() }, Rock = Stone(Models.C(0xC98F4E), Models.C(0xF6D592), 0.5f), Homes = new[] { WorldModels.Tent(), WorldModels.Ruin(), WorldModels.Tent() } };
-            _props[(int)PlaceKind.Volcano] = new Props { Near = new[] { WorldModels.BurntTree(), WorldModels.Basalt(), WorldModels.BurntTree() }, Rock = Stone(Models.C(0x4E3D4B), Models.C(0x7A6470), 0.5f), Homes = new[] { WorldModels.MiniVolcano() } };
+            _props[(int)PlaceKind.Snow] = new Props { Near = new[] { Models.PineTree(), Models.PineTree(4f), Models.PineTree(-5f), Models.PineTree(2f), SceneryModels.FrostTree() }, Rock = Stone(Models.Rock, Models.Snow, 0.4f), Homes = new[] { SceneryModels.IglooVillage(), SceneryModels.Igloo(), SceneryModels.IglooVillage(), Models.Cabin() } };
+            _props[(int)PlaceKind.Dunes] = new Props { Near = new[] { WorldModels.Palm(7f), SceneryModels.Acacia(), PlaceModels.CactusPlant(), WorldModels.Palm(-5f) }, Rock = Stone(Models.C(0xC98F4E), Models.C(0xF6D592), 0.5f), Homes = new[] { WorldModels.Tent(), WorldModels.Ruin(), WorldModels.Tent() } };
+            _props[(int)PlaceKind.Volcano] = new Props { Near = new[] { SceneryModels.EmberTree(0), WorldModels.Basalt(), SceneryModels.Obsidian(0), SceneryModels.EmberTree(1), WorldModels.BurntTree(), SceneryModels.Obsidian(1) }, Rock = Stone(Models.C(0x4E3D4B), Models.C(0x7A6470), 0.5f), Homes = new[] { SceneryModels.Crater() } };
             _props[(int)PlaceKind.Town] = new Props { Near = new[] { PlaceModels.RoundTree(false), PlaceModels.RoundTree(true), PlaceModels.RoundTree(false) }, Rock = PlaceModels.RoundTree(true) };
-            _props[(int)PlaceKind.Jungle] = new Props { Near = new[] { WorldModels.JungleTree(0), WorldModels.JungleTree(1), WorldModels.Palm(6f) }, Rock = Stone(PlaceModels.Stone, PlaceModels.Grass, 0.5f), Homes = new[] { Models.Cabin(false) } };
+            _props[(int)PlaceKind.Jungle] = new Props { Near = new[] { WorldModels.JungleTree(0), WorldModels.JungleTree(1), WorldModels.Palm(6f), SceneryModels.Banana(), SceneryModels.FlowerBush(Models.C(0x2A6A34), Models.C(0x7CBC4E), Models.C(0xF0508C)) }, Rock = Stone(PlaceModels.Stone, PlaceModels.Grass, 0.5f), Homes = new[] { Models.Cabin(false) } };
             _props[(int)PlaceKind.Sky] = new Props { Near = new[] { WorldModels.BlossomTree(true) }, Rock = Stone(Models.White, Models.White, 0.5f) };
             _liftPost = Models.LiftPost();
             _cable = new LowPolyMesh().Box(Vector3.zero, new Vector3(0.07f, 0.07f, 1f), Models.Navy);
             _gondolas = new[] { Models.Gondola(0), Models.Gondola(1), Models.Gondola(2) };
+            _oasis = SceneryModels.Oasis();
+            _streetTrees = new[] { SceneryModels.StreetTree(0), SceneryModels.StreetTree(1), SceneryModels.StreetTree(2) };
+            _mushrooms = new[] { SceneryModels.GlowMushrooms(0), SceneryModels.GlowMushrooms(1) };
+            _neonPalms = new[] { SceneryModels.NeonPalm(0), SceneryModels.NeonPalm(1) };
+            _goat = AnimalModels.Of(AnimalKind.Goat).Still(); _sheep = AnimalModels.Of(AnimalKind.Sheep).Still();
+            _bush = SceneryModels.FlowerBush(Models.C(0x4C8A3C), Models.C(0xA6D46A), Models.C(0xFF7AB8));
             _cactus = PlaceModels.CactusPlant();
             _clayRock = Stone(PlaceModels.Clay, PlaceModels.Cream, 0.5f);
             _spires = new[] { PlaceModels.Spire(-36f, 3f, 1.8f, 1), PlaceModels.Spire(-36f, 7f, 2.3f, 2), PlaceModels.Spire(-36f, -3f, 2.8f, 4) };
@@ -60,8 +74,8 @@ namespace Slidventure.Game
             LowPolyMesh.FineByDefault = true;
 
             // Made as small as possible now. At their first use it would cost time, just when a new world begins.
-            var all = new HashSet<LowPolyMesh> { _liftPost, _cable, _cactus, _clayRock, _lamp, _cloud, _stalactite };
-            foreach (var set in new[] { _gondolas, _spires, _houses, _islands, _towers, _crystals, _grass }) all.UnionWith(set);
+            var all = new HashSet<LowPolyMesh> { _oasis, _goat, _sheep, _bush, _liftPost, _cable, _cactus, _clayRock, _lamp, _cloud, _stalactite };
+            foreach (var set in new[] { _gondolas, _spires, _houses, _islands, _towers, _crystals, _grass, _streetTrees, _mushrooms, _neonPalms }) all.UnionWith(set);
             foreach (var p in _props) if (p != null) { all.UnionWith(p.Near); if (p.Rock != null) all.Add(p.Rock); if (p.Homes != null) all.UnionWith(p.Homes); }
             System.Threading.Tasks.Parallel.ForEach(all, m => m.Weld());
         }
@@ -292,7 +306,8 @@ namespace Slidventure.Game
             switch (g.Place)
             {
                 case PlaceKind.Dunes: return Surface.Earth;
-                case PlaceKind.Volcano: return Surface.Rock;
+                // A river of lava on both sides, and streams that come down the slopes.
+                case PlaceKind.Volcano: return col == 4 || col == 10 || (Mathf.Abs(col - 7) > 3 && (((int)Mathf.Floor(g.S / 10f) * 7 + col * 5) & 7) == 0) ? Surface.Lava : Surface.Rock;
                 case PlaceKind.Town: return track ? Surface.Water : Mathf.Abs(col - 7) <= 5 ? Surface.Brick : Surface.Earth;
                 case PlaceKind.Jungle: return track ? Surface.Water : Surface.Earth;
                 case PlaceKind.IceCave: return col >= 4 && col <= 10 ? Surface.Ice : Surface.Rock;
@@ -334,11 +349,9 @@ namespace Slidventure.Game
                     if (track) return stripe ? Models.C(0xF0D09A) : Models.C(0xE8C488);
                     return up < 0.8f ? Models.C(0xD2A062) : up < 0.93f ? Models.C(0xE0B478) : Models.C(0xF0D2A0);
                 case PlaceKind.Volcano:
-                    if (track) return stripe ? Models.C(0x7D6C76) : Models.C(0x73626D);
-                    if ((col == 4 || col == 10) && hash < 5) return hash < 2 ? WorldModels.LavaHot : WorldModels.Lava;
-                    // Streams of lava run down some of the slopes.
-                    if (hash == 0 || (col != 4 && col != 10 && (((int)Mathf.Floor(s / 17.5f) * 7 + col * 5) & 7) == 0 && hash < 11)) return WorldModels.Lava;
-                    return up < 0.7f ? Models.C(0x44343F) : up < 0.85f ? Models.C(0x54424E) : Models.C(0x62505B);
+                    if (track) return stripe ? Models.C(0x85809A) : Models.C(0x78738C);
+                    if (col == 4 || col == 10) return WorldModels.Lava;
+                    return up < 0.7f ? Models.C(0x4A3F56) : up < 0.85f ? Models.C(0x5C506A) : Models.C(0x6E627C);
                 case PlaceKind.Town:
                     if (track) return stripe ? Models.C(0x5E8FA8) : Models.C(0x54839C);
                     if (col == 4 || col == 10) return stripe ? Models.C(0xB9BDC6) : Models.C(0xA9AEB9);
@@ -414,6 +427,7 @@ namespace Slidventure.Game
                     case PlaceKind.Snow: return _course.IsIce(s) ? 0.14f : 0.75f + 0.35f * bank;
                     case PlaceKind.Dunes: return 0.45f + 0.2f * bank;
                     case PlaceKind.Town: return 0.24f;
+                    case PlaceKind.Volcano: return -0.12f + 0.1f * bank;      // the river of lava
                     case PlaceKind.Jungle: return 0.55f + 0.2f * bank;
                     default: return 0.75f + 0.35f * bank;
                 }
@@ -473,12 +487,30 @@ namespace Slidventure.Game
 
             float middle = (s0 + s1) * 0.5f;
             var here = At(middle);
-            int homeSide = rng.NextDouble() < (here.Place == PlaceKind.Volcano ? 0.4 : 0.24) ? (rng.Next(2) * 2 - 1) : 0;
+            int homeSide = rng.NextDouble() < (here.Place == PlaceKind.Volcano ? 0.5 : here.Place == PlaceKind.Snow ? 0.6 : 0.3) ? (rng.Next(2) * 2 - 1) : 0;
+            // Every world shows its best side early on.
+            if (index == 1 || (here.Place == PlaceKind.Snow && index % 4 == 2)) homeSide = index % 8 == 2 ? 1 : -1;
             float homeS = R(s0 + 8f, s1 - 8f);
             var home = At(homeS);
             var homes = _props[(int)home.Place]?.Homes;
             if (homes == null || home.Open || home.Blend > 0f || NearGap(homeS, 5f)) homeSide = 0;
-            if (homeSide != 0) Put(homes[(index * 31 + (int)_seed) % homes.Length], homeS, 13.5f * homeSide, R(-25f, 25f) - 60f * homeSide, 1.15f, -0.5f);
+            if (homeSide != 0) Put(homes[((index * 31 + (int)_seed) % homes.Length + homes.Length) % homes.Length], homeS, (home.Place == PlaceKind.Volcano ? 15f : home.Place == PlaceKind.Snow ? 10.9f : 12.6f) * homeSide, R(-12f, 12f) - 62f * homeSide, 1.2f, -0.3f);
+            if (homeSide != 0) LastHome = homeS;
+            // A pond on the other side of the desert.
+            float pondS = R(s0 + 8f, s1 - 8f), pondX = 11f * (homeSide != 0 ? -homeSide : rng.Next(2) * 2 - 1);
+            var pondAt = At(pondS);
+            bool pond = pondAt.Place == PlaceKind.Dunes && pondAt.Blend <= 0f && index % 3 == 1 && !NearGap(pondS, 5f);
+            if (pond)
+            {
+                var f = _path.At(pondS);
+                float high = Mathf.Max(SurfaceHeight(pondX - 2f, pondS), SurfaceHeight(pondX + 2f, pondS), SurfaceHeight(pondX, pondS + 2f)) - 0.1f;
+                _build.Append(_oasis, Matrix4x4.TRS(f.Point(pondX, high) - Origin, Quaternion.LookRotation(f.Fwd, f.Up), Vector3.one));
+            }
+            yield return true;
+
+            // Animals choose their places first, so no tree grows there.
+            float herdS = -99f, herdSide = 0f;
+            Settle();
 
             yield return true;
             AddLift(index, s0);
@@ -491,7 +523,8 @@ namespace Slidventure.Game
                 float s = R(s0, s1), side = rng.Next(2) * 2 - 1;
                 float x = side * (i < 9 ? R(8f, 12.5f) : R(12f, 33f)), turn = R(0f, 360f), size = R(0f, 1f);
                 int pick = rng.Next(12);
-                if (NearGap(s, 1.5f) || NearCliff(s) || (homeSide == side && Mathf.Abs(s - homeS) < 6f && Mathf.Abs(x) < 19f)) continue;
+                if (NearGap(s, 1.5f) || NearCliff(s) || (homeSide == side && Mathf.Abs(s - homeS) < 6.5f && Mathf.Abs(x) < 20f) || (pond && x * pondX > 0f && Mathf.Abs(s - pondS) < 5f && Mathf.Abs(x) < 18f)) continue;
+                if (side == herdSide && Mathf.Abs(x) < 13f && s > herdS - 2f && s < herdS + Herd.Range + 2f) continue;
                 var g = At(s);
                 var place = size < g.Blend ? g.Other : g.Place;
                 if (place == PlaceKind.Snow && x > 13f && x < 19f && Lift(index)) continue;
@@ -500,23 +533,30 @@ namespace Slidventure.Game
                 {
                     case PlaceKind.Canyon:
                         // Rock towers in the valley, cactus on the walls.
-                        if (i < 3) PutAt(_spires[pick % 3], s, side * R(12.5f, 17f), turn, 1f, 0f);
+                        if (i < 3) { float at = side * R(12.5f, 17f); PutAt(_spires[pick % 3], s, at, turn, 1f, 0f); if (size > 0.45f) PutAt(_goat, s, at, turn, 1.5f, pick % 3 == 0 ? 3.15f : pick % 3 == 1 ? 7.15f : -2.85f); }
                         else if (i > 8 && Mathf.Abs(x) > 27f) Put(rock ? _clayRock : _cactus, s, x, turn, 1.2f + size * 1.4f, -0.2f);
                         break;
                     case PlaceKind.Sky:
-                        if (i < 4) PutAt(_islands[pick % 3], s, side * R(13f, 27f), turn, 0.9f + size * 0.6f, R(-13f, 7f));
+                        if (i < 4)
+                        {
+                            float at = side * R(13f, 27f), big = 0.9f + size * 0.6f, high = R(-13f, 7f);
+                            PutAt(_islands[pick % 3], s, at, turn, big, high);
+                            for (int k = 0; k < pick % 3; k++) PutAt(_sheep, s + 0.9f * k - 0.8f, at - 0.7f * big, turn + k * 110f, 1.1f, high + 0.12f * big);
+                        }
                         else if (i < 9) PutAt(_cloud, s, side * R(15f, 38f), R(-25f, 25f), 0.8f + size, R(-20f, 12f));
                         else if (i < 13) PutAt(_cloud, s, side * R(0f, 26f), R(-25f, 25f), 1.3f + size, R(-30f, -24f));
-                        else if (i < 16 && !g.Open) Put(_props[(int)place].Near[0], s, side * 6.9f, turn, 0.8f + size * 0.3f, -0.1f);
+                        else if (i < 18 && !g.Open) Put(i < 16 ? _props[(int)place].Near[0] : _bush, s, side * 6.9f, turn, 0.8f + size * 0.3f, -0.1f);
                         break;
                     case PlaceKind.City:
                         // Two rows of towers on each side; the row further away is taller.
                         if (i < 6) PutAt(_towers[pick % 4], s0 + (i / 2 + 0.2f + size * 0.4f) * 13.3f, (i % 2 * 2 - 1) * R(15.5f, 18f), 0f, 1f, R(-9f, 7f));
+                        else if (i > 17 && !g.Open) Put(_neonPalms[pick % 2], s, side * 7.1f, turn, 0.9f + size * 0.3f, 0f);
                         else if (i < 12) PutAt(_towers[pick % 4], s0 + ((i - 6) / 2 + 0.2f + size * 0.4f) * 13.3f, (i % 2 * 2 - 1) * R(26f, 34f), 0f, 1.25f, R(2f, 19f));
                         break;
                     case PlaceKind.IceCave:
                         if (g.Blend > 0f) break;
                         if (i < 9) Put(_crystals[pick % 3], s, side * R(8.6f, 10.8f), turn, 0.8f + size * 0.7f, -0.3f);
+                        else if (i > 14 && i < 21) Put(_mushrooms[pick % 2], s, side * R(8.4f, 12f), turn, 0.8f + size * 0.6f, -0.2f);
                         else if (i < 15 && g.Bank > 0.9f) PutAt(_stalactite, s, side * R(2f, 13f), turn, 0.8f + size * 0.5f, 17.2f - Mathf.Abs(x) * 0.1f);
                         break;
                     case PlaceKind.Town:
@@ -524,7 +564,7 @@ namespace Slidventure.Game
                         if (Mathf.Abs(x) > 21f) Put(_props[(int)place].Near[pick % 3], s, x, turn, 1.4f + size * 1.1f, -0.15f);
                         break;
                     case PlaceKind.Dunes:
-                        if (i % 2 == 0 || rock) Put(rock ? _props[(int)place].Rock : _props[(int)place].Near[pick % 3], s, x, turn, rock ? 0.7f + size : 1.05f + size * 0.6f, -0.2f);
+                        if (i % 2 == 0 || rock) Put(rock ? _props[(int)place].Rock : _props[(int)place].Near[pick % 4], s, x, turn, rock ? 0.7f + size : 1.05f + size * 0.6f, -0.2f);
                         break;
                     default:
                         var p = _props[(int)place];
@@ -557,6 +597,37 @@ namespace Slidventure.Game
                     if (g.Place != PlaceKind.Town || g.Blend > 0.1f || NearCliff(s) || NearCliff(s - 4f) || NearCliff(s + 4f)) continue;
                     if (rng.NextDouble() < 0.86) Put(_houses[rng.Next(4)], s, side * 14.6f, 90f * side, 1f, 0f);
                     if (i % 4 == (index & 1) * 2) Put(_lamp, s + 5f, side * 8.4f, 0f, 1f, 0f);
+                    else if (!(side == herdSide && s + 5f > herdS - 1f && s < herdS + Herd.Range)) Put(_streetTrees[rng.Next(3)], s + 5f, side * 8.9f, R(0f, 360f), 0.9f + (float)rng.NextDouble() * 0.25f, 0f);
+                }
+            }
+
+            void Settle()
+            {
+                if (index < 0 || Settled == null) return;
+                var there = At(s0 + 12f);
+                if (rng.NextDouble() < 0.86)
+                {
+                    var guests = Zoo.Ground[(int)there.Place];
+                    var guest = guests[rng.Next(guests.Length)];
+                    float s = R(s0 + 2f, s1 - Herd.Range - 2f), side = homeSide != 0 && Mathf.Abs(homeS - s - 7f) < 14f ? -homeSide : pond ? -Mathf.Sign(pondX) : rng.Next(2) * 2 - 1;
+                    bool free = true;
+                    for (int i = 0; i <= 4 && free; i++) { float at = s + i * Herd.Range / 4f; var g = At(at); free = g.Place == there.Place && !g.Open && g.Bank < 0.05f && g.Blend < 0.25f && !NearGap(at, 2f) && !NearCliff(at) && !(homeSide == side && Mathf.Abs(homeS - at) < 5f); }
+                    if (free)
+                    {
+                        var herd = new Herd { Kind = guest.Kind, Move = guest.Move, Count = rng.Next(guest.Least, guest.Most + 1), Seed = rng.Next(1000), S = s, X = side * R(guest.Near, guest.Far), Turn = -side * R(50f, 130f), Scale = guest.Scale, Place = there.Place };
+                        for (int i = 0; i <= Herd.Steps; i++) herd.Ground[i] = SurfaceHeight(herd.X, s + i * Herd.Range / Herd.Steps);
+                        herdS = s; herdSide = side;
+                        Settled(herd);
+                    }
+                }
+                if (rng.NextDouble() < 0.5)
+                {
+                    var fliers = Zoo.Air[(int)there.Place];
+                    var guest = fliers[rng.Next(fliers.Length)];
+                    var herd = new Herd { Kind = guest.Kind, Move = guest.Move, Count = rng.Next(guest.Least, guest.Most + 1), Seed = rng.Next(1000), S = R(s0, s1), X = (rng.Next(2) * 2 - 1) * R(guest.Near, guest.Far), Scale = guest.Scale, Place = there.Place };
+                    for (int i = 0; i <= Herd.Steps; i++) herd.Ground[i] = 0f;
+                    herd.Ground[0] = R(guest.Low, guest.High);
+                    Settled(herd);
                 }
             }
 

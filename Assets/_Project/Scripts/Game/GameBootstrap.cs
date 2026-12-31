@@ -27,6 +27,7 @@ namespace Slidventure.Game
         readonly PlayerInput _input = new PlayerInput();
         Transform _world;
         SlopeView _slope;
+        Wildlife _wild;
         ItemsView _items;
         RiderView _rider;
         DangerView _danger;
@@ -81,6 +82,8 @@ namespace Slidventure.Game
 
             _world = new GameObject("World").transform;
             _slope = Add<SlopeView>("Slope"); _slope.Init(_path, Sim.Course, lowPoly);
+            _wild = Add<Wildlife>("Animals"); _wild.Init(_path, lowPoly);
+            _slope.Settled = _wild.Add;
             _items = Add<ItemsView>("Items"); _items.Init(_path, Sim.Course, lowPoly);
             _items.Landed = OnRockLanded;
             _rider = Add<RiderView>("Rider"); _rider.Init(lowPoly, strip);
@@ -186,6 +189,7 @@ namespace Slidventure.Game
             _effects.SetPlace(_place);
             Coach.Restart();
             _path.Reset(seed);
+            _wild.Restart();
             _slope.Restart(seed);
             _slope.Follow(0f, true);
             _items.Restart(_oldBestDistance);
@@ -424,6 +428,8 @@ namespace Slidventure.Game
             Timing.Mark("path");
             _slope.Follow(s, false);
             Timing.Mark("slope");
+            _wild.Follow(s, dt);
+            Timing.Mark("animals");
             _storm.Follow(Sim, _path, dt);
             _mood.Weather(Sim.Weather.Phase == WeatherPhase.Calm ? Sim.Span.Place : Sim.Weather.Place, Sim.Weather.Strength, _storm.Flash);
             _mood.Follow(Sim.Course.SpanAt(s + 16f).Place, dt);

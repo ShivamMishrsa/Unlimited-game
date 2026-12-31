@@ -84,7 +84,7 @@ Shader "Slidventure/LowPoly"
                     n = normalize(n + half3(bump.x, 0, bump.y));
                     base *= 0.62h + 0.62h * a.r;
                     base = lerp(base, half3(0.86, 0.95, 1), smoothstep(0.66h, 0.84h, a.r * 0.55h + b.g * 0.5h) * 0.5h * near);
-                    gloss = 1.1h; shine = 110.0h; mirror = 0.92h; least = 0.1h;
+                    gloss = 1.1h; shine = 110.0h; mirror = 0.92h; least = 0.15h;
                 }
                 else if (kind == STREET)
                 {
@@ -149,7 +149,7 @@ Shader "Slidventure/LowPoly"
                 {
                     // A dark crust that breaks open over the glow.
                     half4 a = Noise(float2(t.x * 0.23, t.z * 0.3 + t.y * 0.34 - _Time.y * 0.05)), b = SECOND(float2(t.x * 0.7, t.z * 0.8 + t.y * 0.9 - _Time.y * 0.09));
-                    half crack = 1.0h - saturate(abs(a.r + (b.g - 0.5h) * 0.2h - 0.5h) * 7.5h);
+                    half crack = 1.0h - saturate(abs(a.r + (b.g - 0.5h) * 0.2h - 0.5h) * 4.6h);
                     crack = max(crack * crack, smoothstep(0.62h, 0.85h, a.r) * 0.8h);
                     n = normalize(n + half3(a.b - 0.5h, 0, a.a - 0.5h));
                     base = lerp(half3(0.05, 0.028, 0.03) * (0.6h + b.g), lerp(half3(0.9, 0.1, 0.01), half3(1, 0.62, 0.14), crack), crack);
@@ -201,7 +201,7 @@ Shader "Slidventure/LowPoly"
                         // White cracks.
                         half crack = 1.0h - saturate(abs(lumps + grain * 0.12h) * (22.0h - 13.0h * _SlideStorm.w));
                         base = lerp(base, lerp(half3(0.9, 0.97, 1), half3(0.01, 0.05, 0.16), _SlideStorm.w), crack * (0.45h + 0.45h * _SlideStorm.w));
-                        gloss = 0.8h; shine = 70.0h; mirror = 0.8h; least = 0.12h;
+                        gloss = 0.8h; shine = 70.0h; mirror = 0.85h; least = 0.24h;
                     }
                     else if (kind == EARTH)
                     {
@@ -254,8 +254,17 @@ Shader "Slidventure/LowPoly"
                 half3 col = base * (ambient + sun.color * lit) + _SlideAmbientUp.rgb * rim * i.color.a;
                 if (mirror > 0.0h)
                 {
-                    half3 seen = Around(reflect(-eye, n));
+                    half3 back = reflect(-eye, n);
+                    half3 seen = Around(back);
                     #if !_SLIDE_SIMPLE
+                    if (_SlideShine.x < 0.99h && i.normal.y > 0.6h && kind != PLAIN && kind != METAL)
+                    {
+                        // Phones without the mirror camera see mountains and trees as dark shapes above the horizon.
+                        float round = back.x / (abs(back.x) + abs(back.z) + 0.001);
+                        half high = Noise(float2(round * 0.55 + 0.2, 0.37)).r * 0.42h + Noise(float2(round * 2.6, 0.71)).g * 0.1h;
+                        half3 dark = lerp(_SlideHaze.rgb, _SlideAmbientDown.rgb, 0.45h) * lerp(0.45h, 0.75h, saturate(back.y * 4.0h));
+                        seen = lerp(seen, dark, smoothstep(high + 0.03h, high - 0.03h, back.y) * 0.8h * (1.0h - _SlideShine.x));
+                    }
                     if (_SlideShine.x > 0.01h && i.normal.y > 0.6h && kind != PLAIN && kind != METAL)
                     {
                         // The picture of the mirror camera, moved a little by the ripples.

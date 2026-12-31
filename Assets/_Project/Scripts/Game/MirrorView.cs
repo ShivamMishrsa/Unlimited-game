@@ -48,9 +48,9 @@ namespace Slidventure.Game
         }
 
         /// <summary>How wet or polished the ground of a world is when the sun shines.</summary>
-        static float WetOf(PlaceKind place) => place == PlaceKind.Town ? 0.8f : place == PlaceKind.City ? 0.75f : 0f;
+        static float WetOf(PlaceKind place) => place == PlaceKind.Town ? 0.8f : place == PlaceKind.City ? 0.8f : place == PlaceKind.Volcano ? 0.55f : 0f;
 
-        static bool Shiny(PlaceKind place) => place == PlaceKind.Town || place == PlaceKind.Jungle || place == PlaceKind.IceCave || place == PlaceKind.City;
+        static bool Shiny(PlaceKind place) => place == PlaceKind.Town || place == PlaceKind.Jungle || place == PlaceKind.IceCave || place == PlaceKind.City || place == PlaceKind.Volcano;
 
         /// <summary>Called once in every frame, after the camera has moved.</summary>
         public void Follow(RunSimulation sim, TrackPath path, float wet, float dt)

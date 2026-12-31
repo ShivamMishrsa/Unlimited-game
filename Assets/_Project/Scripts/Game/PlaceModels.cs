@@ -16,9 +16,10 @@ namespace Slidventure.Game
         public sealed class AirSet
         {
             public Color32 Main, Light, Dark, Trim;
-            public static readonly AirSet Slate = new AirSet { Main = C(0x5A6284), Light = C(0x7A84A8), Dark = C(0x434A68), Trim = C(0xF1EEE4) };
-            public static readonly AirSet Plum = new AirSet { Main = C(0x7A55B8), Light = C(0x9A78D4), Dark = C(0x5E3E98), Trim = C(0xFFD25A) };
-            public static readonly AirSet Neon = new AirSet { Main = C(0xE0479E, 170), Light = C(0xFF74BE, 170), Dark = C(0xB03486, 190), Trim = C(0xFFF06A, 10) };
+            public Surface Skin;
+            public static readonly AirSet Slate = new AirSet { Main = C(0xD2B48A), Light = C(0xE6CFA8), Dark = C(0xB08C62), Trim = C(0x6B4636), Skin = Surface.Brick };
+            public static readonly AirSet Plum = new AirSet { Main = C(0xA795DE), Light = C(0xC9BAF2), Dark = C(0x8A76C6), Trim = C(0xFFD98A), Skin = Surface.Brick };
+            public static readonly AirSet Neon = new AirSet { Main = C(0x34315E), Light = C(0x413D74), Dark = C(0x2A2750), Trim = C(0xFF4FC8, 10), Skin = Surface.Facade };
             public static AirSet Of(PlaceKind place) => place == PlaceKind.Sky ? Plum : place == PlaceKind.City ? Neon : Slate;
         }
 
@@ -242,9 +243,9 @@ namespace Slidventure.Game
         }
 
         /// <summary>A stone bridge high up: fly under it.</summary>
-        public static LowPolyMesh Arch(AirSet set)
+        public static LowPolyMesh Arch(AirSet set, PlaceKind place)
         {
-            var m = new LowPolyMesh();
+            var m = new LowPolyMesh { Skin = set.Skin };
             float low = Tuning.ArchBottom;
             for (int i = 0; i < 9; i++)
             {
@@ -255,18 +256,19 @@ namespace Slidventure.Game
             for (int k = -1; k <= 1; k += 2)
             {
                 m.Place(new Vector3(8.8f * k, 0, 0));
-                m.Append(Spire(-40f, low + 2.6f, 1.7f, 5 + k, set), m.At);
+                m.Append(SceneryModels.Pillar(place, -40f, low + 2.6f, 1.7f, 6 + k), m.At);
             }
             m.Place(Vector3.zero);
-            Arrows(m, low + 0.95f, -0.8f, false);
+            m.Skin = Surface.Plain; Arrows(m, low + 0.95f, -0.8f, false);
             return m;
         }
 
         /// <summary>A rock wall across the canyon: fly over it.</summary>
         public static LowPolyMesh Wall(AirSet set)
         {
-            var m = new LowPolyMesh();
+            var m = new LowPolyMesh { Skin = set.Skin };
             float top = Tuning.WallTop;
+            // Neighbours overlap a little; every second one is deeper, or they would flicker.
             for (int i = 0; i < 13; i++)
             {
                 float x = -14.4f + i * 2.4f, y = top - 0.1f;
@@ -274,11 +276,11 @@ namespace Slidventure.Game
                 for (int b = 0; b < 4; b++)
                 {
                     float h = b == 0 ? 2.4f : b == 1 ? 3f : b == 2 ? 6f : 28f;
-                    m.Box(new Vector3(x, y + bump - h * 0.5f, 0), new Vector3(2.42f, h, 1f + b * 0.25f), b == 0 ? (i % 2 == 0 ? set.Light : set.Trim) : b == 1 ? set.Main : set.Dark);
+                    m.Box(new Vector3(x, y + bump - h * 0.5f, 0), new Vector3(2.42f, h, 1f + b * 0.25f + (i % 2) * 0.06f), b == 0 ? (i % 2 == 0 ? set.Light : set.Trim) : b == 1 ? set.Main : set.Dark);
                     y -= h;
                 }
             }
-            Arrows(m, top - 1.35f, -0.56f, true);
+            m.Skin = Surface.Plain; Arrows(m, top - 1.35f, -0.56f, true);
             return m;
         }
 

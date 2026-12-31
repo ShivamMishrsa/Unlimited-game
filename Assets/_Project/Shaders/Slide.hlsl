@@ -44,6 +44,9 @@ struct Attributes { float4 pos : POSITION; float3 normal : NORMAL; half4 color :
 
 float3 SlideWorld(Attributes v)
 {
+    // Legs of animals: they swing from the hip.
+    float leg = v.skin.w - floor(v.skin.w + 0.5);
+    if (abs(leg) > 0.05) { float swing = sin(_Time.y * 8.0) * leg * max(0, 0.75 - v.pos.y); v.pos.z += swing * 1.6; v.pos.y += max(0, cos(_Time.y * 8.0) * leg) * 0.35 * saturate(0.5 - v.pos.y); }
     float3 world = TransformObjectToWorld(v.pos.xyz);
     // Wings beat; the far end moves most.
     if (v.skin.w > 11.5 && v.skin.w < 12.5) world.y += sin(_Time.y * 9 + world.z * 0.7) * pow(abs(v.skin.x), 1.4) * 0.5;

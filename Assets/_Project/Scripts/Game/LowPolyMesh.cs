@@ -10,7 +10,8 @@ namespace Slidventure.Game
     public sealed class LowPolyMesh
     {
         /// <summary>True for things seen from close by: softer boxes and rounder balls. New models take it over.</summary>
-        public static bool FineByDefault = true;
+        public static bool FineByDefault { get => !_coarse; set => _coarse = !value; }
+        [System.ThreadStatic] static bool _coarse;      // models are made on several threads at once
 
         public readonly List<Vector3> Verts = new List<Vector3>(1024);
         public readonly List<Vector3> Normals = new List<Vector3>(1024);
@@ -29,6 +30,16 @@ namespace Slidventure.Game
         public Surface? Skin;
         /// <summary>False keeps the edges of cones sharp, for crystals.</summary>
         public bool Round = true;
+
+        /// <summary>For legs and feet: how far they swing. The shader reads it from the kind of surface, so it stays below 0.4.</summary>
+        public float Step;
+
+        /// <summary>The same model with legs that stand still.</summary>
+        public LowPolyMesh Still()
+        {
+            for (int i = 0; i < Skins.Count; i++) { var s = Skins[i]; s.w = Mathf.Round(s.w); Skins[i] = s; }
+            return this;
+        }
 
         public LowPolyMesh Of(Surface? skin) { Skin = skin; return this; }
 
@@ -54,7 +65,7 @@ namespace Slidventure.Game
 
         /// <summary>The same model elsewhere starts at another place in the material.</summary>
         Vector4 SkinAt(Vector3 local, Surface kind) =>
-            new Vector4(local.x + At.m03 * 0.37f, local.y + At.m13 * 0.37f, local.z + At.m23 * 0.37f, (float)kind);
+            new Vector4(local.x + At.m03 * 0.37f, local.y + At.m13 * 0.37f, local.z + At.m23 * 0.37f, (float)kind + Step);
 
         public void Tri(Vector3 a, Vector3 b, Vector3 c, Color32 color)
         {

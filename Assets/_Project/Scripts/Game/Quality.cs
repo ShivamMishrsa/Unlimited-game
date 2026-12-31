@@ -67,6 +67,7 @@ namespace Slidventure.Game
             _pipeline.shadowCascadeCount = Level < 1 ? 2 : 1;
             _pipeline.cascade2Split = 0.2f;
             MirrorView.Allowed = Level < 1;
+            Wildlife.Most = Level < 2 ? 24 : Level == 2 ? 16 : 10;
             // The slowest phones get plain surfaces.
             if (Level >= 3) Shader.EnableKeyword("_SLIDE_SIMPLE"); else Shader.DisableKeyword("_SLIDE_SIMPLE");
         }
