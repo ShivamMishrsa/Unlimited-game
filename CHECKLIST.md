@@ -94,6 +94,8 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [x] Sky Islands (kite, thunder cloud)
 - [x] Neon City Night (kite, giant drone)
 - [x] Random first world and random order, never the same twice in a row
+- [x] Bigger danger and an own storm in every world (sandstorm, flood rain, blizzard, eruption ...)
+- [ ] Storms tried on a phone: smooth, and the wind feels fair
 - [ ] **Gate: every world looks good and runs smoothly on a cheap phone**
 
 ## Stage 5: Progress

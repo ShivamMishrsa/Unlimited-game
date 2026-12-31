@@ -2,7 +2,7 @@
 
 An endless 3D downhill game for Android and iPhone, made in Unity. "Slidventure" is a working name.
 
-**Status:** version 0.10.0. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
+**Status:** version 0.11.0. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
 
 <p>
 <img src="Docs/Screenshots/world-dunes.png" width="180"> <img src="Docs/Screenshots/world-volcano.png" width="180"> <img src="Docs/Screenshots/world-town.png" width="180"> <img src="Docs/Screenshots/world-jungle.png" width="180"> <img src="Docs/Screenshots/world-icecave.png" width="180"> <img src="Docs/Screenshots/world-canyon.png" width="180"> <img src="Docs/Screenshots/world-sky.png" width="180"> <img src="Docs/Screenshots/world-city.png" width="180">
@@ -68,6 +68,26 @@ Eight riders, each with one small power:
 The first time a ride needs a gesture, the game slows down and shows a picture of it.
 
 Small bumps and side scrapes bring the danger closer. Hitting something big, falling into a gap or being caught ends the run. Orange orbs and clean riding push the danger back.
+
+### Storms
+
+About once in every world the weather turns, never in the first 300 m. The name of the storm shows two seconds before it hits.
+
+| World | Chased by | Storm |
+|---|---|---|
+| Snow Mountain | Avalanche | Blizzard, side wind |
+| Desert Dunes | Wall of sand | Sandstorm, side wind |
+| Volcano | Lava with a dark crust | Eruption: burning rocks fall on glowing marks |
+| Rainy Town | Muddy flood with barrels and planks | Heavy rain, lightning, wet streets, side wind |
+| Jungle River | Elephant herd in dust | Tropical rain, the river runs faster |
+| Ice Cave | Breaking roof | Ice quake: icicles fall on marked spots, the ice cracks |
+| Canyon Cliffs | Storm cloud | Strong gusts and dust twisters |
+| Sky Islands | Thunder cloud | Lightning strikes marked spots |
+| Neon City | Drone with a searchlight | Night storm, wet roofs, flickering neon |
+
+Wind only pushes gently and drops near tunnels and roofs. Strikes always show a mark first.
+
+<img src="Docs/Screenshots/storm-dunes.png" width="180"> <img src="Docs/Screenshots/storm-town.png" width="180"> <img src="Docs/Screenshots/storm-snow.png" width="180"> <img src="Docs/Screenshots/storm-volcano.png" width="180">
 
 ### Power-ups
 
@@ -140,4 +160,4 @@ If a phone cannot keep up, `Quality.cs` lowers the drawing sharpness and shadow 
 
 ## Self-playing test
 
-The Windows build can play itself and save screenshots, without sound; add `-batchmode` to run it without a window: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-` or `special-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `menus`, `money`, `store`, `child`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`, `posters`, `film-` before a world).
+The Windows build can play itself and save screenshots, without sound; add `-batchmode` to run it without a window: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-`, `special-` or `weather-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `menus`, `money`, `store`, `child`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`, `posters`, `film-` before a world).
