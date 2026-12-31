@@ -126,7 +126,9 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [x] Real reflections, better shadows, leaning bends and rounder shapes (0.13.0)
 - [x] 0.13.0 tried on a phone (Realme 9): runs well
 - [x] Smoother controls, two thumbs, steering choice in the settings, fairer hits (0.14.0)
-- [ ] 0.14.0 tried on a phone: steering, swipes and hits feel right
+- [x] Boosters for the start: rocket launcher (2 free), magnet, double score (0.15.0)
+- [x] Livelier first minute: jump, power-up, distance gates, second world sooner (0.15.0)
+- [ ] 0.15.0 tried on a phone: steering, swipes and hits feel right, rocket start is fun
 - [x] Saving on the phone
 - [ ] Google Play Games leaderboard and cloud save (needs the Google Play developer account and the final app ID)
 - [ ] Coin prices balanced from real play (first prices are set from simulated runs)
