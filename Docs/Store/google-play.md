@@ -37,7 +37,7 @@ Checked against Google's pages in December 2026. The forms change, so read each 
 > Magnet, shield, rocket, double score, giant, ghost, slow motion and freeze. Upgrade the ones you like.
 >
 > 8 RIDERS
-> Each has a small power of their own. Meet Pip the penguin, Bolt the robot, Yuki the yeti and Coco the red panda.
+> Each has a small power of their own, and a big one: collect coins, then double-tap to smash through everything, freeze the danger or float over it all. Meet Pip the penguin, Bolt the robot, Yuki the yeti and Coco the red panda.
 >
 > ALWAYS SOMETHING TO DO
 > • Missions that raise your score for good

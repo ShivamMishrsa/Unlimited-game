@@ -2,7 +2,7 @@
 
 An endless 3D downhill game for Android and iPhone, made in Unity. "Slidventure" is a working name.
 
-**Status:** version 0.12.0. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
+**Status:** version 0.13.0. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
 
 <p>
 <img src="Docs/Screenshots/world-dunes.png" width="180"> <img src="Docs/Screenshots/world-volcano.png" width="180"> <img src="Docs/Screenshots/world-town.png" width="180"> <img src="Docs/Screenshots/world-jungle.png" width="180"> <img src="Docs/Screenshots/world-icecave.png" width="180"> <img src="Docs/Screenshots/world-canyon.png" width="180"> <img src="Docs/Screenshots/world-sky.png" width="180"> <img src="Docs/Screenshots/world-city.png" width="180">
@@ -45,18 +45,18 @@ The sled is quick and sharp. The tube is slippery and bounces off side scrapes. 
 <img src="Docs/Screenshots/shop.png" width="180"> <img src="Docs/Screenshots/missions.png" width="180"> <img src="Docs/Screenshots/daily.png" width="180"> <img src="Docs/Screenshots/coco.png" width="180">
 </p>
 
-Eight riders, each with one small power:
+Eight riders, each with one small power that always works, and one big power. Fifty coins fill the big one up, and a double-tap uses it. Both are off in the daily challenge.
 
-| Rider | Power | How to get |
-|---|---|---|
-| Kai | Starts with a shield | Free |
-| Luna | Tricks give 20% more points | 200 tricks and 25,000 coins |
-| Pip | Steers better on ice and water | 50,000 m on the tube and 50,000 coins |
-| Max | Power-ups last 20% longer | 500 power-ups and 90,000 coins |
-| Zuri | Finds more gems and shortcuts | 1,000 gems and 150,000 coins |
-| Bolt | Always pulls in close coins | 50,000 points in one run and 250,000 coins |
-| Yuki | Danger starts further behind | Ride 75,000 m in the snow |
-| Coco | Falls slowly after jumps | Do 3,000 tricks |
+| Rider | Power | Big power | How to get |
+|---|---|---|---|
+| Kai | Starts with a shield | **Hero shield:** smashes through everything | Free |
+| Luna | Tricks give 20% more points | **Super trick:** flies up and spins for 500 points | 200 tricks and 25,000 coins |
+| Pip | Steers better on ice and water | **Ice dash:** a fast slide through everything, even over gaps | 50,000 m on the tube and 50,000 coins |
+| Max | Power-ups last 20% longer | **Power party:** magnet, shield and double score together | 500 power-ups and 90,000 coins |
+| Zuri | Finds more gems and shortcuts | **Gold rush:** every coin counts three times | 1,000 gems and 150,000 coins |
+| Bolt | Always pulls in close coins | **Lightning:** pulls in all coins from far ahead | 50,000 points in one run and 250,000 coins |
+| Yuki | Danger starts further behind | **Deep freeze:** the danger and everything that moves stand still | Ride 75,000 m in the snow |
+| Coco | Falls slowly after jumps | **Leaf glider:** floats over everything | Do 3,000 tricks |
 
 Ten special rides have their own shape and a very small bonus while they are ridden:
 
@@ -177,4 +177,4 @@ If a phone cannot keep up, `Quality.cs` lowers the drawing sharpness and shadow 
 
 ## Self-playing test
 
-The Windows build can play itself and save screenshots, without sound; add `-batchmode` to run it without a window: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-`, `special-`, `weather-` or `storm-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `rides`, `menus`, `money`, `store`, `child`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`, `posters`, `film-` before a world).
+`-demo look-town` takes four quick pictures of a world; `SLIDE_LEVEL=0` to `4` picks the quality level (0 has real reflections, 4 is for the slowest phones). The Windows build can play itself and save screenshots, without sound; add `-batchmode` to run it without a window: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-`, `special-`, `weather-` or `storm-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `rides`, `menus`, `money`, `store`, `child`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`, `posters`, `film-` before a world).

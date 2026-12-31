@@ -122,6 +122,9 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [x] 7-day reward that pauses if a day is missed
 - [x] World stamps and their special skin
 - [x] Ten special rides, and higher prices with a goal for every rider
+- [x] A big double-tap power for every rider
+- [x] Real reflections, better shadows, leaning bends and rounder shapes (0.13.0)
+- [ ] 0.13.0 tried on a phone: still smooth, and the double-tap is easy
 - [x] Saving on the phone
 - [ ] Google Play Games leaderboard and cloud save (needs the Google Play developer account and the final app ID)
 - [ ] Coin prices balanced from real play (first prices are set from simulated runs)
