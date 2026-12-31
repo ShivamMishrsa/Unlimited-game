@@ -280,7 +280,8 @@ namespace Slidventure.Game
             var m = New;
             // A fallen trunk between the banks, with vines that hold a plank. The origin is the trunk, so the vines can swing.
             m.Place(new Vector3(-9f, 0, 0), new Vector3(0, 0, -90)).Cone(Vector3.zero, 0.42f, 0.34f, 18f, 8, Models.WoodDark, Models.WoodLight); m.Place(Vector3.zero);
-            for (int i = 0; i < 9; i++) m.Ball(new Vector3(-8f + i * 2f, 0.3f, 0), new Vector3(0.9f, 0.4f, 0.7f), 1, i % 2 == 0 ? PlaceModels.Leaf : PlaceModels.LeafLight, 0.1f);
+            for (int i = 0; i < 9; i++) m.Ball(new Vector3(-8f + i * 2f, 0.3f, 0), new Vector3(0.9f, 0.4f, 0.7f), 1, C(0x2C5E30), 0.1f);
+            for (int i = 0; i < 9; i++) m.Crown(new Vector3(-8f + i * 2f, 0.34f, 0), new Vector3(1f, 0.42f, 0.75f), 12, 0.5f, C(0x2C5E30), C(0x7DB24C), 40 + i);
             float low = 1.1f - VineTop;
             for (int i = 0; i < 14; i++)
             {
@@ -330,13 +331,15 @@ namespace Slidventure.Game
             float len = Tuning.HillLength, top = Tuning.HillHeight, w = 6.6f;
             const int steps = 6, across = 6;
             Vector3 P(int i, int k) => new Vector3(-w + 2f * w * i / across, top * k / steps + 0.03f, len * (k / (float)steps - 0.5f));
+            m.Skin = water ? Surface.Water : Surface.Earth;
             for (int k = 0; k < steps; k++)
                 for (int i = 0; i < across; i++)
                 {
-                    var c = water ? (i + k) % 2 == 0 ? PlaceModels.Water : PlaceModels.WaterLight : k % 2 == 0 ? C(0xFFE0A0) : C(0xF7CF86);
+                    var c = water ? k % 2 == 0 ? C(0x2C9DB8) : C(0x3AAEC4) : k % 2 == 0 ? C(0xFFE0A0) : C(0xF7CF86);
                     if (k == steps - 1) c = water ? PlaceModels.Foam : C(0xFFF0C8);
                     m.Quad(P(i, k), P(i, k + 1), P(i + 1, k + 1), P(i + 1, k), c);
                 }
+            m.Smooth().Of(null);
             for (int k = 0; k < 3; k++)
             {
                 // Arrows that say "jump here".
@@ -374,7 +377,7 @@ namespace Slidventure.Game
             float w = Tuning.DeckHalfWidth, half = CourseGenerator.RailHalf, top = Tuning.DeckTop;
             var m = New;
             var wall = v == 0 ? C(0xF0C9A0) : C(0xE8A08A);
-            m.Box(new Vector3(0, top * 0.5f - 0.35f, 0), new Vector3(w * 2f - 0.16f, top + 0.6f, half * 2f), wall);
+            m.Of(Surface.Brick).Box(new Vector3(0, top * 0.5f - 0.35f, 0), new Vector3(w * 2f - 0.16f, top + 0.6f, half * 2f), wall, 1f).Of(null);
             m.Box(new Vector3(0, top - 0.09f, 0), new Vector3(w * 2f, 0.18f, half * 2f), C(0xC0503E));
             for (int i = 0; i < 3; i++) m.Box(new Vector3(0, top + 0.005f, -half + 0.5f + i), new Vector3(w * 2f - 0.3f, 0.03f, 0.5f), C(0xDB6A52));
             for (int k = -1; k <= 1; k += 2) { m.Box(new Vector3((w - 0.02f) * k, 0.75f, 0), new Vector3(0.12f, 0.62f, 1.1f), Window); m.Box(new Vector3((w + 0.02f) * k, 0.4f, 0), new Vector3(0.14f, 0.1f, 1.3f), Models.White); }
@@ -407,14 +410,18 @@ namespace Slidventure.Game
         {
             var m = New;
             Vector3 at = Vector3.zero;
-            for (int i = 0; i < 5; i++) { m.Place(at, new Vector3(0, 0, -lean * i)).Cone(Vector3.zero, 0.19f - i * 0.018f, 0.16f - i * 0.018f, 0.62f, 6, i % 2 == 0 ? Models.Wood : Models.WoodDark); at = m.At.MultiplyPoint3x4(new Vector3(0, 0.6f, 0)); }
+            // Rings of old leaf stems make the trunk rough.
+            for (int i = 0; i < 9; i++) { m.Place(at, new Vector3(0, 0, -lean * i * 0.56f)).Cone(new Vector3(0, -0.04f, 0), 0.155f - i * 0.008f, 0.185f - i * 0.008f, 0.38f, 7, i % 2 == 0 ? Models.Wood : C(0x8A5A3C)); at = m.At.MultiplyPoint3x4(new Vector3(0, 0.34f, 0)); }
             m.Place(at);
-            for (int i = 0; i < 7; i++)
+            for (int i = 0; i < 13; i++)
             {
-                var r = Quaternion.Euler(0, i * 51.4f, 0); Vector3 a = r * new Vector3(-0.16f, 0.1f, 0), b = r * new Vector3(0.16f, 0.1f, 0), c = r * new Vector3(0.24f, 0.34f, 0.85f), d = r * new Vector3(-0.24f, 0.34f, 0.85f), e = r * new Vector3(0, -0.25f, 1.75f);
-                var g = i % 2 == 0 ? C(0x3FA85A) : C(0x64C25E); m.Sheet(a, c, b, g); m.Sheet(a, d, c, g); m.Sheet(d, e, c, g);
+                // Each leaf bends down in three steps; the older ones hang lower.
+                bool old = i >= 8; float turn = i * 137.5f, up = old ? 0.12f : 0.5f, l = old ? 1.5f : 1.75f;
+                var r = Quaternion.Euler(0, turn, 0); Vector3 a = Vector3.zero, b = r * new Vector3(0, up, l * 0.36f), c = r * new Vector3(0, up * 0.95f, l * 0.72f), d = r * new Vector3(0, up * 0.95f - 0.62f, l * 1.08f);
+                Color32 dark = old ? C(0x5E7A32) : C(0x2E6E34), light = old ? C(0x9AA04A) : C(0x6DB04E); var mid = Color32.Lerp(dark, light, 0.5f); var under = new Vector3(0, -1.2f, 0);
+                m.Branch(a, b, 0.34f, 0.35f, 2, dark, mid, under, 0f, 0.36f); m.Branch(b, c, 0.34f, 0.45f, 2, mid, light, under, 0.36f, 0.7f); m.Branch(c, d, 0.34f, 0.55f, 2, light, light, under, 0.7f, 1f);
             }
-            for (int i = 0; i < 3; i++) m.Ball(Quaternion.Euler(0, i * 120f, 0) * new Vector3(0, -0.05f, 0.2f), Vector3.one * 0.13f, 0, Dark);
+            for (int i = 0; i < 4; i++) m.Ball(Quaternion.Euler(0, i * 90f, 0) * new Vector3(0, -0.08f, 0.17f), Vector3.one * 0.12f, 1, Dark);
             return m.Place(Vector3.zero);
         }
 
@@ -441,7 +448,7 @@ namespace Slidventure.Game
 
         public static LowPolyMesh MiniVolcano()
         {
-            var m = New.Cone(new Vector3(0, -0.6f, 0), 2.6f, 0.9f, 3.6f, 9, C(0x57424E), Lava);
+            var m = New.Cone(new Vector3(0, -0.6f, 0), 2.6f, 0.9f, 3.6f, 14, C(0x57424E), Lava);
             m.Cone(new Vector3(0, 2.95f, 0), 1f, 0.8f, 0.2f, 9, Lava, LavaHot);
             for (int i = 0; i < 5; i++) { m.Place(Vector3.zero, new Vector3(0, i * 72f + 14f, 0)); float r0 = 0.98f, y0 = 3f, r1 = 1.95f, y1 = 1f + (i % 2) * 0.6f; m.Quad(new Vector3(-0.22f, y1, r1), new Vector3(-0.3f, y0, r0), new Vector3(0.3f, y0, r0), new Vector3(0.1f, y1, r1), Lava); m.Quad(new Vector3(0.1f, y1, r1), new Vector3(0.3f, y0, r0), new Vector3(-0.3f, y0, r0), new Vector3(-0.22f, y1, r1), Lava); }
             return m.Place(Vector3.zero);
@@ -450,14 +457,18 @@ namespace Slidventure.Game
         public static LowPolyMesh BurntTree()
         {
             var m = New; var c = C(0x33262E);
-            m.Cone(new Vector3(0, -0.1f, 0), 0.24f, 0.1f, 2.6f, 6, c);
-            for (int i = 0; i < 4; i++) m.Place(new Vector3(0, 1.1f + i * 0.36f, 0), new Vector3(0, i * 100f, 50f)).Cone(Vector3.zero, 0.09f, 0.02f, 1.1f - i * 0.15f, 5, c);
+            PlaceModels.Trunk(m, 2.7f, 0.17f, c, 0);
+            for (int i = 0; i < 6; i++)
+            {
+                m.Place(new Vector3(0, 0.95f + i * 0.28f, 0), new Vector3(0, i * 137f, 52f - i * 3f)); float l = 1.15f - i * 0.12f; m.Cone(Vector3.zero, 0.075f, 0.03f, l, 6, c);
+                var end = m.At; for (int k = -1; k <= 1; k += 2) { m.At = end * Matrix4x4.TRS(new Vector3(0, l * (0.55f + 0.2f * k), 0), Quaternion.Euler(34f * k, 0, 24f), Vector3.one); m.Cone(Vector3.zero, 0.035f, 0.008f, l * 0.55f, 5, c); }
+            }
             return m.Place(Vector3.zero);
         }
 
         public static LowPolyMesh Basalt()
         {
-            var m = New;
+            var m = New; m.Round = false;
             for (int i = 0; i < 7; i++) { float a = i * 1.05f; float h = 1f + (i * 37 % 5) * 0.45f; m.Cone(i == 6 ? new Vector3(0, -0.3f, 0) : new Vector3(Mathf.Cos(a) * 0.72f, -0.3f, Mathf.Sin(a) * 0.72f), 0.4f, 0.4f, i == 6 ? 3f : h, 6, i % 2 == 0 ? C(0x5C4A5A) : C(0x4C3C4C), C(0x8A7480)); }
             return m;
         }
@@ -465,21 +476,33 @@ namespace Slidventure.Game
         /// <summary>A house of a wet little town; the front is the side that faces -z.</summary>
         public static LowPolyMesh House(int v)
         {
-            Color32[] walls = { C(0xE9B872), C(0xD98272), C(0x8FB7A8), C(0xEFE0C4) }, roofs = { C(0xA8483C), C(0x5A6480), C(0xB0563E), C(0x6B4A58) };
-            var m = New; float h = v % 2 == 0 ? 5.2f : 6.8f, w = 7.4f, d = 5f;
-            m.Box(new Vector3(0, h * 0.5f - 0.5f, 0), new Vector3(w, h + 1f, d), walls[v]);
-            Vector3 a = new Vector3(-w * 0.5f - 0.3f, h - 0.1f, -d * 0.5f - 0.4f), b = new Vector3(w * 0.5f + 0.3f, h - 0.1f, -d * 0.5f - 0.4f), c = new Vector3(-w * 0.5f - 0.3f, h + 2.4f, 0), e = new Vector3(w * 0.5f + 0.3f, h + 2.4f, 0), f = new Vector3(-w * 0.5f - 0.3f, h - 0.1f, d * 0.5f + 0.4f), g = new Vector3(w * 0.5f + 0.3f, h - 0.1f, d * 0.5f + 0.4f);
-            m.Quad(a, c, e, b, roofs[v]); m.Quad(g, e, c, f, roofs[v]); m.Sheet(a, f, c, walls[v]); m.Sheet(b, g, e, walls[v]);
-            m.Box(new Vector3(2.2f, h + 2f, 0.6f), new Vector3(0.8f, 1.9f, 0.8f), roofs[v]);
+            Color32[] walls = { C(0xC99A66), C(0xB0604E), C(0x8AA398), C(0xD8CBB4) }, roofs = { C(0x8C4436), C(0x4C5468), C(0x94503C), C(0x5C4650) };
+            var m = New; float h = v % 2 == 0 ? 5.2f : 6.8f, w = 7.4f, d = 5f, front = -d * 0.5f;
+            Color32 stone = C(0x8D8B8A), frame = C(0xEDE9E0), glass = C(0x35485C), wood = v % 2 == 0 ? C(0x2F5E62) : C(0x7C2F2A);
+            m.Of(Surface.Brick).Box(new Vector3(0, h * 0.5f - 0.5f, 0), new Vector3(w, h + 1f, d), walls[v]).Box(new Vector3(0, -0.2f, 0), new Vector3(w + 0.16f, 1.5f, d + 0.16f), stone);
+            Vector3 a = new Vector3(-w * 0.5f - 0.3f, h - 0.1f, front - 0.45f), b = new Vector3(w * 0.5f + 0.3f, h - 0.1f, front - 0.45f), c = new Vector3(-w * 0.5f - 0.3f, h + 2.4f, 0), e = new Vector3(w * 0.5f + 0.3f, h + 2.4f, 0), f = new Vector3(-w * 0.5f - 0.3f, h - 0.1f, d * 0.5f + 0.45f), g = new Vector3(w * 0.5f + 0.3f, h - 0.1f, d * 0.5f + 0.45f), t = Vector3.up * 0.2f;
+            m.Sheet(a, f, c, walls[v]); m.Sheet(b, g, e, walls[v]);
+            m.Of(Surface.Roof); m.Quad(a + t, c + t, e + t, b + t, roofs[v]); m.Quad(g + t, e + t, c + t, f + t, roofs[v]); m.Of(null);
+            // The edge of the roof, gutters and rain pipes.
+            m.Quad(a, a + t, b + t, b, frame); m.Quad(a, c, c + t, a + t, frame); m.Quad(c, f, f + t, c + t, frame); m.Quad(b + t, e + t, e, b, frame); m.Quad(e + t, g + t, g, e, frame);
+            m.Box(new Vector3(0, h + 2.62f, 0), new Vector3(w + 0.7f, 0.16f, 0.3f), roofs[v]); m.Box(new Vector3(0, h - 0.12f, front - 0.5f), new Vector3(w + 0.6f, 0.16f, 0.16f), C(0x5A6068));
+            for (int k = -1; k <= 1; k += 2) m.Cone(new Vector3((w * 0.5f - 0.15f) * k, 0, front - 0.12f), 0.07f, 0.07f, h - 0.1f, 6, C(0x5A6068));
+            m.Of(Surface.Brick).Box(new Vector3(2.2f, h + 2.1f, 0.6f), new Vector3(0.85f, 2.3f, 0.85f), C(0x8A5446)).Of(null).Box(new Vector3(2.2f, h + 3.28f, 0.6f), new Vector3(1.02f, 0.16f, 1.02f), stone);
+            for (int k = -1; k <= 1; k += 2) m.Cone(new Vector3(2.2f + 0.2f * k, h + 3.3f, 0.6f), 0.13f, 0.1f, 0.35f, 7, C(0xA65F42));
             int floors = v % 2 == 0 ? 2 : 3;
             for (int y = 0; y < floors; y++) for (int i = 0; i < 3; i++)
                 {
                     if (y == 0 && i == 1) continue;
-                    var p = new Vector3(-2.4f + i * 2.4f, 1.3f + y * 2.1f, -d * 0.5f);
-                    m.Box(p, new Vector3(1.35f, 1.45f, 0.1f), Models.White); m.Box(p + Vector3.back * 0.05f, new Vector3(1.08f, 1.18f, 0.1f), (i + y + v) % 3 == 0 ? C(0x4F6478) : Window);
+                    var p = new Vector3(-2.4f + i * 2.4f, 1.55f + y * 2f, front); bool on = (i + y + v) % 3 != 0;
+                    m.Box(p, new Vector3(1.28f, 1.5f, 0.14f), frame); m.Box(p + Vector3.back * 0.04f, new Vector3(1.06f, 1.28f, 0.12f), on ? Window : glass);
+                    m.Box(p + Vector3.back * 0.09f, new Vector3(0.07f, 1.3f, 0.06f), frame); m.Box(p + new Vector3(0, 0.12f, -0.09f), new Vector3(1.08f, 0.07f, 0.06f), frame); m.Box(p + new Vector3(0, -0.82f, -0.12f), new Vector3(1.5f, 0.12f, 0.32f), stone);
+                    if (y > 0) for (int k = -1; k <= 1; k += 2) m.Of(Surface.Wood).Box(p + new Vector3(0.9f * k, 0, -0.05f), new Vector3(0.42f, 1.46f, 0.09f), wood).Of(null);
+                    // Flowers below some of the windows.
+                    if (y == 1 && i != 1) { m.Box(p + new Vector3(0, -0.68f, -0.24f), new Vector3(1.2f, 0.2f, 0.24f), Models.WoodDark); for (int k = 0; k < 3; k++) { var q = p + new Vector3(-0.4f + k * 0.4f, -0.42f, -0.27f); m.Card(q + new Vector3(-0.3f, -0.24f, 0), q + new Vector3(0.3f, -0.24f, 0), q + new Vector3(0.3f, 0.26f, -0.08f), q + new Vector3(-0.3f, 0.26f, -0.08f), 0, C(0x3E7A3A), k % 2 == 0 ? C(0xE0566A) : C(0xF0B8C4), q + Vector3.forward, 0.1f, 0.3f); } }
                 }
-            m.Box(new Vector3(0, 1f, -d * 0.5f), new Vector3(1.2f, 2.2f, 0.16f), v % 2 == 0 ? Models.Teal : Models.Red);
-            for (int i = 0; i < 6; i++) m.Place(new Vector3(-0.95f + i * 0.38f, 2.35f, -d * 0.5f - 0.45f), new Vector3(-28, 0, 0)).Box(Vector3.zero, new Vector3(0.38f, 0.08f, 1f), i % 2 == 0 ? Models.Red : Models.White);
+            m.Box(new Vector3(0, 1.3f, front), new Vector3(1.4f, 2.7f, 0.18f), frame).Of(Surface.Wood).Box(new Vector3(0, 1.25f, front - 0.05f), new Vector3(1.12f, 2.4f, 0.16f), wood).Of(null);
+            m.Box(new Vector3(0, 2.1f, front - 0.12f), new Vector3(0.7f, 0.45f, 0.08f), Window); m.Ball(new Vector3(0.4f, 1.2f, front - 0.17f), Vector3.one * 0.06f, 1, Models.Gold); m.Box(new Vector3(0, 0.1f, front - 0.45f), new Vector3(1.7f, 0.22f, 0.8f), stone);
+            if (v % 2 == 0) for (int i = 0; i < 6; i++) m.Place(new Vector3(-0.95f + i * 0.38f, 2.95f, front - 0.5f), new Vector3(-28, 0, 0)).Box(Vector3.zero, new Vector3(0.37f, 0.06f, 1.05f), i % 2 == 0 ? C(0xB8413A) : C(0xEFE9DC));
             return m.Place(Vector3.zero);
         }
 
@@ -494,9 +517,12 @@ namespace Slidventure.Game
         {
             var m = New;
             float h = 3.2f + v * 0.9f;
-            m.Cone(new Vector3(0, -0.2f, 0), 0.42f, 0.2f, h, 7, Models.WoodDark);
-            for (int i = 0; i < 4; i++) { float a = i * 1.7f + v; m.Ball(new Vector3(Mathf.Cos(a) * 0.95f * (i > 0 ? 1 : 0), h - 0.1f + (i == 0 ? 0.5f : (i % 2) * 0.2f), Mathf.Sin(a) * 0.95f * (i > 0 ? 1 : 0)), new Vector3(1.15f, 0.55f, 1.15f), 1, i % 2 == 0 ? C(0x2F8F48) : C(0x4AAE4C), 0.1f, C(0x7CCB55), 0.6f); }
-            for (int i = 0; i < 3; i++) m.Box(new Vector3(Mathf.Cos(i * 2.1f) * 1.3f, h - 0.9f, Mathf.Sin(i * 2.1f) * 1.3f), new Vector3(0.07f, 1.6f, 0.07f), C(0x4FA043));
+            PlaceModels.Trunk(m, h, 0.27f, Models.WoodDark, 4);
+            // Roots like walls, as rain forest trees have.
+            for (int i = 0; i < 4; i++) { var r = Quaternion.Euler(0, i * 90f + 20f, 0); m.Sheet(new Vector3(0, 1.1f, 0), r * new Vector3(0, -0.25f, 0.95f), new Vector3(0, -0.25f, 0), Models.WoodDark); }
+            Color32 dark = v == 0 ? C(0x1F5A2E) : C(0x2A6430), light = v == 0 ? C(0x6DB04A) : C(0x8CBF4E);
+            for (int i = 0; i < 4; i++) { float a = i * 1.9f + v, r = i == 0 ? 0f : 1.05f; m.Crown(new Vector3(Mathf.Cos(a) * r, h + (i == 0 ? 0.55f : (i % 2) * 0.3f - 0.1f), Mathf.Sin(a) * r), new Vector3(1.15f, 0.6f, 1.15f), 18, 0.62f, dark, light, v * 10 + i); }
+            for (int i = 0; i < 4; i++) { float a = i * 1.7f; m.Cone(new Vector3(Mathf.Cos(a) * 1.35f, h - 1.9f + (i % 2) * 0.5f, Mathf.Sin(a) * 1.35f), 0.02f, 0.03f, 1.9f, 5, C(0x4A7A3A)); }
             return m;
         }
 
@@ -517,56 +543,75 @@ namespace Slidventure.Game
 
         public static LowPolyMesh BlossomTree(bool big)
         {
-            var m = New.Cone(new Vector3(0, -0.1f, 0), 0.24f, 0.14f, 1.2f, 6, C(0x8A5A5C));
-            m.Ball(new Vector3(0, 1.6f, 0), new Vector3(0.82f, 0.72f, 0.8f), 1, big ? C(0xFFC4DE) : BlossomDark, 0.09f, big ? Models.White : Blossom, 0.45f);
-            if (big) m.Ball(new Vector3(0.5f, 2.2f, 0.2f), Vector3.one * 0.5f, 1, C(0xFFD8EA), 0.08f);
+            var m = New;
+            PlaceModels.Trunk(m, 1.35f, 0.15f, C(0x8A5A5C), 3);
+            Color32 dark = big ? C(0xD98AAE) : C(0xC65A8C), light = big ? C(0xFFE6F0) : C(0xFFB4D0);
+            m.Crown(new Vector3(0, 1.62f, 0), new Vector3(0.82f, 0.68f, 0.8f), 24, 0.42f, dark, light, 21);
+            if (big) m.Crown(new Vector3(0.5f, 2.2f, 0.2f), Vector3.one * 0.52f, 13, 0.38f, dark, light, 22);
             return m;
         }
 
         public static LowPolyMesh FloatingIsland(int v)
         {
-            var m = New; float r = 2.6f + v * 0.7f;
-            m.Cone(new Vector3(0, -0.5f, 0), r, r * 0.96f, 0.5f, 9, MintDark, Mint);
-            float y = -0.5f, w = r * 0.97f;
-            for (int i = 0; i < 3; i++) { float h = 1.1f + i * 0.4f, n = i == 2 ? 0f : w * 0.58f; m.Cone(new Vector3(0, y - h, 0), n, w, h, 9, i == 1 ? LilacDark : i == 0 ? Lilac : C(0x67539E)); y -= h; w = n; }
-            m.Append(BlossomTree(true), Matrix4x4.TRS(new Vector3(r * 0.3f, 0, 0), Quaternion.identity, Vector3.one * 1.3f));
-            if (v > 0) m.Append(BlossomTree(false), Matrix4x4.TRS(new Vector3(-r * 0.45f, 0, 0.6f), Quaternion.identity, Vector3.one));
-            if (v == 2) { m.Quad(new Vector3(-0.5f, -4f, -r), new Vector3(-0.5f, 0.02f, -r), new Vector3(0.5f, 0.02f, -r), new Vector3(0.5f, -4f, -r), C(0xFFFFFF, 60), C(0x9FE2FA, 160)); m.Box(new Vector3(0, 0.02f, -r * 0.5f), new Vector3(1f, 0.05f, r), C(0x7FD4F5, 160)); }
+            var m = New; float r = 2.6f + v * 0.7f; const int sides = 16, rings = 7;
+            // Grass on top, then rough rock that gets thinner and ends in a crooked point.
+            var p = new Vector3[rings + 1, sides];
+            for (int k = 0; k <= rings; k++) for (int i = 0; i < sides; i++)
+                {
+                    float a = i / (float)sides * Mathf.PI * 2f, t = k / (float)rings, n = Mathf.PerlinNoise(Mathf.Cos(a) * 1.5f + v * 5f + 9f, Mathf.Sin(a) * 1.5f + t * 3f + 9f);
+                    float wide = r * (k == 0 ? 0.97f : Mathf.Pow(1f - t, 0.75f)) * (0.86f + 0.28f * n);
+                    p[k, i] = new Vector3(Mathf.Cos(a) * wide + t * t * 0.5f, k == 0 ? 0f : -0.35f - t * (3.4f + v * 0.6f) + (n - 0.5f) * 0.9f * (k < rings ? 1f : 0f), Mathf.Sin(a) * wide);
+                }
+            for (int i = 0; i < sides; i++)
+            {
+                int j = (i + 1) % sides;
+                m.Tri(new Vector3(0, 0.22f, 0), p[0, j], p[0, i], C(0x74BF4B));
+                for (int k = 0; k < rings; k++) { m.Skin = k == 0 ? Surface.Earth : Surface.Rock; m.Quad(p[k + 1, i], p[k, i], p[k, j], p[k + 1, j], k == 0 ? C(0x6A5648) : k % 2 == 0 ? C(0x8C80B0) : C(0x7A6FA2), k == 0 ? C(0x5FA046) : C(0x8C80B0)); m.Skin = null; }
+            }
+            m.Smooth(0, 55f);
+            var tuft = PlaceModels.Tuft(C(0x4C8A3C), C(0xA6D46A)); var rng = new System.Random(v);
+            for (int i = 0; i < 7 + v * 2; i++) { float a = i * 2.4f, k = r * 0.85f * Mathf.Sqrt((float)rng.NextDouble()); m.Append(tuft, Matrix4x4.TRS(new Vector3(Mathf.Cos(a) * k, 0.03f, Mathf.Sin(a) * k), Quaternion.Euler(0, i * 50f, 0), Vector3.one * 0.8f)); }
+            m.Append(BlossomTree(true), Matrix4x4.TRS(new Vector3(r * 0.3f, 0.08f, 0), Quaternion.identity, Vector3.one * 1.3f));
+            if (v > 0) m.Append(BlossomTree(false), Matrix4x4.TRS(new Vector3(-r * 0.45f, 0.05f, 0.6f), Quaternion.identity, Vector3.one));
+            if (v == 2) { m.Quad(new Vector3(-0.5f, -4f, -r), new Vector3(-0.5f, 0.02f, -r), new Vector3(0.5f, 0.02f, -r), new Vector3(0.5f, -4f, -r), C(0xFFFFFF, 60), C(0x9FE2FA, 160)); m.Of(Surface.Water).Box(new Vector3(0, 0.16f, -r * 0.5f), new Vector3(1f, 0.05f, r), C(0x6FBFE0, 200)).Of(null); }
             return m;
         }
 
         public static LowPolyMesh Cloud()
         {
-            var m = New;
-            for (int i = 0; i < 5; i++) m.Ball(new Vector3((i - 2) * 1.5f, i % 2 * 0.5f, 0), new Vector3(1.5f, 0.9f - Mathf.Abs(i - 2) * 0.15f, 1.2f), 1, i % 2 == 0 ? Models.White : C(0xFFEFF6), 0.06f);
+            // Many round puffs on a flat bottom, a little darker below.
+            var m = New; var rng = new System.Random(3);
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+            for (int i = 0; i < 11; i++)
+            {
+                float x = (i - 5) * 0.72f, big = 1f - Mathf.Abs(i - 5) / 7.5f;
+                m.Ball(new Vector3(x, 0.55f * big + R(-0.1f, 0.35f) * big, R(-0.6f, 0.6f)), new Vector3(1.15f, 0.95f, 1.05f) * (big * R(0.75f, 1.1f)), 1, C(0xE4DDF0, 200), 0.05f, C(0xFFFFFF, 170), 0.05f);
+            }
             return m;
         }
 
         /// <summary>A skyscraper with lit windows. The origin is the top of the roof.</summary>
         public static LowPolyMesh Tower(int v)
         {
-            var rng = new System.Random(v * 31 + 5);
-            Color32[] walls = { C(0x34307A), C(0x443A92), C(0x2B3C86), C(0x54378C) };
-            Color32 neon = v % 2 == 0 ? Neon : Pink;
-            float w = 5f + v % 3, h = 44f, half = w * 0.5f;
-            var m = New.Box(new Vector3(0, -h * 0.5f, 0), new Vector3(w, h, w), walls[v % 4]);
-            m.Box(new Vector3(0, 0.1f, 0), new Vector3(w + 0.3f, 0.3f, w + 0.3f), neon); m.Box(new Vector3(0, 0.3f, 0), new Vector3(w, 0.3f, w), walls[v % 4]);
-            // Windows only where they can be seen: the front and the two sides, near the top.
-            for (int y = 0; y < 9; y++) for (int side = 0; side < 3; side++)
-                {
-                    m.Place(Vector3.zero, new Vector3(0, side * 90f - 90f, 0));
-                    for (int i = 0; i < 3; i++)
-                    {
-                        if (rng.NextDouble() < 0.42) continue;
-                        float x = (i - 1) * w * 0.3f, yy = -1.8f - y * 2.4f; var c = rng.Next(5) == 0 ? C(0x7FE8FF, 10) : rng.Next(5) == 0 ? C(0xFF9AE0, 10) : C(0xFFD98A, 10);
-                        Vector3 a = new Vector3(x - w * 0.1f, yy - 0.7f, -half - 0.03f), b = new Vector3(x - w * 0.1f, yy + 0.6f, -half - 0.03f), d = new Vector3(x + w * 0.1f, yy + 0.6f, -half - 0.03f), e = new Vector3(x + w * 0.1f, yy - 0.7f, -half - 0.03f);
-                        m.Quad(a, b, d, e, c);
-                    }
-                }
-            m.Place(Vector3.zero);
-            if (v == 1) { m.Cone(new Vector3(0, 0.3f, 0), 0.12f, 0.05f, 5f, 5, Steel); m.Ball(new Vector3(0, 5.3f, 0), Vector3.one * 0.2f, 1, C(0xFF3040, 0)); }
-            if (v == 2) for (int k = -1; k <= 1; k += 2) { m.Box(new Vector3(half * k * 1.02f, -7f, 0), new Vector3(0.3f, 9f, 1.4f), Pink); m.Box(new Vector3(half * k * 1.06f, -7f, 0), new Vector3(0.3f, 8.4f, 0.9f), C(0x2B1E60)); }
-            if (v == 3) { m.Box(new Vector3(0, 1.6f, 0), new Vector3(w * 0.8f, 2.4f, 0.3f), C(0x2B1E60)); m.Box(new Vector3(0, 1.6f, -0.2f), new Vector3(w * 0.66f, 1.7f, 0.1f), Neon); m.Box(new Vector3(0, 1.6f, -0.26f), new Vector3(w * 0.5f, 0.4f, 0.1f), Pink); }
+            Color32[] walls = { C(0x3C3A66), C(0x4A4478), C(0x33456E), C(0x524070) };
+            Color32 wall = walls[v % 4], neon = v % 2 == 0 ? Neon : Pink, trim = C(0x23213E);
+            float w = 5f + v % 3, h = 44f, half = w * 0.5f, step = v % 2 == 0 ? 5.5f : 9f;
+            var m = New;
+            // The shader draws the windows. The upper part is narrower, as on real towers.
+            m.Skin = Surface.Facade;
+            m.Box(new Vector3(0, -step * 0.5f, 0), new Vector3(w * 0.8f, step, w * 0.8f), wall); m.Box(new Vector3(0, -step - (h - step) * 0.5f, 0), new Vector3(w, h - step, w), wall);
+            m.Skin = Surface.Earth;
+            m.Box(new Vector3(0, 0.14f, 0), new Vector3(w * 0.84f, 0.36f, w * 0.84f), trim); m.Box(new Vector3(0, -step + 0.1f, 0), new Vector3(w + 0.24f, 0.36f, w + 0.24f), trim);
+            // Pillars up the corners and a ledge every few floors.
+            for (int k = 0; k < 4; k++) m.Box(new Vector3((k & 1) == 0 ? -half : half, -step - (h - step) * 0.5f, (k & 2) == 0 ? -half : half), new Vector3(0.42f, h - step, 0.42f), trim);
+            for (int i = 1; i < 4; i++) m.Box(new Vector3(0, -step - i * 6.4f, 0), new Vector3(w + 0.16f, 0.22f, w + 0.16f), trim);
+            // Machines on the roof.
+            m.Box(new Vector3(-w * 0.16f, 0.75f, w * 0.1f), new Vector3(1.4f, 0.95f, 1.1f), C(0x6A6E88)); m.Box(new Vector3(w * 0.2f, 0.6f, -w * 0.12f), new Vector3(0.8f, 0.6f, 0.8f), C(0x565A74)); m.Cone(new Vector3(w * 0.2f, 0.3f, w * 0.2f), 0.45f, 0.45f, 1f, 8, C(0x6A5A58));
+            m.Skin = null;
+            m.Box(new Vector3(0, -step + 0.34f, -half - 0.1f), new Vector3(w * 0.96f, 0.1f, 0.08f), neon); for (int k = -1; k <= 1; k += 2) m.Box(new Vector3((half + 0.1f) * k, -step + 0.34f, 0), new Vector3(0.08f, 0.1f, w * 0.96f), neon);
+            if (v == 1) { m.Cone(new Vector3(0, 0.3f, 0), 0.12f, 0.03f, 5f, 6, Steel); for (int i = 0; i < 3; i++) m.Box(new Vector3(0, 1.6f + i * 1.1f, 0), new Vector3(0.7f - i * 0.18f, 0.05f, 0.05f), Steel); m.Ball(new Vector3(0, 5.3f, 0), Vector3.one * 0.16f, 1, C(0xFF3040, 0)); }
+            if (v == 2) for (int k = -1; k <= 1; k += 2) { m.Box(new Vector3((half + 0.25f) * k, -step - 6f, -half * 0.4f), new Vector3(0.24f, 7f, 1.2f), C(0x1C1838)); m.Box(new Vector3((half + 0.25f) * k, -step - 6f, -half * 0.4f - 0.62f), new Vector3(0.12f, 7f, 0.05f), Pink); for (int i = 0; i < 5; i++) m.Box(new Vector3((half + 0.38f) * k, -step - 3.4f - i * 1.3f, -half * 0.4f), new Vector3(0.05f, 0.7f, 0.7f), i % 2 == 0 ? Pink : Neon); }
+            if (v == 3) { for (int k = -1; k <= 1; k += 2) m.Box(new Vector3(w * 0.28f * k, 0.9f, 0), new Vector3(0.1f, 1.6f, 0.1f), SteelDark); m.Box(new Vector3(0, 2.3f, 0), new Vector3(w * 0.8f, 1.9f, 0.24f), C(0x1C1838)); m.Box(new Vector3(0, 2.3f, -0.14f), new Vector3(w * 0.72f, 1.5f, 0.05f), C(0x1B5E78, 60)); m.Box(new Vector3(0, 2.5f, -0.2f), new Vector3(w * 0.5f, 0.22f, 0.05f), Neon); m.Box(new Vector3(-w * 0.08f, 2f, -0.2f), new Vector3(w * 0.34f, 0.18f, 0.05f), Pink); }
             return m;
         }
 
@@ -594,16 +639,21 @@ namespace Slidventure.Game
 
         public static LowPolyMesh Snowball()
         {
-            var m = New.Ball(Vector3.zero, Vector3.one, 2, Models.Snow, 0.045f);
+            var m = New.Ball(Vector3.zero, Vector3.one, 4, Models.Snow, 0.045f);
             // Things it has picked up on the way.
             var rng = new System.Random(4);
             for (int i = 0; i < 11; i++)
             {
                 var dir = new Vector3((float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f, (float)rng.NextDouble() - 0.5f).normalized;
                 m.At = Matrix4x4.TRS(dir * 0.9f, Quaternion.FromToRotation(Vector3.up, dir), Vector3.one);
-                if (i % 3 == 0) m.Cone(Vector3.zero, 0.05f, 0.03f, 0.42f, 5, Models.WoodDark);
+                if (i % 3 == 0) m.Cone(Vector3.zero, 0.045f, 0.025f, 0.42f, 7, Models.WoodDark);
                 else if (i % 3 == 1) m.Ball(Vector3.zero, Vector3.one * 0.2f, 1, Models.Rock, 0.1f);
-                else m.Cone(Vector3.zero, 0.2f, 0f, 0.42f, 6, Models.Pine, Models.PineDark);
+                else for (int k = 0; k < 4; k++)
+                {
+                    // A torn-off fir branch.
+                    var way = Quaternion.Euler(0, k * 90f + 20f, 0) * new Vector3(0.24f, 0.36f, 0);
+                    m.Branch(Vector3.zero, way, 0.17f, 0.2f, 1, Models.PineDark, Models.Pine, new Vector3(0, -0.4f, 0));
+                }
             }
             return m;
         }

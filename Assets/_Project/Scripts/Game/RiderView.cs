@@ -108,7 +108,7 @@ namespace Slidventure.Game
                 SetModel(_armR, look.Arm);
                 SetModel(_goggles, Goggles(look.GoggleFrame, look.GoggleGlass));
                 for (int i = 0; i < _scarf.Length; i++)
-                    SetModel(_scarf[i], new LowPolyMesh().Box(new Vector3(0, 0, -0.11f), new Vector3(0.17f - i * 0.02f, 0.05f, 0.24f), i % 2 == 0 ? look.ScarfA : look.ScarfB));
+                    SetModel(_scarf[i], new LowPolyMesh().Of(Surface.Cloth).Box(new Vector3(0, 0, -0.11f), new Vector3(0.17f - i * 0.02f, 0.05f, 0.24f), i % 2 == 0 ? look.ScarfA : look.ScarfB));
                 _scarf[0].gameObject.SetActive(look.Scarf);
                 _eyes.localPosition = new Vector3(0, 0.22f, look.EyeZ);
                 _turn = -55f;       // the face comes into view first
@@ -126,10 +126,11 @@ namespace Slidventure.Game
         static LowPolyMesh Goggles(Color32 frame, Color32 glass)
         {
             var m = new LowPolyMesh();
-            m.Box(new Vector3(0, 0, 0.2f), new Vector3(0.38f, 0.15f, 0.13f), frame);
-            m.Box(new Vector3(0, 0, 0.262f), new Vector3(0.31f, 0.1f, 0.04f), glass);
-            m.Box(new Vector3(-0.08f, 0.018f, 0.285f), new Vector3(0.07f, 0.03f, 0.01f), Models.C(0xFFFFFF, 40));
-            m.Cone(new Vector3(0, -0.03f, -0.01f), 0.29f, 0.29f, 0.06f, 9, frame);
+            // One big curved lens in a soft frame.
+            m.Ball(new Vector3(0, 0, 0.15f), new Vector3(0.198f, 0.092f, 0.13f), 3, frame);
+            m.Ball(new Vector3(0, 0, 0.168f), new Vector3(0.172f, 0.073f, 0.126f), 3, glass);
+            m.Ball(new Vector3(-0.07f, 0.026f, 0.262f), new Vector3(0.034f, 0.012f, 0.012f), 2, Models.C(0xFFFFFF, 40));
+            m.Of(Surface.Cloth).Cone(new Vector3(0, -0.03f, -0.01f), 0.278f, 0.278f, 0.06f, 16, frame);
             return m;
         }
 
@@ -138,8 +139,10 @@ namespace Slidventure.Game
             var m = new LowPolyMesh();
             for (int k = -1; k <= 1; k += 2)
             {
-                m.Ball(new Vector3(0.09f * k, 0, 0.215f), new Vector3(0.036f, 0.055f, 0.03f), 1, Models.C(0x2A1A14));
-                m.Box(new Vector3(0.09f * k + 0.012f, 0.02f, 0.246f), Vector3.one * 0.016f, Models.C(0xFFFFFF, 30));
+                m.Ball(new Vector3(0.09f * k, 0, 0.208f), new Vector3(0.043f, 0.05f, 0.032f), 2, Models.C(0xFBFBF8, 200));
+                m.Ball(new Vector3(0.087f * k, 0, 0.226f), new Vector3(0.026f, 0.033f, 0.018f), 2, Models.C(0x5A3A22));
+                m.Ball(new Vector3(0.086f * k, 0, 0.234f), new Vector3(0.016f, 0.021f, 0.013f), 2, Models.C(0x1A1210));
+                m.Ball(new Vector3(0.086f * k + 0.01f, 0.013f, 0.243f), Vector3.one * 0.007f, 1, Models.C(0xFFFFFF, 30));
             }
             return m;
         }

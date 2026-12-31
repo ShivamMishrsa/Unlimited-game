@@ -25,6 +25,9 @@ namespace Slidventure.Game
             FarMaterial = far;
             // Far mountains travel with the camera, so they are always on the horizon.
             _mountains = new GameObject("Mountains").transform;
+            // Five shapes, turned and stretched differently, look like sixteen and start the game faster.
+            var shapes = new Mesh[5];
+            for (int i = 0; i < shapes.Length; i++) shapes[i] = Models.Mountain(i).ToMesh("Mountain");
             for (int i = 0; i < 16; i++)
             {
                 var go = new GameObject("Mountain");
@@ -32,8 +35,8 @@ namespace Slidventure.Game
                 float a = i / 16f * Mathf.PI * 2f + 0.2f, r = 560f + (i % 3) * 60f, size = 120f + (i * 37 % 5) * 26f;
                 go.transform.localPosition = new Vector3(Mathf.Sin(a) * r, -175f, Mathf.Cos(a) * r);
                 go.transform.localRotation = Quaternion.Euler(0, i * 77f, 0);
-                go.transform.localScale = new Vector3(size * 1.3f, size * (1.15f + (i % 4) * 0.22f), size * 1.3f);
-                go.AddComponent<MeshFilter>().sharedMesh = Models.Mountain(i).ToMesh("Mountain");
+                go.transform.localScale = new Vector3(size * 1.3f, size * (1.25f + (i % 4) * 0.24f), size * 1.3f);
+                go.AddComponent<MeshFilter>().sharedMesh = shapes[i % shapes.Length];
                 var r2 = go.AddComponent<MeshRenderer>();
                 r2.sharedMaterial = far;
                 r2.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

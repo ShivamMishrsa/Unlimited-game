@@ -49,7 +49,7 @@ namespace Slidventure.Game
             var go = new GameObject(label);
             go.transform.SetParent(transform, false);
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
-            go.AddComponent<MeshRenderer>().sharedMaterial = _material;
+            Surfaces.Dress(go.AddComponent<MeshRenderer>(), mesh, _material);
             return go;
         }
 
@@ -183,9 +183,8 @@ namespace Slidventure.Game
             foreach (var v in _live)
                 if (v.Item.Kind == ItemKind.Bump && v.Item.Ride == RideKind.Kite)
                 {
-                    // Flapping: the wings are part of one mesh, so the whole bird stretches a little.
-                    float flap = Mathf.Sin(time * 11f + v.Item.S);
-                    v.T.localScale = new Vector3(1f - 0.12f * Mathf.Abs(flap), 1f + 0.75f * flap, 1f);
+                    // The shader beats the wings of birds; the body only rocks a little.
+                    v.T.rotation = v.Rot * Quaternion.Euler(Mathf.Sin(time * 2.3f + v.Item.S) * 5f, 0, Mathf.Sin(time * 1.7f + v.Item.S) * 9f);
                 }
 
             bool showBest = _bestS > 60f && _bestS > s - 20f && _bestS < s + 170f;

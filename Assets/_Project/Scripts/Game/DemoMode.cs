@@ -77,7 +77,7 @@ namespace Slidventure.Game
             if (_measure && Time.frameCount % 30 == 0)
             {
                 int n = 0;
-                foreach (var f in FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)) if (f.name == "Slope") n += f.sharedMesh.vertexCount;
+                foreach (var f in FindObjectsByType<MeshFilter>(FindObjectsSortMode.None)) if (f.name == "Slope") for (int i = 0; i < f.sharedMesh.subMeshCount; i++) n += (int)f.sharedMesh.GetIndexCount(i);
                 _most = Mathf.Max(_most, n);
             }
             if (_measure) _times.Add(Time.unscaledDeltaTime * 1000f);

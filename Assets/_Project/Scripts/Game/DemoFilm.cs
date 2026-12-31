@@ -17,6 +17,9 @@ namespace Slidventure.Game
         /// <summary>A ride through one world, saved picture by picture, with a list of all sounds.</summary>
         IEnumerator Film()
         {
+            Quality.Locked = true;
+            // To see what slow phones show.
+            if (System.Environment.GetEnvironmentVariable("SLIDE_SIMPLE") == "1") Shader.EnableKeyword("_SLIDE_SIMPLE"); else Shader.DisableKeyword("_SLIDE_SIMPLE");
             var place = _game.FixedPlace.Value;
             // Every world shows another rider.
             var me = SaveData.Now;
@@ -77,6 +80,7 @@ namespace Slidventure.Game
         /// <summary>The rider from the front, for the icon and the wide picture of the store page.</summary>
         IEnumerator Posters()
         {
+            Quality.Locked = true;
             yield return new WaitForSeconds(1f);
             var cam = Camera.main;
             var rider = FindFirstObjectByType<RiderView>().transform;

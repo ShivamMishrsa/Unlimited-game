@@ -67,6 +67,7 @@ namespace Slidventure.Game
             float began = Time.realtimeSinceStartup;
             Application.targetFrameRate = 60;
             Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            Surfaces.Init();
             var lowPoly = Resources.Load<Material>("LowPoly");
             var snow = Resources.Load<Material>("Snowflake");
             var strip = new Material(snow);
@@ -95,6 +96,7 @@ namespace Slidventure.Game
             _hud.ShowTitle();
             SetUpSeconds = Time.realtimeSinceStartup - began;
 #if UNITY_EDITOR || SLIDVENTURE_DEMO
+            Debug.Log($"[Demo] start: {SetUpSeconds:0.00} s");
             gameObject.AddComponent<DemoMode>();
 #endif
         }

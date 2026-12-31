@@ -16,6 +16,8 @@ namespace Slidventure.Game
         float _sum;
         int _count, _skip = 60;
         public int Level { get; private set; }
+        /// <summary>Recording is slow, but that says nothing about the phone.</summary>
+        public static bool Locked;
 
         public Quality()
         {
@@ -33,10 +35,13 @@ namespace Slidventure.Game
             _pipeline.renderScale = sharp * Scale[Level];
             _pipeline.shadowDistance = Shadows[Level];
             _pipeline.msaaSampleCount = Level < 2 ? 4 : 2;
+            // The slowest phones get plain surfaces.
+            if (Level >= 2) Shader.EnableKeyword("_SLIDE_SIMPLE"); else Shader.DisableKeyword("_SLIDE_SIMPLE");
         }
 
         public void Measure(float seconds)
         {
+            if (Locked) return;
             if (_skip > 0) { _skip--; return; }
             if (seconds > 0.25f) return;      // a phone call or a loading pause says nothing about speed
             _sum += seconds;

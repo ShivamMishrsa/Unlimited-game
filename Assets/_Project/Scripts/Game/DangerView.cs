@@ -47,8 +47,9 @@ namespace Slidventure.Game
             {
                 var t = parts[i] = new GameObject("Part").transform;
                 t.SetParent(root, false);
-                t.gameObject.AddComponent<MeshFilter>().sharedMesh = models[i].ToMesh(place + " danger");
-                t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = place == PlaceKind.Dunes ? _dust : _material;
+                var mesh = models[i].ToMesh(place + " danger");
+                t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                Surfaces.Dress(t.gameObject.AddComponent<MeshRenderer>(), mesh, place == PlaceKind.Dunes ? _dust : _material);
             }
             _roots[(int)place] = root;
             _parts[(int)place] = parts;

@@ -10,7 +10,7 @@ namespace Slidventure.Game
     {
         public string Name, Caught, Fell;
         public Color Haze, SkyMiddle, SkyTop, Up, Down, Sun, Far, Disc;   // Disc is the sun or moon in the sky
-        public float Stars;
+        public float Stars, Clouds = 0.5f;                               // 0 is a clear sky, 1 is grey all over
         public Color Spray, Trail, Icon;                                  // Icon is the danger on the bar at the top
         public Color Air; public AirKind AirKind; public float AirRate;
         public Color32 LipA, LipB, Deep;                                  // the faces of a gap, from the edge to the bottom
@@ -33,17 +33,17 @@ namespace Slidventure.Game
                 Spray = new Color(1f, 1f, 1f, 0.9f), Trail = new Color(0.47f, 0.64f, 0.88f, 0.75f), Icon = Color.white,
                 Air = new Color(1f, 1f, 1f, 0.85f), AirRate = 110f,
                 LipA = Models.Ice, LipB = Models.C(0xA5E2F8), Deep = Models.IceDark, Sound = "amb-snow", SoundVolume = 0.22f },
-            new World { Name = "Desert Dunes", Caught = "Sandstormed!", Fell = "Into the sand!",
+            new World { Name = "Desert Dunes", Clouds = 0.25f, Caught = "Sandstormed!", Fell = "Into the sand!",
                 Haze = H(0xFBE6BC), SkyMiddle = H(0x86D3E2), SkyTop = H(0x1F86C9), Up = H(0xDCD8C8), Down = H(0xB08E68), Sun = new Color(1f, 0.92f, 0.7f), Far = H(0xF3CF94), Disc = Day,
                 Spray = H(0xF7D795, 0.85f), Trail = H(0xB9823F, 0.6f), Icon = H(0xE0A24C),
                 Air = H(0xFFE9B8, 0.5f), AirKind = AirKind.Blown, AirRate = 70f,
                 LipA = Models.C(0xE9B45E), LipB = Models.C(0xD79C48), Deep = Models.C(0x6B4322), Sound = "amb-dunes", SoundVolume = 0.3f },
-            new World { Name = "Volcano", Caught = "Too hot!", Fell = "Into the lava!",
+            new World { Name = "Volcano", Clouds = 0.75f, Caught = "Too hot!", Fell = "Into the lava!",
                 Haze = H(0xE2936B), SkyMiddle = H(0xA8506A), SkyTop = H(0x3A2752), Up = H(0xC9A3A8), Down = H(0x9C5A4A), Sun = new Color(1f, 0.78f, 0.58f), Far = H(0x8A4A52), Disc = H(0xFFB070),
                 Spray = H(0xC9BFC4, 0.8f), Trail = H(0xFF8A3C, 0.7f), Icon = H(0xFF6A1E),
                 Air = H(0xFFA040, 0.95f), AirKind = AirKind.Embers, AirRate = 70f,
                 LipA = Models.C(0x5A4A56), LipB = Models.C(0x6A5560), Deep = Models.C(0xFF6A14, 0), Sound = "amb-volcano", SoundVolume = 0.45f },
-            new World { Name = "Rainy Town", Caught = "Flooded!", Fell = "Down the drain!",
+            new World { Name = "Rainy Town", Clouds = 1f, Caught = "Flooded!", Fell = "Down the drain!",
                 Haze = H(0xB4C6D2), SkyMiddle = H(0x7F9AB0), SkyTop = H(0x4A6480), Up = H(0xB7C6D6), Down = H(0x7D8896), Sun = new Color(0.82f, 0.86f, 0.92f), Far = H(0x9DB0BE), Disc = Color.black,
                 Spray = H(0xD8ECF6, 0.9f), Trail = H(0xE6F5FF, 0.85f), Icon = H(0x5F9CC4),
                 Air = H(0xDDEBF5, 0.55f), AirKind = AirKind.Rain, AirRate = 330f,
@@ -53,7 +53,7 @@ namespace Slidventure.Game
                 Spray = new Color(0.82f, 0.96f, 1f, 0.9f), Trail = new Color(0.92f, 0.99f, 1f, 0.85f), Icon = H(0x9AA0AE),
                 Air = new Color(1f, 0.98f, 0.7f, 0.5f), AirRate = 45f,
                 LipA = PlaceModels.Foam, LipB = PlaceModels.WaterLight, Deep = PlaceModels.WaterDeep, Sound = "amb-jungle", SoundVolume = 0.4f, Shout = "trumpet" },
-            new World { Name = "Ice Cave", Caught = "Buried!", Fell = "Into the dark!",
+            new World { Name = "Ice Cave", Clouds = 0f, Caught = "Buried!", Fell = "Into the dark!",
                 Haze = H(0x3D74B4), SkyMiddle = H(0x25508E), SkyTop = H(0x162F61), Up = H(0xA9C6F0), Down = H(0x6E7FD0), Sun = new Color(0.66f, 0.84f, 1f), Far = H(0x32609C), Disc = Color.black,
                 Spray = H(0xE2F6FF, 0.9f), Trail = H(0xF2FBFF, 0.8f), Icon = H(0x8FD0F2),
                 Air = H(0xBFF0FF, 0.8f), AirRate = 30f,
@@ -63,12 +63,12 @@ namespace Slidventure.Game
                 Spray = new Color(0.93f, 0.74f, 0.5f, 0.75f), Trail = new Color(0.62f, 0.38f, 0.2f, 0.55f), Icon = new Color(0.36f, 0.38f, 0.52f),
                 Air = new Color(1f, 0.85f, 0.6f, 0.45f), AirRate = 45f,
                 LipA = PlaceModels.ClayLight, LipB = PlaceModels.Clay, Deep = Models.C(0x5E2A1C), Sound = "amb-canyon", SoundVolume = 0.35f, Shout = "thunder" },
-            new World { Name = "Sky Islands", Caught = "Zapped!", Fell = "Through the clouds!",
+            new World { Name = "Sky Islands", Clouds = 0.55f, Caught = "Zapped!", Fell = "Through the clouds!",
                 Haze = H(0xFFE4EE), SkyMiddle = H(0x9ED9FB), SkyTop = H(0x4A92E8), Up = H(0xDDE4FA), Down = H(0xB3A6D6), Sun = new Color(1f, 0.93f, 0.82f), Far = H(0xFFE8F2), Disc = Day,
                 Spray = new Color(1f, 1f, 1f, 0.85f), Trail = H(0x6FBF8E, 0.6f), Icon = H(0x7A6BB8),
                 Air = new Color(1f, 1f, 1f, 0.7f), AirRate = 40f,
                 LipA = Models.C(0xC99BD6), LipB = Models.C(0xB787C8), Deep = Models.C(0xF6E6F6), Sound = "amb-sky", SoundVolume = 0.35f, Shout = "thunder" },
-            new World { Name = "Neon City", Caught = "Busted!", Fell = "Off the roof!",
+            new World { Name = "Neon City", Clouds = 0.15f, Caught = "Busted!", Fell = "Off the roof!",
                 Haze = H(0x4A2F86), SkyMiddle = H(0x281B5C), SkyTop = H(0x0C1034), Up = H(0x9A9AE6), Down = H(0x7A58B8), Sun = new Color(0.62f, 0.68f, 1f), Far = H(0x2C2466), Disc = H(0xDDE6FF), Stars = 1f,
                 Spray = H(0x7FF2FF, 0.8f), Trail = H(0x38F0FF, 0.8f), Icon = H(0xFF3B6B),
                 Air = H(0xFF8AE0, 0.5f), AirRate = 18f,

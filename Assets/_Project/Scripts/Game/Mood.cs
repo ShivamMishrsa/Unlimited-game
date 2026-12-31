@@ -6,7 +6,7 @@ namespace Slidventure.Game
     /// <summary>Sky, haze and light of each place, with a soft change from one to the next.</summary>
     public sealed class Mood
     {
-        struct Look { public Color Haze, SkyMiddle, SkyTop, Up, Down, Sun, Far, Disc; public float Stars; }
+        struct Look { public Color Haze, SkyMiddle, SkyTop, Up, Down, Sun, Far, Disc; public float Stars, Clouds; }
 
         readonly Light _sun;
         readonly Material _far;
@@ -19,7 +19,7 @@ namespace Slidventure.Game
         static Look LookOf(PlaceKind place)
         {
             var w = Worlds.Of(place);
-            return new Look { Haze = w.Haze, SkyMiddle = w.SkyMiddle, SkyTop = w.SkyTop, Up = w.Up, Down = w.Down, Sun = w.Sun, Far = w.Far, Disc = w.Disc, Stars = w.Stars };
+            return new Look { Haze = w.Haze, SkyMiddle = w.SkyMiddle, SkyTop = w.SkyTop, Up = w.Up, Down = w.Down, Sun = w.Sun, Far = w.Far, Disc = w.Disc, Stars = w.Stars, Clouds = w.Clouds };
         }
 
         public void Follow(PlaceKind place, float dt)
@@ -35,11 +35,12 @@ namespace Slidventure.Game
             _now.Far = Color.Lerp(_now.Far, to.Far, k);
             _now.Disc = Color.Lerp(_now.Disc, to.Disc, k);
             _now.Stars = Mathf.Lerp(_now.Stars, to.Stars, k);
+            _now.Clouds = Mathf.Lerp(_now.Clouds, to.Clouds, k);
             Apply();
         }
 
         static readonly int Haze = Shader.PropertyToID("_SlideHaze"), Mid = Shader.PropertyToID("_SlideSkyMiddle"), Top = Shader.PropertyToID("_SlideSkyTop"),
-            Up = Shader.PropertyToID("_SlideAmbientUp"), Down = Shader.PropertyToID("_SlideAmbientDown"), Tint = Shader.PropertyToID("_Tint"), Disc = Shader.PropertyToID("_SlideDisc"), Stars = Shader.PropertyToID("_SlideStars");
+            Up = Shader.PropertyToID("_SlideAmbientUp"), Down = Shader.PropertyToID("_SlideAmbientDown"), Tint = Shader.PropertyToID("_Tint"), Disc = Shader.PropertyToID("_SlideDisc"), Stars = Shader.PropertyToID("_SlideStars"), Clouds = Shader.PropertyToID("_SlideClouds");
 
         void Apply()
         {
@@ -50,6 +51,7 @@ namespace Slidventure.Game
             Shader.SetGlobalColor(Down, _now.Down.linear);
             Shader.SetGlobalColor(Disc, _now.Disc.linear);
             Shader.SetGlobalFloat(Stars, _now.Stars);
+            Shader.SetGlobalFloat(Clouds, _now.Clouds);
             _sun.color = _now.Sun;
             _far.SetColor(Tint, _now.Far);
         }

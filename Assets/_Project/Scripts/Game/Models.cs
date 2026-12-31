@@ -16,22 +16,36 @@ namespace Slidventure.Game
         public static readonly Color32 Gold = C(0xFFC21A, 150), GoldEdge = C(0xF09A00, 190);
         public static readonly Color32 Teal = C(0x12A5B5), Navy = C(0x23406E), Skin = C(0xF2B58A), Purple = C(0x7A4BE0), StoneGrey = C(0xC9D2DE);
 
-        public static LowPolyMesh PineTree(float lean = 0f)
+        public static LowPolyMesh PineTree(float lean = 0f) => Fir(C(0x1E5A3C), C(0x3F8A55), 0.68f, lean, 3 + (int)(lean * 7f));
+
+        /// <summary>A fir with rows of hanging branches; <paramref name="snow"/> from 0 to 1 lies on top of them.</summary>
+        public static LowPolyMesh Fir(Color32 dark, Color32 light, float snow, float lean, int seed)
         {
             var m = new LowPolyMesh();
+            var rng = new System.Random(seed);
+            float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
             m.Place(Vector3.zero, new Vector3(0, 0, lean));
-            m.Cone(Vector3.zero, 0.2f, 0.15f, 0.6f, 6, WoodDark);
-            float y = 0.4f, r = 0.95f;
-            for (int i = 0; i < 3; i++)
+            m.Cone(new Vector3(0, -0.15f, 0), 0.17f, 0.03f, 3.1f, 7, WoodDark);
+            // A dark body, so that nobody looks through the tree.
+            m.Of(Surface.Earth).Cone(new Vector3(0, 0.6f, 0), 0.4f, 0f, 2.3f, 7, Color32.Lerp(dark, C(0x101810), 0.25f)).Of(null);
+            const int rows = 8;
+            for (int k = 0; k < rows; k++)
             {
-                float h = 1.05f - i * 0.1f;
-                m.Cone(new Vector3(0, y, 0), r, 0f, h, 7, i == 1 ? PineLight : Pine, PineDark, i * 0.5f);
-                // Snow lies on the upper part of every layer.
-                m.Cone(new Vector3(0, y + h * 0.5f, 0), r * 0.56f, 0f, h * 0.56f, 7, Snow, SnowShade, i * 0.5f);
-                y += h * 0.58f;
-                r *= 0.77f;
+                float t = k / (rows - 1f), y = Mathf.Lerp(0.5f, 2.95f, Mathf.Pow(t, 0.9f)), r = Mathf.Lerp(1.12f, 0.24f, t);
+                int n = k < 3 ? 8 : k < 6 ? 6 : 5;
+                for (int i = 0; i < n; i++)
+                {
+                    float a = (i + 0.5f * (k & 1) + R(-0.16f, 0.16f)) / n * Mathf.PI * 2f, l = r * R(0.86f, 1.1f);
+                    var way = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
+                    var outer = Color32.Lerp(light, dark, R(0f, 0.4f));
+                    outer.a = (byte)(255f * (1f - snow * R(0.75f, 1f)));
+                    var inner = dark; inner.a = outer.a;
+                    m.Branch(new Vector3(0, y + 0.1f, 0), way * l + new Vector3(0, y - 0.18f - 0.24f * (1f - t), 0), Mathf.Lerp(0.42f, 0.2f, t), 0.32f, 1, inner, outer, new Vector3(0, y - 0.55f, 0));
+                }
             }
-            return m;
+            var tip = light; tip.a = (byte)(255f * (1f - snow));
+            for (int i = 0; i < 2; i++) m.Branch(new Vector3(0, 2.7f, 0), new Vector3(0.02f + i * 0.02f, 3.42f, 0.02f), 0.16f, 0f, 1, dark, tip, new Vector3(0, 2f, 0));
+            return m.Place(Vector3.zero);
         }
 
         public static LowPolyMesh Boulder() =>
@@ -318,50 +332,86 @@ namespace Slidventure.Game
         /// <summary>A far mountain with a snowy top.</summary>
         public static LowPolyMesh Mountain(int seed)
         {
+            const int around = 44, rings = 15;
             var m = new LowPolyMesh();
-            var rng = new System.Random(seed);
-            const int sides = 9;
-            float[] radius = { 1f, 0.62f, 0.3f }, height = { 0f, 0.42f, 0.74f };
-            var p = new Vector3[3, sides];
-            for (int r = 0; r < 3; r++)
-                for (int i = 0; i < sides; i++)
+            float off = seed * 7.31f + 20f;
+            var p = new Vector3[rings + 1, around];
+            for (int r = 0; r <= rings; r++)
+                for (int i = 0; i < around; i++)
                 {
-                    float a = i / (float)sides * Mathf.PI * 2f, k = radius[r] * (0.82f + 0.36f * (float)rng.NextDouble());
-                    p[r, i] = new Vector3(Mathf.Cos(a) * k, height[r] + (r == 0 ? 0f : 0.12f * (float)(rng.NextDouble() - 0.5)), Mathf.Sin(a) * k);
+                    float a = i / (float)around * Mathf.PI * 2f, k = 1f - r / (float)rings, x = Mathf.Cos(a) * k, z = Mathf.Sin(a) * k;
+                    // Sharp ridges that run down from the top, with smaller ones on their sides.
+                    float ridge = 0f, strong = 0.5f, size = 1.7f;
+                    for (int o = 0; o < 4; o++, strong *= 0.5f, size *= 2.1f)
+                        ridge += strong * (1f - Mathf.Abs(Mathf.PerlinNoise(x * size + off, z * size + off * 1.7f) * 2f - 1f));
+                    float spur = Mathf.Abs(Mathf.Sin(a * 2.5f + off + k * 2f)) * 0.22f * k * (1f - k) * 4f;
+                    float h = Mathf.Pow(1f - k, 1.02f) * (0.5f + 0.62f * ridge) + ridge * 0.34f * k * (1f - k * 0.7f) - spur;
+                    p[r, i] = new Vector3(x + 0.05f * Mathf.Sin(off + r), h, z);
                 }
-            var top = new Vector3(0.05f, 1.05f, 0f);
-            for (int i = 0; i < sides; i++)
+            m.Skin = Surface.Rock;
+            Color32 rock = C(0x6F7F9C), low = C(0x7E93A8), snow = C(0xF7FAFF);
+            for (int r = 0; r < rings; r++)
+                for (int i = 0; i < around; i++)
+                {
+                    int j = (i + 1) % around;
+                    if (((r + i) & 1) == 0) { Side(p[r, i], p[r + 1, i], p[r + 1, j]); Side(p[r, i], p[r + 1, j], p[r, j]); }
+                    else { Side(p[r, i], p[r + 1, i], p[r, j]); Side(p[r, j], p[r + 1, i], p[r + 1, j]); }
+                }
+            m.Smooth(0, 50f);
+            for (int i = 0; i < m.Verts.Count; i++)
             {
-                int j = (i + 1) % sides;
-                m.Quad(p[0, i], p[1, i], p[1, j], p[0, j], i % 2 == 0 ? C(0x8FB1D9) : C(0x7FA3CF));
-                m.Quad(p[1, i], p[2, i], p[2, j], p[1, j], i % 3 == 0 ? C(0x9DBCE0) : C(0xE6F1FC));
-                m.Tri(p[2, i], top, p[2, j], C(0xFAFDFF));
+                // Snow stays where it is high and not too steep.
+                Vector3 v = m.Verts[i], n = m.Normals[i];
+                float lies = Mathf.InverseLerp(0.42f, 0.62f, n.y + (v.y - 0.5f) * 0.9f) * Mathf.InverseLerp(0.12f, 0.36f, v.y);
+                m.Colors[i] = Color32.Lerp(Color32.Lerp(low, rock, v.y * 2f), snow, lies);
+                m.Skins[i] = new Vector4(v.x * 16f, v.y * 16f, v.z * 16f, (float)Surface.Rock);
             }
             return m;
+
+            void Side(Vector3 a, Vector3 b, Vector3 c) { if ((b - a).sqrMagnitude > 1e-8f && (c - b).sqrMagnitude > 1e-8f && (c - a).sqrMagnitude > 1e-8f) m.Tri(a, b, c, rock); }
         }
 
         /// <summary>A small mountain cabin with lit windows.</summary>
         public static LowPolyMesh Cabin(bool snowy = true)
         {
-            Color32 roof = snowy ? Snow : C(0xD9553F), roofShade = snowy ? SnowShade : C(0xC4452F);
+            Color32 roof = snowy ? Snow : C(0x9A4A3A), roofShade = snowy ? SnowShade : C(0x8A4234);
             var m = new LowPolyMesh();
-            m.Box(new Vector3(0, 1f, 0), new Vector3(3.4f, 2.6f, 3f), Wood);
-            for (int i = 0; i < 4; i++) m.Box(new Vector3(0, 0.2f + i * 0.6f, 0), new Vector3(3.5f, 0.1f, 3.1f), WoodDark);
-            Vector3 a = new Vector3(-2.2f, 2.1f, -1.9f), b = new Vector3(0, 4f, -1.9f), c = new Vector3(2.2f, 2.1f, -1.9f), z = new Vector3(0, 0, 3.8f);
-            m.Quad(a, a + z, b + z, b, roof);
-            m.Quad(b, b + z, c + z, c, roofShade);
-            m.Tri(a + Vector3.forward * 0.4f, b + Vector3.forward * 0.4f, c + Vector3.forward * 0.4f, WoodLight);
-            m.Tri(c + z * 0.9f, b + z * 0.9f, a + z * 0.9f, WoodLight);
-            m.Quad(c, c + z, a + z, a, WoodDark);
-            m.Box(new Vector3(1.1f, 3.5f, 0.6f), new Vector3(0.55f, 1.6f, 0.55f), RockDark);
-            m.Box(new Vector3(1.1f, 4.35f, 0.6f), new Vector3(0.7f, 0.18f, 0.7f), roof);
-            var glow = C(0xFFD35C, 20);
+            m.Box(new Vector3(0, 0.75f, 0), new Vector3(3.2f, 3f, 2.8f), WoodDark);
+            m.Of(Surface.Brick).Box(new Vector3(0, -0.2f, 0), new Vector3(3.6f, 0.8f, 3.2f), C(0x8C8A88)).Of(null);
+            // Walls of round logs that cross at the corners.
+            for (int i = 0; i < 6; i++)
+            {
+                float y = 0.36f + i * 0.33f;
+                for (int k = -1; k <= 1; k += 2)
+                {
+                    m.Place(new Vector3(-1.95f, y, 1.42f * k), new Vector3(0, 0, -90)).Cone(Vector3.zero, 0.18f, 0.18f, 3.9f, 7, i % 2 == 0 ? Wood : C(0x9A5E34), WoodLight);
+                    m.Place(new Vector3(1.62f * k, y + 0.16f, -1.75f), new Vector3(90, 0, 0)).Cone(Vector3.zero, 0.18f, 0.18f, 3.5f, 7, i % 2 == 0 ? C(0x9A5E34) : Wood, WoodLight);
+                }
+            }
+            m.Place(Vector3.zero);
+            Vector3 a = new Vector3(-2.35f, 2.1f, -2f), b = new Vector3(0, 4f, -2f), c = new Vector3(2.35f, 2.1f, -2f), z = new Vector3(0, 0, 4f), t = Vector3.up * (snowy ? 0.34f : 0.16f);
+            m.Skin = snowy ? Surface.Snow : Surface.Roof;
+            m.Quad(a + t, a + z + t, b + z + t, b + t, roof);
+            m.Quad(b + t, b + z + t, c + z + t, c + t, roofShade);
+            m.Quad(a, a + t, b + t, b, roofShade); m.Quad(b, b + t, c + t, c, roofShade);
+            m.Quad(b + z, b + z + t, a + z + t, a + z, roofShade); m.Quad(c + z, c + z + t, b + z + t, b + z, roofShade);
+            m.Quad(a + z, a + z + t, a + t, a, roofShade); m.Quad(c, c + t, c + z + t, c + z, roofShade);
+            m.Skin = null;
+            m.Tri(a + Vector3.forward * 0.45f, b + Vector3.forward * 0.45f, c + Vector3.forward * 0.45f, Wood);
+            m.Tri(c + z * 0.88f, b + z * 0.88f, a + z * 0.88f, Wood);
+            m.Quad(c, c + z, b + z, b, WoodDark); m.Quad(b, b + z, a + z, a, WoodDark);
+            m.Of(Surface.Brick).Box(new Vector3(1.1f, 3.6f, 0.6f), new Vector3(0.6f, 1.8f, 0.6f), C(0x96604E)).Of(null);
+            m.Box(new Vector3(1.1f, 4.55f, 0.6f), new Vector3(0.76f, 0.2f, 0.76f), snowy ? Snow : RockDark);
+            var glow = C(0xFFC861, 25);
             for (int k = -1; k <= 1; k += 2)
             {
-                m.Box(new Vector3(0.95f * k, 1.2f, -1.52f), new Vector3(0.7f, 0.7f, 0.06f), glow);
-                m.Box(new Vector3(1.72f * k, 1.2f, 0), new Vector3(0.06f, 0.7f, 0.9f), glow);
+                m.Box(new Vector3(1.02f * k, 1.25f, -1.6f), new Vector3(0.86f, 0.86f, 0.08f), WoodLight);
+                m.Box(new Vector3(1.02f * k, 1.25f, -1.63f), new Vector3(0.66f, 0.66f, 0.08f), glow);
+                m.Box(new Vector3(1.02f * k, 1.25f, -1.67f), new Vector3(0.05f, 0.7f, 0.05f), WoodLight); m.Box(new Vector3(1.02f * k, 1.25f, -1.67f), new Vector3(0.7f, 0.05f, 0.05f), WoodLight);
+                m.Box(new Vector3(1.8f * k, 1.25f, 0), new Vector3(0.06f, 0.8f, 1f), WoodLight); m.Box(new Vector3(1.83f * k, 1.25f, 0), new Vector3(0.06f, 0.62f, 0.8f), glow);
             }
-            m.Box(new Vector3(0, 0.75f, -1.53f), new Vector3(0.75f, 1.5f, 0.06f), Red);
+            m.Box(new Vector3(0, 0.95f, -1.6f), new Vector3(0.92f, 1.75f, 0.08f), WoodLight); m.Of(Surface.Wood).Box(new Vector3(0, 0.92f, -1.64f), new Vector3(0.74f, 1.6f, 0.08f), C(0x9C3B30)).Of(null);
+            m.Ball(new Vector3(0.24f, 0.92f, -1.7f), Vector3.one * 0.045f, 1, Gold);
             return m;
         }
     }

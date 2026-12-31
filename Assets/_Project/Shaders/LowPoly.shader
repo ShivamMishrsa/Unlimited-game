@@ -1,5 +1,5 @@
-// Flat-shaded vertex colours, one sun with shadows, sky-coloured ambient and distance haze.
-// Vertex alpha is "how lit": 1 = normal, 0 = glows with its own colour.
+// Everything solid: vertex colours with real-looking surfaces, one sun with shadows, sky-coloured ambient and distance haze.
+// Vertex alpha is "how lit": 1 = normal, 0 = glows with its own colour. TEXCOORD0 is the place in the material, and its kind.
 Shader "Slidventure/LowPoly"
 {
     Properties
@@ -16,39 +16,41 @@ Shader "Slidventure/LowPoly"
         {
             Tags { "LightMode"="UniversalForward" }
             HLSLPROGRAM
+            #pragma target 3.0
             #pragma vertex vert
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile_fragment _ _SLIDE_SIMPLE
             #pragma multi_compile_local_fragment _ _FADE
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "Slide.hlsl"
 
-            CBUFFER_START(UnityPerMaterial)
-                half4 _Tint, _Glow;
-                half _HazeAmount;
-            CBUFFER_END
-            half4 _SlideHaze;       // rgb colour
-            float4 _SlideHazeRange; // x start, y 1/(end-start)
-            half4 _SlideAmbientUp, _SlideAmbientDown;
-
-            struct Attributes { float4 pos : POSITION; float3 normal : NORMAL; half4 color : COLOR; };
             struct Varyings
             {
                 float4 pos : SV_POSITION;
                 half4 color : COLOR;
                 float3 world : TEXCOORD0;
                 half3 normal : TEXCOORD1;
+                float4 skin : TEXCOORD2;
             };
 
             Varyings vert(Attributes v)
             {
                 Varyings o;
-                o.world = TransformObjectToWorld(v.pos.xyz);
+                o.world = SlideWorld(v);
                 o.pos = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(v.normal);
                 o.color = half4(SRGBToLinear(v.color.rgb) * _Tint.rgb, v.color.a);   // vertex colours are written as sRGB
+                o.skin = v.skin;
                 return o;
+            }
+
+            // A line grid with soft edges that fades out before it can flicker.
+            half Lines(float2 at, float2 wide, float2 gap)
+            {
+                float2 d = abs(frac(at) - 0.5) * 2;
+                float2 edge = saturate((d - (1 - gap)) / (wide * 2 + 0.02));
+                return max(edge.x, edge.y) * saturate(1.4 - max(wide.x, wide.y) * 2.2);
             }
 
             half4 frag(Varyings i) : SV_Target
@@ -58,17 +60,163 @@ Shader "Slidventure/LowPoly"
                     clip(frac(dot(floor(i.pos.xy), float2(0.5, 0.25))) - 0.3);
                 #endif
                 half3 n = normalize(i.normal);
+                float3 toEye = _WorldSpaceCameraPos - i.world;
+                float dist = length(toEye);
+                half3 eye = (half3)(toEye / dist);
+                half3 base = i.color.rgb;
+                half gloss = 0.0h, shine = 40.0h, mirror = 0.0h, own = i.color.a;
+
+                int kind = (int)(i.skin.w + 0.5);
+                float3 t = i.skin.xyz;
+                half near = saturate(1.25h - dist * 0.011h);
+                // Slow phones read half as many pictures and get no small bumps.
+                #if _SLIDE_SIMPLE
+                    #define SECOND(uv) half4(a.g, a.r, 0.5h, 0.5h)
+                    near *= 0.5h;
+                #else
+                    #define SECOND(uv) Noise(uv)
+                #endif
+                if (kind == WATER)
+                {
+                    // Two sets of ripples that run downhill at different speeds.
+                    half4 a = Noise(t.xz * float2(0.1, 0.075) - float2(0, _Time.y * 0.11)), b = SECOND(t.zx * float2(0.2, 0.275) + float2(-_Time.y * 0.16, _Time.y * 0.02));
+                    half2 bump = (a.ba + b.ba - 1.0h) * (0.25h + 0.55h * near);
+                    n = normalize(n + half3(bump.x, 0, bump.y));
+                    base *= 0.62h + 0.62h * a.r;
+                    base = lerp(base, half3(0.86, 0.95, 1), smoothstep(0.66h, 0.84h, a.r * 0.55h + b.g * 0.5h) * 0.5h * near);
+                    gloss = 0.9h; shine = 90.0h; mirror = 0.75h;
+                }
+                else if (kind == STREET)
+                {
+                    // A city far below: dark roofs, and lanes with cars that are only lights.
+                    float lane = floor(t.x / 1.9), way = lane < 0 ? -1 : 1, pick = frac(sin(lane * 12.99) * 437.58);
+                    float2 car = float2(frac(t.x / 1.9) - 0.5, frac(t.z * 0.075 + way * _Time.y * (0.35 + 0.2 * pick) + pick) - 0.5);
+                    half road = step(abs(t.x), 5.7), glow = saturate(1.0 - length(car * float2(3.2, 5.5)));
+                    base *= 0.7h + 0.6h * Noise(t.xz * 0.05).g;
+                    half3 lamp = way < 0 ? half3(1, 0.82, 0.5) : half3(1, 0.12, 0.1);
+                    base = lerp(base, lamp, glow * road);
+                    // Rows of street lamps at the sides of the road.
+                    half lampGlow = saturate(1.0 - length(float2((abs(t.x) - 6.6) * 0.9, (frac(t.z * 0.1) - 0.5) * 7)));
+                    base = lerp(base, half3(1, 0.62, 0.25), lampGlow * lampGlow);
+                    own = 1.0h - max(glow * road, lampGlow);
+                }
+                else if (kind == FACADE || kind == BRICK || kind == ROOF)
+                {
+                    // Which way the wall faces, in its own space.
+                    float3 f = abs(cross(ddx(t), ddy(t)));
+                    float2 at = f.x > f.z ? t.zy : t.xy;
+                    if (kind == ROOF) at = float2(t.x, t.z * 1.15 + t.y * 0.6);
+                    if (f.y > max(f.x, f.z) && kind != ROOF) base *= 0.8h + 0.4h * Noise(t.xz * 0.21).g;
+                    else if (kind == FACADE)
+                    {
+                        float2 g = at / float2(1.25, 1.6), cell = floor(g), wide = fwidth(g), d = abs(frac(g) - 0.5);
+                        float2 in2 = saturate((float2(0.33, 0.35) - d) / (wide + 0.01) + 0.5);
+                        half glass = in2.x * in2.y;
+                        float pick = frac(sin(dot(cell, float2(12.99, 78.23))) * 4375.85), pick2 = frac(pick * 57.3);
+                        half on = step(0.52, pick);
+                        half3 lamp = pick2 > 0.86 ? half3(0.42, 0.85, 1) : pick2 > 0.76 ? half3(1, 0.5, 0.8) : half3(1, 0.7, 0.34);
+                        // Brighter near the ceiling of each room.
+                        half room = 0.45h + 0.75h * saturate(frac(g.y)) * (0.6h + 0.4h * pick2);
+                        half blur = saturate(max(wide.x, wide.y) * 1.6 - 0.25);
+                        base *= 0.75h + 0.4h * Noise(at * 0.09).r;
+                        half3 dark = lerp(half3(0.02, 0.025, 0.06), _SlideSkyMiddle.rgb, 0.35h);
+                        half3 pane = lerp(dark, lamp * room, on);
+                        base = lerp(base, lerp(pane, lerp(dark, half3(0.8, 0.55, 0.36), 0.42h), blur), lerp(glass, 0.46h, blur));
+                        own = lerp(own, 1.0h - on * 0.95h, lerp(glass, 0.42h, blur));
+                        gloss = glass * 0.5h; mirror = glass * (1 - on) * 0.4h;
+                    }
+                    else
+                    {
+                        // Rows that are shifted by half a stone.
+                        float2 size = kind == ROOF ? float2(0.34, 0.42) : float2(0.625, 0.27), g = at / size;
+                        g.x += 0.5 * (((int)floor(g.y)) & 1);
+                        half gap = Lines(g, fwidth(g), kind == ROOF ? float2(0.1, 0.2) : float2(0.09, 0.17));
+                        float pick = frac(sin(dot(floor(g), float2(12.99, 78.23))) * 4375.85);
+                        half far = saturate(max(fwidth(g).x, fwidth(g).y) * 1.5);
+                        base *= lerp(0.82h + 0.3h * pick, 0.97h, far) * (0.8h + 0.4h * Noise(at * 0.13).r);
+                        base *= 1.0h - gap * (kind == ROOF ? 0.45h : 0.24h);
+                        if (kind == ROOF) base *= lerp(0.78h + 0.36h * (half)frac(g.y), 0.96h, far);
+                    }
+                }
+                else if (kind == WOOD)
+                {
+                    // Long grain with darker rings.
+                    half4 a = Noise(float2((t.x + t.z) * 0.9, t.y * 0.09)), b = SECOND(float2((t.x - t.z) * 2.3, t.y * 0.21));
+                    base *= 0.58h + 0.5h * a.r + 0.36h * b.g;
+                    n = normalize(n + (half3(a.b, 0, a.b) - 0.5h) * 0.5h * near);
+                }
+                else if (kind == CLOTH || kind == FUR)
+                {
+                    // Small folds or hairs, and a soft light edge like real wool.
+                    float2 at = float2(t.x + t.z, t.y);
+                    half4 a = Noise(kind == FUR ? at * float2(2.6, 0.8) : at * 1.3), b = SECOND(kind == FUR ? at * float2(5.2, 1.5) : at * 5.0);
+                    half2 bump = (a.ba - 0.5h) * 0.5h + (b.ba - 0.5h) * 0.7h;
+                    n = normalize(n + half3(bump.x, bump.y, -bump.x) * (kind == FUR ? 0.9h : 0.55h));
+                    base *= kind == FUR ? 0.6h + 0.8h * b.g : 0.82h + 0.36h * b.g;
+                    half rim = 1.0h - saturate(dot(n, eye));
+                    base *= 1.0h + rim * rim * 0.55h;
+                }
+                else if (kind != PLAIN && kind != WING)
+                {
+                    half up = smoothstep(0.45h, 0.8h, abs(n.y));
+                    // Everything repeats after 5 or 10 metres, so the pieces of the slope fit together.
+                    float2 side = float2(t.x * 0.8 + t.z, t.y);
+                    half4 a = lerp(Noise(side * 0.1), Noise(t.xz * 0.1), up);
+                    half4 b = lerp(SECOND(side * 0.4 + 0.37), SECOND(t.xz * 0.4 + 0.37), up);
+                    half2 bump = (a.ba - 0.5h) + (b.ba - 0.5h) * near;
+                    half3 along = lerp(half3(bump.x, bump.y, bump.x), half3(bump.x, 0, bump.y), up);
+                    half lumps = a.r - 0.5h, grain = b.g - 0.5h;
+                    if (kind == SNOW)
+                    {
+                        n = normalize(n + along * 0.42h);
+                        base *= 1.0h + lumps * 0.12h + grain * 0.08h * near;
+                        // Single crystals flash in the sun.
+                        half flash = Noise(t.xz * 1.6 + eye.xz * 0.35).g;
+                        gloss = 0.1h + smoothstep(0.8h, 0.95h, flash) * near * 1.6h; shine = 14.0h;
+                    }
+                    else if (kind == ICE)
+                    {
+                        n = normalize(n + along * 0.22h);
+                        base *= 0.86h + 0.34h * a.r;
+                        // White cracks.
+                        half crack = 1.0h - saturate(abs(lumps + grain * 0.12h) * 22.0h);
+                        base = lerp(base, half3(0.9, 0.97, 1), crack * 0.45h);
+                        gloss = 0.8h; shine = 70.0h; mirror = 0.45h;
+                    }
+                    else if (kind == EARTH)
+                    {
+                        n = normalize(n + along * 0.5h);
+                        base *= 1.0h + lumps * 0.3h + grain * (0.16h + 0.3h * near);
+                    }
+                    else
+                    {
+                        if (kind == STRATA)
+                        {
+                            // Layers of old sea floor, bent a little.
+                            float y = t.y + lumps * 2.2;
+                            half band = Noise(float2(0.31, y * 0.031)).r, thin = Noise(float2(0.77, y * 0.17)).g;
+                            half3 pale = half3(0.86, 0.62, 0.4), deep = half3(0.4, 0.13, 0.06);
+                            half wall = 1.0h - up * 0.65h;
+                            base = lerp(base, band > 0.5h ? pale : deep, saturate(abs(band - 0.5h) * 3.2h) * 0.62h * wall);
+                            base *= 1.0h - (0.5h - thin) * 0.8h * wall;
+                        }
+                        n = normalize(n + along * 1.25h);
+                        base *= 0.98h + lumps * 1.0h + grain * 0.5h;
+                        gloss = 0.05h;
+                    }
+                }
+
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
                 half lit = saturate(dot(n, sun.direction)) * sun.shadowAttenuation;
                 half3 ambient = lerp(_SlideAmbientDown.rgb, _SlideAmbientUp.rgb, n.y * 0.5h + 0.5h);
-                float3 toEye = _WorldSpaceCameraPos - i.world;
-                float dist = length(toEye);
-                half rim = pow(1.0h - saturate(dot(n, (half3)(toEye / dist))), 4.0h) * 0.18h;
-                half3 col = i.color.rgb * (ambient + sun.color * lit) + _SlideAmbientUp.rgb * rim * i.color.a;
-                col = lerp(i.color.rgb * 1.15h, col, i.color.a);
+                half facing = saturate(dot(n, eye)), away = 1.0h - facing;
+                half rim = away * away * away * away * 0.14h;
+                half3 col = base * (ambient + sun.color * lit) + _SlideAmbientUp.rgb * rim * i.color.a;
+                if (mirror > 0.0h) col = lerp(col, lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, saturate(reflect(-eye, n).y * 1.6h)), (0.06h + 0.94h * away * away * away) * mirror);
+                if (gloss > 0.0h) col += sun.color * sun.shadowAttenuation * gloss * pow(saturate(dot(n, normalize(sun.direction + eye))), shine);
+                col = lerp(base * 1.15h, col, own);
                 col = lerp(col, _Glow.rgb, _Glow.a);
-                half haze = saturate((dist - _SlideHazeRange.x) * _SlideHazeRange.y);
-                return half4(lerp(col, _SlideHaze.rgb, haze * haze * _HazeAmount), 1);
+                return half4(Haze(col, dist, eye), 1);
             }
             ENDHLSL
         }
@@ -80,17 +228,12 @@ Shader "Slidventure/LowPoly"
             HLSLPROGRAM
             #pragma vertex vert
             #pragma fragment frag
-            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Slide.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
-            CBUFFER_START(UnityPerMaterial)
-                half4 _Tint, _Glow;
-                half _HazeAmount;
-            CBUFFER_END
             float3 _LightDirection;
-            float4 vert(float4 pos : POSITION, float3 normal : NORMAL) : SV_POSITION
+            float4 vert(Attributes v) : SV_POSITION
             {
-                float3 world = ApplyShadowBias(TransformObjectToWorld(pos.xyz), TransformObjectToWorldNormal(normal), _LightDirection);
-                return ApplyShadowClamping(TransformWorldToHClip(world));
+                return ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(SlideWorld(v), TransformObjectToWorldNormal(v.normal), _LightDirection)));
             }
             half4 frag() : SV_Target { return 0; }
             ENDHLSL

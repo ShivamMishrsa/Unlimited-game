@@ -24,7 +24,7 @@ namespace Slidventure.Game
         readonly Props[] _props = new Props[Places.Count];
         LowPolyMesh[] _spires, _houses, _islands, _towers, _crystals;
         LowPolyMesh _liftPost, _cable, _cactus, _clayRock, _lamp, _cloud, _stalactite;
-        LowPolyMesh[] _gondolas;
+        LowPolyMesh[] _gondolas, _grass;
         TrackPath _path;
         CourseGenerator _course;
         Material _material;
@@ -34,6 +34,8 @@ namespace Slidventure.Game
         public void Init(TrackPath path, CourseGenerator course, Material material)
         {
             _path = path; _course = course; _material = material;
+            // Things beside the track are many and further away, so they get fewer triangles.
+            LowPolyMesh.FineByDefault = false;
             LowPolyMesh Stone(Color32 c, Color32 top, float cap) => new LowPolyMesh().Ball(Vector3.zero, new Vector3(1.2f, 0.9f, 1f), 1, c, 0.16f, top, cap);
             _props[(int)PlaceKind.Snow] = new Props { Near = new[] { Models.PineTree(), Models.PineTree(4f), Models.PineTree(-5f) }, Rock = Stone(Models.Rock, Models.Snow, 0.4f), Homes = new[] { Models.Cabin(), Models.Igloo(), Models.Cabin() } };
             _props[(int)PlaceKind.Dunes] = new Props { Near = new[] { WorldModels.Palm(7f), WorldModels.Palm(-5f), PlaceModels.CactusPlant() }, Rock = Stone(Models.C(0xC98F4E), Models.C(0xF6D592), 0.5f), Homes = new[] { WorldModels.Tent(), WorldModels.Ruin(), WorldModels.Tent() } };
@@ -54,6 +56,8 @@ namespace Slidventure.Game
             _towers = new[] { WorldModels.Tower(0), WorldModels.Tower(1), WorldModels.Tower(2), WorldModels.Tower(3) };
             _crystals = new[] { WorldModels.CaveCrystals(0), WorldModels.CaveCrystals(1), WorldModels.CaveCrystals(2) };
             _stalactite = WorldModels.Stalactite();
+            _grass = new[] { PlaceModels.Tuft(Models.C(0x2F6A30), Models.C(0x8CC052)), PlaceModels.Tuft(Models.C(0x9A7A44), Models.C(0xD9BE78)), PlaceModels.Tuft(Models.C(0x4C8A3C), Models.C(0xB4DC78)) };
+            LowPolyMesh.FineByDefault = true;
         }
 
         public void Restart(int seed)
@@ -92,7 +96,7 @@ namespace Slidventure.Game
                 piece = new Piece { Go = go, Mesh = new Mesh { name = "Slope" } };
                 piece.Mesh.MarkDynamic();
                 go.AddComponent<MeshFilter>().sharedMesh = piece.Mesh;
-                go.AddComponent<MeshRenderer>().sharedMaterial = _material;
+                go.AddComponent<MeshRenderer>();
             }
             piece.Index = index;
             _pieces.Add(piece);
@@ -100,11 +104,11 @@ namespace Slidventure.Game
             float s0 = index * Length, s1 = s0 + Length;
             var origin = _path.At(s0).Pos;
             _build.Clear();
-            _build.At = Matrix4x4.Translate(-origin);
-            AddGround(s0, s1);
-            AddRoof(s0, s1);
+            AddGround(s0, s1, origin);
+            AddRoof(s0, s1, origin);
             AddScenery(index, s0, s1, origin);
             _build.WriteTo(piece.Mesh);
+            Surfaces.Dress(piece.Go.GetComponent<MeshRenderer>(), piece.Mesh, _material);
             piece.Go.transform.position = origin;
             piece.Go.SetActive(true);
         }
@@ -150,7 +154,15 @@ namespace Slidventure.Game
             return g;
         }
 
-        void AddGround(float s0, float s1)
+        const int Faces = 15;
+        readonly List<Ground> _grounds = new List<Ground>();
+        readonly List<TrackFrame> _frames = new List<TrackFrame>();
+        readonly List<float[]> _heights = new List<float[]>();
+        // The last row of vertices of every strip, to join the next row to.
+        readonly int[] _left = new int[Faces], _right = new int[Faces];
+        readonly Surface[] _was = new Surface[Faces];
+
+        void AddGround(float s0, float s1, Vector3 origin)
         {
             _gaps.Clear();
             foreach (var it in _course.Items)
@@ -161,66 +173,122 @@ namespace Slidventure.Game
             foreach (var g in _gaps) AddEdges(g.S - g.HalfLength, g.S + g.HalfLength, s0, s1);
             foreach (var span in _course.Spans)
                 if (span.Ride == RideKind.Kite) AddEdges(span.Start, span.End - LandingLength, s0, s1);
+            // One row more at both ends, only to know which way the ground is sloping there.
+            _rows.Add(s0 - RowStep); _rows.Add(s1 + RowStep);
             _rows.Sort();
 
-            var f0 = _path.At(_rows[0]);
-            var g0 = At(_rows[0]);
-            for (int r = 0; r + 1 < _rows.Count; r++)
+            int n = _rows.Count;
+            _grounds.Clear(); _frames.Clear();
+            for (int r = 0; r < n; r++)
+            {
+                var ground = At(_rows[r]);
+                var frame = _path.At(_rows[r]);
+                frame.Pos -= origin;
+                _grounds.Add(ground); _frames.Add(frame);
+                if (_heights.Count <= r) _heights.Add(new float[Faces + 1]);
+                for (int c = 0; c <= Faces; c++) _heights[r][c] = Height(c, ground);
+            }
+
+            for (int c = 0; c < Faces; c++) _left[c] = -1;
+            for (int r = 1; r + 2 < n; r++)
             {
                 float a = _rows[r], b = _rows[r + 1];
-                var f1 = _path.At(b);
-                var g1 = At(b);
-                bool wall = b - a < 0.05f;
-                var mid = At((a + b) * 0.5f);
-                for (int c = 0; c + 1 < Cols.Length; c++)
+                Ground g0 = _grounds[r], g1 = _grounds[r + 1], mid = At((a + b) * 0.5f);
+                bool wall = b - a < 0.05f && (g0.Hole != g1.Hole || g0.Open != g1.Open);
+                for (int c = 0; c < Faces; c++)
                 {
-                    float xa = Cols[c], xb = Cols[c + 1];
-                    float h00 = Height(c, g0), h01 = Height(c + 1, g0), h10 = Height(c, g1), h11 = Height(c + 1, g1);
-                    Vector3 p00 = f0.Point(xa, h00), p01 = f0.Point(xb, h01), p10 = f1.Point(xa, h10), p11 = f1.Point(xb, h11);
-                    bool inner = Mathf.Abs((xa + xb) * 0.5f) < 9f;
-                    if (wall && (g0.Hole != g1.Hole || g0.Open != g1.Open))
+                    bool inner = Mathf.Abs((Cols[c] + Cols[c + 1]) * 0.5f) < 9f;
+                    if (wall || (mid.Hole && inner))
                     {
+                        float[] h0 = _heights[r], h1 = _heights[r + 1];
+                        Vector3 p00 = _frames[r].Point(Cols[c], h0[c]), p01 = _frames[r].Point(Cols[c + 1], h0[c + 1]), p10 = _frames[r + 1].Point(Cols[c], h1[c]), p11 = _frames[r + 1].Point(Cols[c + 1], h1[c + 1]);
                         // The face of a cliff gets darker towards the bottom, which makes the drop easy to see.
-                        var place = g0.Open || g0.Hole ? g1.Place : g0.Place;
-                        Color32 lip, deep;
-                        CliffColors(place, c, out lip, out deep);
+                        var place = !wall ? mid.Place : g0.Open || g0.Hole ? g1.Place : g0.Place;
+                        CliffColors(place, c, out var lip, out var deep);
                         bool falls = g1.Hole || g1.Open;
-                        _build.Quad(p00, p10, p11, p01, falls ? lip : deep, falls ? deep : lip);
+                        _build.Skin = CliffSurface(place);
+                        if (wall) _build.Quad(p00, p10, p11, p01, falls ? lip : deep, falls ? deep : lip); else _build.Quad(p00, p10, p11, p01, deep);
+                        _build.Skin = null;
+                        _left[c] = -1;
                         continue;
                     }
-                    if (mid.Hole && inner) { CliffColors(mid.Place, c, out _, out var bottom); _build.Quad(p00, p10, p11, p01, bottom); continue; }
-                    if (((c + (int)(a / RowStep)) & 1) == 0)
-                    {
-                        Face(p00, p10, p11, c, a, mid, (h00 + h10 + h11) / 3f); Face(p00, p11, p01, c, a, mid, (h00 + h11 + h01) / 3f);
-                    }
-                    else
-                    {
-                        Face(p00, p10, p01, c, a, mid, (h00 + h10 + h01) / 3f); Face(p01, p10, p11, c, a, mid, (h01 + h10 + h11) / 3f);
-                    }
+                    var kind = SurfaceOf(mid, c);
+                    if (_left[c] < 0 || _was[c] != kind) { _left[c] = GroundVertex(r, c, c, kind, s0, mid); _right[c] = GroundVertex(r, c + 1, c, kind, s0, mid); _was[c] = kind; }
+                    int l = GroundVertex(r + 1, c, c, kind, s0, mid), k = GroundVertex(r + 1, c + 1, c, kind, s0, mid);
+                    if (((c + (int)(a / RowStep)) & 1) == 0) { _build.Face(_left[c], l, k); _build.Face(_left[c], k, _right[c]); }
+                    else { _build.Face(_left[c], l, _right[c]); _build.Face(_right[c], l, k); }
+                    _left[c] = l; _right[c] = k;
                 }
-                f0 = f1;
-                g0 = g1;
+            }
+        }
+
+        /// <summary>One corner of the ground, on edge <paramref name="v"/>, as a part of strip <paramref name="c"/>.</summary>
+        int GroundVertex(int r, int v, int c, Surface kind, float s0, in Ground cell)
+        {
+            var g = _grounds[r];
+            float s = _rows[r];
+            float[] h = _heights[r];
+            // How steep it is across and along the track, never over the edge of a cliff.
+            int v0 = Mathf.Max(0, v - 1), v1 = Mathf.Min(Faces, v + 1), r0 = _rows[r] - _rows[r - 1] > 0.05f ? r - 1 : r, r1 = _rows[r + 1] - _rows[r] > 0.05f ? r + 1 : r;
+            float across = (h[v1] - h[v0]) / (Cols[v1] - Cols[v0]), along = r1 > r0 ? (_heights[r1][v] - _heights[r0][v]) / (_rows[r1] - _rows[r0]) : 0f;
+            var f = _frames[r];
+            var normal = (f.Up - f.Right * across - f.Fwd * along).normalized;
+
+            // Two neighbouring strips of the same kind share their colour at the edge between them.
+            var color = StripColor(g, cell, c, s, normal.y, h[v]);
+            int other = v == c ? c - 1 : c + 1;
+            if (other >= 0 && other < Faces && SurfaceOf(cell, other) == kind && IsTrack(cell, c) == IsTrack(cell, other)) color = Color32.Lerp(color, StripColor(g, cell, other, s, normal.y, h[v]), 0.5f);
+            return _build.Vertex(f.Point(Cols[v], h[v]), normal, color, new Vector4(Cols[v], h[v], s - s0, (float)kind));
+        }
+
+        static bool IsTrack(in Ground g, int col) => col >= 5 && col <= 9 && !g.Open;
+
+        static Color32 StripColor(in Ground g, in Ground cell, int col, float s, float up, float height)
+        {
+            var color = cell.Ice && cell.Place == PlaceKind.Snow && col >= 4 && col <= 10 ? IceColor(col, s) : ColorOf(cell.Place, col, s, up, height, cell.Open);
+            return g.Blend > 0f && g.Place == cell.Place ? Color32.Lerp(color, ColorOf(g.Other, col, s, up, height, cell.Open), g.Blend) : color;
+        }
+
+        static Surface CliffSurface(PlaceKind place)
+        {
+            switch (place)
+            {
+                case PlaceKind.Snow: case PlaceKind.IceCave: return Surface.Ice;
+                case PlaceKind.Canyon: return Surface.Strata;
+                case PlaceKind.City: return Surface.Facade;
+                case PlaceKind.Dunes: return Surface.Earth;
+                case PlaceKind.Jungle: return Surface.Water;
+                default: return Surface.Rock;
+            }
+        }
+
+        static Surface SurfaceOf(in Ground g, int col)
+        {
+            bool track = IsTrack(g, col);
+            switch (g.Place)
+            {
+                case PlaceKind.Dunes: return Surface.Earth;
+                case PlaceKind.Volcano: return Surface.Rock;
+                case PlaceKind.Town: return track ? Surface.Water : Mathf.Abs(col - 7) <= 5 ? Surface.Brick : Surface.Earth;
+                case PlaceKind.Jungle: return track ? Surface.Water : Surface.Earth;
+                case PlaceKind.IceCave: return col >= 4 && col <= 10 ? Surface.Ice : Surface.Rock;
+                case PlaceKind.Canyon: return track ? Surface.Earth : g.Open && col >= 6 && col <= 8 ? Surface.Water : Surface.Strata;
+                case PlaceKind.Sky: return track || col == 4 || col == 10 ? Surface.Earth : g.Open || col < 3 || col > 11 ? Surface.Plain : Surface.Rock;
+                case PlaceKind.City: return track || (!g.Open && (col == 4 || col == 10)) ? Surface.Earth : !g.Open && (col == 3 || col == 11) ? Surface.Facade : Surface.Street;
+                default: return g.Ice && col >= 4 && col <= 10 ? Surface.Ice : Surface.Snow;
             }
         }
 
         static void CliffColors(PlaceKind place, int c, out Color32 lip, out Color32 deep)
         {
             var world = Worlds.Of(place);
-            lip = (c & 1) == 0 ? world.LipA : world.LipB;
+            lip = Color32.Lerp(world.LipA, world.LipB, (c & 1) == 0 ? 0.4f : 0.6f);
             deep = world.Deep;
         }
 
         void AddEdges(float a, float b, float s0, float s1) { AddRow(a, s0, s1); AddRow(a + 0.02f, s0, s1); AddRow(b - 0.02f, s0, s1); AddRow(b, s0, s1); }
 
         void AddRow(float s, float s0, float s1) { if (s > s0 && s < s1) _rows.Add(s); }
-
-        void Face(Vector3 a, Vector3 b, Vector3 c, int col, float s, in Ground g, float height)
-        {
-            float up = Vector3.Cross(b - a, c - a).normalized.y;
-            var color = g.Ice && g.Place == PlaceKind.Snow && col >= 4 && col <= 10 ? IceColor(col, s) : ColorOf(g.Place, col, s, up, height, g.Open);
-            if (g.Blend > 0f) color = Color32.Lerp(color, ColorOf(g.Other, col, s, up, height, g.Open), g.Blend);
-            _build.Tri(a, b, c, color);
-        }
 
         /// <summary>Blue ice with bright scratches and a few darker, deeper spots.</summary>
         static Color32 IceColor(int col, float s)
@@ -239,8 +307,8 @@ namespace Slidventure.Game
             switch (place)
             {
                 case PlaceKind.Dunes:
-                    if (track) return stripe ? Models.C(0xF7D793) : Models.C(0xF0CB80);
-                    return up < 0.8f ? Models.C(0xDDA557) : up < 0.93f ? Models.C(0xEBBC6C) : Models.C(0xF9DC9C);
+                    if (track) return stripe ? Models.C(0xF0D09A) : Models.C(0xE8C488);
+                    return up < 0.8f ? Models.C(0xD2A062) : up < 0.93f ? Models.C(0xE0B478) : Models.C(0xF0D2A0);
                 case PlaceKind.Volcano:
                     if (track) return stripe ? Models.C(0x7D6C76) : Models.C(0x73626D);
                     if ((col == 4 || col == 10) && hash < 5) return hash < 2 ? WorldModels.LavaHot : WorldModels.Lava;
@@ -248,13 +316,13 @@ namespace Slidventure.Game
                     if (hash == 0 || (col != 4 && col != 10 && (((int)Mathf.Floor(s / 17.5f) * 7 + col * 5) & 7) == 0 && hash < 11)) return WorldModels.Lava;
                     return up < 0.7f ? Models.C(0x44343F) : up < 0.85f ? Models.C(0x54424E) : Models.C(0x62505B);
                 case PlaceKind.Town:
-                    if (track) return hash == 0 ? Models.C(0xBFDDEA, 210) : stripe ? Models.C(0x5F9DBD, 220) : Models.C(0x558FB0, 220);
+                    if (track) return stripe ? Models.C(0x5E8FA8) : Models.C(0x54839C);
                     if (col == 4 || col == 10) return stripe ? Models.C(0xB9BDC6) : Models.C(0xA9AEB9);
-                    return Mathf.Abs(col - 7) <= 5 ? (hash & 1) == 0 ? Models.C(0x8E95A2) : Models.C(0x979EAA) : up < 0.8f ? Models.C(0x6B9A6C) : Models.C(0x7DAE76);
+                    return Mathf.Abs(col - 7) <= 5 ? Models.C(0x8E9099) : up < 0.8f ? Models.C(0x5F8458) : Models.C(0x739A62);
                 case PlaceKind.Jungle:
-                    if (track) return hash == 0 ? PlaceModels.Foam : hash < 4 ? Models.C(0x66D2EE, 215) : stripe ? PlaceModels.Water : PlaceModels.WaterLight;
+                    if (track) return stripe ? Models.C(0x2C9DB8) : Models.C(0x36A8BE);
                     if (col == 4 || col == 10) return PlaceModels.Shore;
-                    return up < 0.62f ? PlaceModels.Stone : up < 0.82f ? Models.C(0x3F9246) : Models.C(0x57AE4C);
+                    return up < 0.62f ? Models.C(0x7E7A6E) : up < 0.82f ? Models.C(0x4A7E3C) : Models.C(0x6C9E4A);
                 case PlaceKind.IceCave:
                     if (track && col >= 6 && col <= 8) return hash == 0 ? Models.C(0xF2FCFF) : stripe ? Models.C(0xBCE8FB) : Models.C(0xAEE0F8);
                     // The part of the wall that can be ridden is as bright as the floor.
@@ -262,12 +330,12 @@ namespace Slidventure.Game
                     return (hash & 3) == 0 ? Models.C(0x3E74B8) : up < 0.6f ? Models.C(0x2F5E9E) : Models.C(0x4682C4);
                 case PlaceKind.Canyon:
                     if (track) return stripe ? PlaceModels.Sand : PlaceModels.SandDark;
-                    if (open && col >= 6 && col <= 8) return Models.C(0x3FA3C4, 200);      // the river far below
-                    return up < 0.8f ? PlaceModels.Strata(height) : height < -20f ? Models.C(0xC98A55) : PlaceModels.Sand;
+                    if (open && col >= 6 && col <= 8) return Models.C(0x3A8AA0);      // the river far below
+                    return up < 0.8f ? Models.C(0xC47446) : height < -20f ? Models.C(0xB98556) : Models.C(0xDCA872);
                 case PlaceKind.Sky:
-                    if (track) return stripe ? Models.C(0xA6E8AE) : Models.C(0x98DEA3);
+                    if (track) return stripe ? Models.C(0x94C878) : Models.C(0x88BE6E);
                     if (height < -20f) return (hash & 1) == 0 ? Models.C(0xFFF4FA, 120) : Models.C(0xF6E2F6, 120);     // a sea of clouds
-                    return height > -1.5f ? Models.C(0x7FD095) : (hash & 1) == 0 ? Models.C(0x9C86DA) : Models.C(0x8B74CC);
+                    return height > -1.5f ? Models.C(0x74AE62) : Models.C(0x8C80B0);
                 case PlaceKind.City:
                     if (track)
                         return stripe ? Models.C(0x5F5BAA) : Models.C(0x55519C);
@@ -275,13 +343,12 @@ namespace Slidventure.Game
                     if (!open && (col == 4 || col == 10) && height > -1.5f && stripe) return col == 4 ? WorldModels.Pink : WorldModels.Neon;
                     if (height < -20f)
                     {
-                        // Streets far below, with moving traffic made of lights.
-                        if (col >= 6 && col <= 8) return hash < 4 ? Models.C(0xFFE09A, 0) : hash < 7 ? Models.C(0xFF5470, 0) : Models.C(0x2A2560);
-                        return hash < 3 ? Models.C(0xFFC870, 20) : hash == 3 ? Models.C(0x58E8FF, 20) : Models.C(0x221D52);
+                        // Streets far below; the shader adds the traffic.
+                        return Models.C(0x1C1A34);
                     }
-                    return height > -1.5f ? Models.C(0x3F3B82) : hash < 5 ? Models.C(0xFFD98A, 20) : Models.C(0x322E70);
+                    return Models.C(0x35335E);
                 default:
-                    if (track) return stripe ? Models.Snow : Models.C(0xE9F1FD);
+                    if (track) return stripe ? Models.Snow : Models.C(0xE6EEFA);
                     return up < 0.62f ? Models.Rock : up < 0.8f ? Models.C(0xCFDFF5) : Models.SnowWarm;
             }
         }
@@ -440,6 +507,17 @@ namespace Slidventure.Game
                 }
             }
 
+            // Tufts of grass near the track, where they show the speed.
+            for (int i = 0; i < 26; i++)
+            {
+                float s = R(s0, s1), side = rng.Next(2) * 2 - 1, x = side * R(7.9f, i < 16 ? 12f : 20f), turn = R(0f, 180f), size = R(0.8f, 1.5f);
+                var g = At(s);
+                if (g.Open || g.Blend > 0.1f || NearGap(s, 1.5f) || NearCliff(s)) continue;
+                if (g.Place == PlaceKind.Jungle) Put(_grass[0], s, x, turn, size, 0f);
+                else if (g.Place == PlaceKind.Dunes && i % 4 == 0) Put(_grass[1], s, x, turn, size, 0f);
+                else if (g.Place == PlaceKind.Sky && i % 2 == 0) Put(_grass[2], s, side * R(5.9f, 7.4f), turn, size * 0.7f, 0f);
+            }
+
             // Houses in two rows, with lamps between them.
             void AddStreet()
             {
@@ -469,7 +547,7 @@ namespace Slidventure.Game
         static readonly Vector2[] RoofShape = { new Vector2(-19f, 13f), new Vector2(-10f, 17.5f), new Vector2(0f, 19f), new Vector2(10f, 17.5f), new Vector2(19f, 13f) };
 
         /// <summary>The roof of the ice cave. It is only drawn from below, so it does not throw a shadow.</summary>
-        void AddRoof(float s0, float s1)
+        void AddRoof(float s0, float s1, Vector3 origin)
         {
             const float step = 5f;
             for (float s = s0; s < s1 - 0.1f; s += step)
@@ -478,14 +556,17 @@ namespace Slidventure.Game
                 if (a.Place != PlaceKind.IceCave || b.Place != PlaceKind.IceCave || a.Blend > 0f || b.Blend > 0f) continue;
                 var f0 = _path.At(s);
                 var f1 = _path.At(s + step);
+                f0.Pos -= origin; f1.Pos -= origin;
                 for (int i = 0; i + 1 < RoofShape.Length; i++)
                 {
                     float h00 = RoofShape[i].y + Noise(s * 0.3f + i * 5f), h01 = RoofShape[i + 1].y + Noise(s * 0.3f + i * 5f + 5f);
                     float h10 = RoofShape[i].y + Noise((s + step) * 0.3f + i * 5f), h11 = RoofShape[i + 1].y + Noise((s + step) * 0.3f + i * 5f + 5f);
                     Vector3 p00 = f0.Point(RoofShape[i].x, h00), p01 = f0.Point(RoofShape[i + 1].x, h01), p10 = f1.Point(RoofShape[i].x, h10), p11 = f1.Point(RoofShape[i + 1].x, h11);
                     var c = ((i + (int)(s / step)) & 1) == 0 ? Models.C(0x3568AC) : Models.C(0x2C5896);
+                    _build.Skin = Surface.Rock;
                     _build.Tri(p00, p11, p10, c);
-                    _build.Tri(p00, p01, p11, ((int)(s / step) * 7 + i) % 5 == 0 ? Models.C(0x5A9ADA) : c);
+                    _build.Tri(p00, p01, p11, ((int)(s / step) * 7 + i) % 5 == 0 ? Models.C(0x4A84C4) : c);
+                    _build.Skin = null;
                 }
             }
         }
