@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Slidventure.Game
 {
     /// <summary>
-    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|big|extras|riders|skins|rides|menus|money|store|child|film-<world>|storm-<world>|weather-<world>|look-<world>|power-<rider>|posters|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
+    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|boost|big|extras|riders|skins|rides|menus|money|store|child|film-<world>|storm-<world>|weather-<world>|look-<world>|power-<rider>|posters|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
     /// The parts do not depend on each other, so they can run at the same time.
     /// </summary>
     public sealed partial class DemoMode : MonoBehaviour
@@ -60,6 +60,7 @@ namespace Slidventure.Game
             if (_part == "money") { StartCoroutine(MoneyAds()); return; }
             if (_part == "store") { StartCoroutine(RealShop()); return; }
             if (_part == "child") { StartCoroutine(Child()); return; }
+            if (_part == "boost") { StartCoroutine(Boost()); return; }
             if (_part == "touch") { StartCoroutine(Touch()); return; }
             if (_part == "powers") { StartCoroutine(AllPowers()); return; }
             if (_part == "big") { StartCoroutine(BigOnes()); return; }
@@ -297,6 +298,55 @@ namespace Slidventure.Game
             yield return Shot("08-over-wide");
             yield return Stroke(low, low, 0.05f);
             Log("tap rides again: " + (!_sim.Over && _sim.S < 20f));
+            Application.Quit();
+        }
+
+        /// <summary>Boosters bought and used with real taps, the flight, a gate, and the boosters after a run.</summary>
+        IEnumerator Boost()
+        {
+            UseTouch();
+            var me = SaveData.Now;
+            _game.PlainKit = false;
+            me.Coins = 650;
+            yield return new WaitForSeconds(0.6f);
+            _game.GoHomeForTest();
+            Log($"first ride has a rocket ready: {me.BoosterReady(BoosterKind.Rocket)}");
+            yield return TapOn("Booster Magnet");
+            Log($"buys and chooses a magnet: {me.Coins == 350 && me.BoosterReady(BoosterKind.Magnet)}");
+            yield return TapOn("Booster Score");
+            Log($"double score is too expensive: {me.Coins == 350 && !me.BoosterReady(BoosterKind.Score)}, still on the title: {_game.StateName == "Title"}");
+            yield return new WaitForSeconds(0.3f);
+            yield return Shot("70-boost-title");
+            _game.Bot = new AutoRider();
+            var free = new Vector2(0.6f, 0.5f);
+            yield return Stroke(free, free, 0.05f);
+            for (int i = 0; i < 4; i++) { yield return new WaitForSeconds(0.2f); yield return Shot("70-start-" + i); }
+            yield return Shot("70-boost-a");
+            Log($"flies: {_sim.Launching}, magnet {_sim.Has(PowerKind.Magnet)}, rockets left {me.BoostersOf(BoosterKind.Rocket)}, magnets left {me.BoostersOf(BoosterKind.Magnet)}");
+            while (_sim.S < 60f) yield return null;
+            yield return Shot("70-boost-b");
+            while (_sim.S < 85f) yield return null;
+            yield return Shot("70-boost-c");
+            while (_sim.S < 180f) yield return null;
+            yield return Shot("70-boost-d");
+            while (_sim.S < 345f) yield return null;
+            yield return Shot("70-boost-e");
+            Log($"lands and rides on: {!_sim.Over && !_sim.Flying}, coins {_sim.Coins}");
+            while (_sim.S < 478f) yield return null;
+            yield return Shot("70-boost-gate");
+            _game.Bot = new Ram();
+            while (!_game.IsOver) yield return null;
+            yield return new WaitForSeconds(0.6f);
+            yield return Shot("70-boost-over");
+            var shown = GameObject.Find("Purse").GetComponentInChildren<UnityEngine.UI.Text>();
+            Log($"coins shown after the run are right: {shown.text == me.Coins.ToString("N0")} ({shown.text})");
+            yield return TapOn("Booster Rocket");
+            Log($"chosen after a run: {me.BoosterReady(BoosterKind.Rocket)}, no new ride yet: {_game.IsOver}");
+            yield return Shot("70-boost-over-2");
+            _game.Bot = null;
+            yield return Stroke(free, free, 0.05f);
+            yield return new WaitForSeconds(0.4f);
+            Log($"rocket again: {_sim.Launching}, left {me.BoostersOf(BoosterKind.Rocket)}");
             Application.Quit();
         }
 
@@ -1122,12 +1172,12 @@ namespace Slidventure.Game
             // Hit bumps until the snowball arrives.
             _game.StartRun();
             while (_sim.S < 90f) yield return null;
-            for (int i = 0; !_sim.Over && i < 6; i++)
+            for (int i = 0; !_sim.Over && i < 10; i++)
             {
                 PutBump();
                 yield return new WaitForSeconds(0.35f);
                 yield return Shot("04-hit" + i);
-                yield return new WaitForSeconds(0.6f);
+                yield return new WaitForSeconds(1f);
                 if (!_sim.Over) yield return Shot("04-hit" + i + "b");
             }
             yield return Over("05-caught");

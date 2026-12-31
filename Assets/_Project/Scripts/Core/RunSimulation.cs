@@ -5,7 +5,7 @@ namespace Slidventure.Core
 {
     public enum RunEnd { None, Crashed, Fell, Caught }
 
-    public enum RunEventKind { RideChanged, Rise, Bounce, Jump, Dive, Tuck, RampLaunch, Land, SmallHit, TrickStart, TrickDone, TrickFailed, NearMiss, Coin, Orb, PowerUp, PowerEnded, Mud, Smash, Rescue, MultiplierUp, NewBest, Ended, Revived, StormComing, StrikeLanded, BigReady, BigUsed, BigEnded }
+    public enum RunEventKind { RideChanged, Rise, Bounce, Jump, Dive, Tuck, RampLaunch, Land, SmallHit, TrickStart, TrickDone, TrickFailed, NearMiss, Coin, Orb, PowerUp, PowerEnded, Mud, Smash, Rescue, MultiplierUp, NewBest, Ended, Revived, StormComing, StrikeLanded, BigReady, BigUsed, BigEnded, Boosted, Milestone }
 
     public struct RunEvent
     {
@@ -49,8 +49,13 @@ namespace Slidventure.Core
         public bool HasShield { get; private set; }
         public bool Has(PowerKind kind) => kind == PowerKind.Shield ? HasShield : _power[(int)kind] > 0f;
         /// <summary>1 = just picked up, 0 = not active.</summary>
-        public float PowerLeft(PowerKind kind) => kind == PowerKind.Shield ? (HasShield ? 1f : 0f) : Mathf.Clamp01(_power[(int)kind] / Kit.SecondsOf(kind));
+        public float PowerLeft(PowerKind kind) => kind == PowerKind.Rocket && Launching ? Mathf.Clamp01(1f - S / _launchTo) : kind == PowerKind.Shield ? (HasShield ? 1f : 0f) : Mathf.Clamp01(_power[(int)kind] / Kit.SecondsOf(kind));
         public bool Flying => _power[(int)PowerKind.Rocket] > 0f;
+        /// <summary>Shot into the ride by the rocket launcher.</summary>
+        public bool Launching => _launchTo > 0f;
+        float _launchTo;
+        /// <summary>Metres of the next gate.</summary>
+        public float NextMilestone { get; private set; }
         /// <summary>How fast time passes: below 1 while Slow Motion is active.</summary>
         public float TimeScale { get; private set; }
         /// <summary>Just rescued, or landing after a power-up: nothing can hurt the rider.</summary>
@@ -132,7 +137,8 @@ namespace Slidventure.Core
             OnIce = InWind = _hole = false;
             HasShield = Kit.StartShield;
             _mud = _bank = _wind = BankTilt = 0f;
-            _safe = _big = BigCharge = MoveTime = 0f;
+            _safe = _big = BigCharge = MoveTime = _launchTo = 0f;
+            NextMilestone = Milestones.After(0f);
             _boost = TimeScale = 1f;
             _targetH = Tuning.KiteCruise;
             _overGap = 0f;
@@ -184,6 +190,22 @@ namespace Slidventure.Core
             else _power[(int)kind] = Kit.SecondsOf(kind);
             if (kind == PowerKind.Rocket) { _tuck = 0f; _tuckOnLand = false; _trick = -1f; }
             Emit(RunEventKind.PowerUp, 0, null, kind);
+        }
+
+        /// <summary>Uses a booster at the start of the ride. It was not picked up, so it does not count for goals.</summary>
+        public void Boost(BoosterKind kind)
+        {
+            if (Over) return;
+            var power = Boosters.PowerOf(kind);
+            if (kind == BoosterKind.Rocket)
+            {
+                _launchTo = Boosters.LaunchMetres;
+                _boost = Tuning.RocketSpeed;
+                Course.AddSkyCoins();
+            }
+            float seconds = kind == BoosterKind.Magnet ? Boosters.MagnetSeconds : kind == BoosterKind.Score ? Boosters.ScoreSeconds : 1f;
+            _power[(int)power] = Mathf.Max(_power[(int)power], seconds);
+            Emit(RunEventKind.Boosted, 0, null, power);
         }
 
         /// <summary>The double-tap. False if it is not full yet.</summary>
@@ -294,6 +316,13 @@ namespace Slidventure.Core
 
         void TickPowers(float dt)
         {
+            if (Launching)
+            {
+                // The launcher counts metres, not seconds.
+                bool there = S >= _launchTo;
+                _power[(int)PowerKind.Rocket] = there ? dt * 0.5f : 1f;
+                if (there) _launchTo = 0f;
+            }
             for (int i = 0; i < _power.Length; i++)
             {
                 if (_power[i] <= 0f) continue;
@@ -308,7 +337,7 @@ namespace Slidventure.Core
                 Emit(RunEventKind.PowerEnded, 0, null, kind);
             }
             TimeScale = Mathf.MoveTowards(TimeScale, Has(PowerKind.SlowMotion) ? Tuning.SlowScale : 1f, dt * 1.5f);
-            _boost = Mathf.MoveTowards(_boost, Flying ? Tuning.RocketSpeed : IsBig(CharacterKind.Pip) ? BigPowers.DashSpeed : 1f, dt * 1.4f);
+            _boost = Mathf.MoveTowards(_boost, Launching ? Boosters.LaunchFast : Flying ? Tuning.RocketSpeed : IsBig(CharacterKind.Pip) ? BigPowers.DashSpeed : 1f, dt * 1.4f);
         }
 
         void SubStep(float dt)
@@ -720,6 +749,11 @@ namespace Slidventure.Core
         {
             _score += ds * Multiplier * (Has(PowerKind.DoubleScore) ? 2 : 1) * Kit.ScoreScale * (1f + Kit.On(Ride).Score);
             Stats.Move(Span.Place, Gliding, ds, Score);
+            if (S >= NextMilestone)
+            {
+                Emit(RunEventKind.Milestone, AddPoints(Milestones.PointsAt(NextMilestone)));
+                NextMilestone = Milestones.After(NextMilestone);
+            }
             _clean += dt;
             int m = Mathf.Min(Tuning.MultiplierMax, 1 + (int)(_clean / Tuning.MultiplierStep));
             if (m > Multiplier) { Multiplier = m; Emit(RunEventKind.MultiplierUp); }

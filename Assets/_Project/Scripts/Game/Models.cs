@@ -322,6 +322,24 @@ namespace Slidventure.Game
             return m;
         }
 
+        /// <summary>A gate across the slope, high enough for a flying rider.</summary>
+        public static LowPolyMesh MilestoneGate()
+        {
+            var m = new LowPolyMesh();
+            for (int k = -1; k <= 1; k += 2)
+            {
+                for (int i = 0; i < 6; i++) m.Cone(new Vector3(5.5f * k, -0.5f + i * 1.25f, 0), 0.24f, 0.24f, 1.25f, 10, i % 2 == 0 ? Red : White);
+                m.Ball(new Vector3(5.5f * k, 7.25f, 0), Vector3.one * 0.42f, 2, Yellow);
+            }
+            const int n = 12;
+            for (int i = 0; i < n; i++)
+            {
+                float w = 11f / n, x = -5.5f + w * (i + 0.5f), drop = 0.35f * (1f - Mathf.Pow(x / 5.5f, 2f));
+                for (int r = 0; r < 2; r++) m.Box(new Vector3(x, 6.3f - drop + r * 0.46f, 0), new Vector3(w, 0.46f, 0.08f), (i + r) % 2 == 0 ? Red : White);
+            }
+            return m;
+        }
+
         public static LowPolyMesh BestFlag()
         {
             var m = new LowPolyMesh();

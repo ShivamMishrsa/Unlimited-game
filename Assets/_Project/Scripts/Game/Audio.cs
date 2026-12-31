@@ -94,6 +94,11 @@ namespace Slidventure.Game
                 case RunEventKind.MultiplierUp: Play("multiplier", 0.7f); break;
                 case RunEventKind.NewBest: Play("best"); break;
                 case RunEventKind.PowerUp: Play("power"); Buzz.Play(25, 110); break;
+                case RunEventKind.Boosted:
+                    if (e.Power == PowerKind.Rocket) { Play("thunder", 0.7f, 1.3f); Play("launch"); Buzz.Play(90, 255); }
+                    else Play("power", 0.8f);
+                    break;
+                case RunEventKind.Milestone: Play("multiplier", 0.8f, 1.12f); Buzz.Play(20, 90); break;
                 case RunEventKind.BigReady: Play("orb", 0.8f, 1.25f); Buzz.Play(20, 100); break;
                 case RunEventKind.BigUsed:
                     Play("best", 0.9f); Play(BigSounds[(int)sim.Kit.Big.Value], 0.8f);

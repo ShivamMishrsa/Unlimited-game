@@ -35,6 +35,7 @@ namespace Slidventure.Core
 
         // Places and the launches between them
         public const float PlaceSeconds = 40f;        // how long one place lasts
+        public const float FirstPlaceSeconds = 28f;   // the first one is shorter, so a second one is seen within a minute
         public const float GlideSeconds = 12f;
         public const float MesaSeconds = 9f;          // sliding between two glides
         public const float LaunchLength = 6.4f;
@@ -62,7 +63,7 @@ namespace Slidventure.Core
         public const float WindTarget = 0.35f;        // how much the wind moves the place the player chose
 
         // Power-ups
-        public const float PowerFirst = 110f;         // metres before the first one
+        public const float PowerFirst = 60f;          // metres before the first one
         public const float PowerEvery = 13f;          // seconds between two, at least
         public const float PowerExtra = 7f;           // and up to this much more
         public const float RocketSpeed = 1.6f;
@@ -95,7 +96,7 @@ namespace Slidventure.Core
         public const float BankExtra = 1.3f;                         // how much further the walls of the cave let the rider go
 
         // Weather
-        public const float WeatherFirst = 300f;       // no storm before this distance
+        public const float WeatherFirst = 200f;       // no storm before this distance
         public const float WeatherWarning = 2.4f;     // seconds between the first signs and the storm
         public const float WeatherSeconds = 9.5f;
         public const float StrikeWarning = 1.9f;      // how long a mark is seen before something lands on it

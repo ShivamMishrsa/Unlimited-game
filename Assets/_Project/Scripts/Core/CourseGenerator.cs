@@ -87,13 +87,44 @@ namespace Slidventure.Core
             var place = first ?? (PlaceKind)_rng.Next(Places.Count);
             // A run always starts on the ground, so a kite world begins with a short run-up.
             if (Places.IsAir(place)) _plans.Enqueue(new Plan { Ride = RideKind.Sled, Place = place, Seconds = 5f, NewPlace = true });
-            PlanPlace(place);
             _span = null;
+            PlanPlace(place);
             OpenSpan(-200f, 200f);
+            if (!Places.IsAir(place)) AddOpening();
             _safeX = 0f;
             _lastS = 25f;
             _nextS = 75f;
             _rowsLeft = 3;
+        }
+
+        /// <summary>Something to do from the first second: a few coins that lead over a ramp.</summary>
+        void AddOpening()
+        {
+            const float ramp = 40f;
+            Rows.Add(new Row { Kind = RowKind.Calm, S = ramp, SafeX = 0f, HalfLength = 12f });
+            for (int i = 0; i < 4; i++) AddCoin(20f + i * 4.5f, 0f, 0.55f);
+            Add(new TrackItem { Kind = ItemKind.Ramp, S = ramp, X = 0f, HalfWidth = 1.35f, HalfLength = Tuning.RampLength * 0.5f, Top = Tuning.RampHeight });
+            for (int i = 1; i <= 6; i++)
+            {
+                float t = i * 0.12f;
+                AddCoin(ramp + Tuning.RampLength * 0.5f + Tuning.SpeedAt(ramp) * t, 0f, Tuning.RampHeight + Tuning.RampLaunch * t - 0.5f * Tuning.Gravity * t * t + 0.7f);
+            }
+        }
+
+        /// <summary>A winding line of coins in the air for the rocket launcher. Items stay in order along the slope.</summary>
+        public void AddSkyCoins()
+        {
+            int at = 0;
+            for (float s = Boosters.SkyCoinsFrom; s <= Boosters.SkyCoinsTo; s += Boosters.SkyCoinsEvery)
+            {
+                while (at < Items.Count && Items[at].S < s) at++;
+                var span = SpanAt(s);
+                Items.Insert(at, new TrackItem
+                {
+                    Kind = ItemKind.Coin, S = s, X = 2.7f * Mathf.Sin((s - Boosters.SkyCoinsFrom) * 0.045f), H = Tuning.RocketHeight + 0.7f,
+                    HalfWidth = 0.55f, HalfLength = 0.5f, Place = span.Place, Ride = span.Ride
+                });
+            }
         }
 
         public Span SpanAt(float s)
@@ -108,7 +139,7 @@ namespace Slidventure.Core
             if (_recent.Count > 3) _recent.RemoveAt(0);
             if (!Places.IsAir(place))
             {
-                _plans.Enqueue(new Plan { Ride = Places.RideOf(place), Place = place, Seconds = Tuning.PlaceSeconds, NewPlace = true });
+                _plans.Enqueue(new Plan { Ride = Places.RideOf(place), Place = place, Seconds = _span == null ? Tuning.FirstPlaceSeconds : Tuning.PlaceSeconds, NewPlace = true });
                 return;
             }
             // Half gliding, half sliding. It ends with a glide that lands in the next place.

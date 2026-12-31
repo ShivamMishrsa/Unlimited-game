@@ -16,7 +16,8 @@ namespace Slidventure.Game
         TrackPath _path;
         CourseGenerator _course;
         Material _material;
-        Transform _best;
+        Transform _best, _gate;
+        float _gateS;
         Mesh _target;
         float _riderS;
         float _bestS;
@@ -41,6 +42,7 @@ namespace Slidventure.Game
                         }
 
             _target = WorldModels.Target().ToMesh("Target");
+            _gate = NewObject("Gate", Models.MilestoneGate().ToMesh("Gate")).transform;
             _best = NewObject("Best flag", Models.BestFlag().ToMesh("BestFlag")).transform;
         }
 
@@ -60,6 +62,8 @@ namespace Slidventure.Game
             _shown.Clear();
             _bestS = bestDistance;
             _best.gameObject.SetActive(false);
+            _gate.gameObject.SetActive(false);
+            _gateS = 0f;
         }
 
         void Recycle(View v) { v.Go.SetActive(false); v.Item = null; v.Falling = false; if (v.Mark != null) v.Mark.gameObject.SetActive(false); _free[v.Model].Push(v); }
@@ -186,6 +190,19 @@ namespace Slidventure.Game
                     // The shader beats the wings of birds; the body only rocks a little.
                     v.T.rotation = v.Rot * Quaternion.Euler(Mathf.Sin(time * 2.3f + v.Item.S) * 5f, 0, Mathf.Sin(time * 1.7f + v.Item.S) * 9f);
                 }
+
+            // The gate stays until it is behind the camera, then stands at the next place. There is no ground for it under a glide.
+            if (_gateS <= 0f || _gateS < s - 12f)
+            {
+                _gateS = Milestones.After(_gateS <= 0f ? s : _gateS);
+                _gate.gameObject.SetActive(false);
+            }
+            if (!_gate.gameObject.activeSelf && _gateS < s + 170f && _course.SpanAt(_gateS).Ride != RideKind.Kite)
+            {
+                var f = _path.At(_gateS);
+                _gate.SetPositionAndRotation(f.Pos, f.Rotation);
+                _gate.gameObject.SetActive(true);
+            }
 
             bool showBest = _bestS > 60f && _bestS > s - 20f && _bestS < s + 170f;
             if (showBest && !_best.gameObject.activeSelf)

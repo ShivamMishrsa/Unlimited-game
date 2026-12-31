@@ -68,6 +68,7 @@ namespace Slidventure.Game
             BuildOver();
             BuildPages();
             BuildMoney();
+            BuildBoosters();
             BuildMenu();
             _count = Label("Count", _safe, 300, Color.white, new Vector2(0.5f, 0.55f), Vector2.zero, new Vector2(500, 340));
             _count.enabled = false;
@@ -485,7 +486,7 @@ namespace Slidventure.Game
             _overNote = Label("Text", strip.transform, 58, new Color(0.91f, 0.33f, 0.16f), Vector2.one * 0.5f, Vector2.zero, new Vector2(700, 100), TextAnchor.MiddleCenter, false);
             _overStats = Label("Stats", card.transform, 48, Ink, top, new Vector2(0, -540), new Vector2(760, 150), TextAnchor.MiddleCenter, false);
             _overStats.lineSpacing = 1.25f;
-            _again = Label("Again", _over.transform, 88, Color.white, new Vector2(0.5f, 0.1f), Vector2.zero, new Vector2(900, 110));
+            _again = Label("Again", _over.transform, 88, Color.white, new Vector2(0.5f, 0f), new Vector2(0, 186), new Vector2(900, 100));
             _again.text = "Tap to ride again";
             IconButton("home", _over.transform, new Vector2(0, 1), new Vector2(44, -44), 124, Tap.Home);
         }
@@ -496,6 +497,8 @@ namespace Slidventure.Game
         {
             _play.SetActive(false); _over.SetActive(false);
             _titleBest.text = SaveData.Now.BestScore > 0 ? "Best " + SaveData.Now.BestScore.ToString("N0") : "";
+            // The very first ride starts with a bang.
+            if (SaveData.Now.Runs == 0) SaveData.Now.ChooseBooster(BoosterKind.Rocket, true);
             OpenPage(Page.None);
         }
 
@@ -517,6 +520,7 @@ namespace Slidventure.Game
             _play.SetActive(false);
             _overAge = 0f;
             _ranCoins = sim.Coins;
+            _purse.SetActive(true);
             _overHead.text = EndText(sim);
             _overScore.text = sim.Score.ToString("N0");
             bool best = sim.Score > oldBestScore;

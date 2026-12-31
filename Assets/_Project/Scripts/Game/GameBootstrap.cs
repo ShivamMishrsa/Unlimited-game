@@ -186,9 +186,11 @@ namespace Slidventure.Game
             if (_daily >= 0) { _hud.Say("Daily challenge", new Color(1f, 0.82f, 0.2f)); return; }
             if (PlainKit) return;
             var power = SaveData.Now.UsePower();
-            if (!power.HasValue) return;
+            var boosters = SaveData.Now.UseBoosters();
+            if (!power.HasValue && boosters.Count == 0) return;
             SaveData.Save();
-            Sim.Give(power.Value);
+            if (power.HasValue) Sim.Give(power.Value);
+            foreach (var b in boosters) Sim.Boost(b);
         }
 
         void StartDaily()
@@ -278,6 +280,10 @@ namespace Slidventure.Game
             _counted = 0;
         }
 
+#if UNITY_EDITOR || SLIDVENTURE_DEMO
+        public void GoHomeForTest() => GoHome();
+#endif
+
         void GoHome()
         {
             _hud.ShowMenu(false);
@@ -349,7 +355,7 @@ namespace Slidventure.Game
                         _overShown = true;
                         _stateTime = OverDelay;
                         _hud.ShowOver(Sim, _oldBestScore, _oldBestDistance, _daily >= 0); _hud.ShowReport(_report);
-                        _hud.RefreshMoney();
+                        _hud.RefreshAll();
                     }
                     if (_overShown && _input.Back) { GoHome(); break; }
                     if (_overShown && _stateTime > OverDelay + TapDelay && _input.Pressed) StartRun();
@@ -409,6 +415,7 @@ namespace Slidventure.Game
                 if (Sim.Grounded) _effects.Spray(_rider.Feet, f.Fwd, f.Right, f.Up, Sim.Speed, Sim.SideSpeed, dt);
                 if (Sim.BigOn) _effects.Sparkle(_rider.Feet + f.Up * Random.Range(0.1f, 1.6f) + f.Right * Random.Range(-1f, 1f) - f.Fwd * 0.4f, f.Fwd * (Sim.Speed * 0.45f) + f.Up * 1.5f, 1, BigView.ColorOf(Sim.Kit.Big.Value));
                 if (Sim.InWind) _effects.Sparkle(_rider.Feet + f.Up * Random.Range(-1f, 3f) + f.Right * Random.Range(-3f, 3f) + f.Fwd * 16f, f.Fwd * (Sim.Speed * -0.6f), 1, Color.white);
+                if (Sim.Launching) { _effects.Sparkle(_rider.Feet + f.Up * 0.5f - f.Fwd * 0.8f, f.Fwd * (Sim.Speed * 0.15f) - f.Up * 2f, 3, new Color(1f, 0.85f, 0.3f)); _effects.Puff(_rider.Feet - f.Fwd * 1.2f, f.Fwd * (Sim.Speed * 0.1f), 0.9f, 0.7f, new Color(1f, 1f, 1f, 0.55f)); }
                 if (Sim.Flying) _effects.Sparkle(_rider.Feet + f.Up * 0.7f - f.Fwd * 0.5f, f.Fwd * (Sim.Speed * 0.3f) - f.Up * 3f, 2, new Color(1f, 0.62f, 0.15f));
                 if (Sim.DangerCloseness > 0.02f) _effects.SnowballSpray(_danger.Contact + f.Fwd * _danger.Radius * 0.7f, f.Fwd, f.Right, _danger.Radius, Sim.Speed, dt);
             }
@@ -464,6 +471,8 @@ namespace Slidventure.Game
             _effects.Shift(-pos);
         }
 
+        static readonly Color[] Confetti = { new Color(1f, 0.35f, 0.3f), new Color(1f, 0.85f, 0.25f), new Color(0.35f, 0.9f, 0.5f), new Color(0.4f, 0.7f, 1f) };
+
         void HandleEvents()
         {
             var fwd = _path.At(Sim.S).Fwd * Sim.Speed;
@@ -490,6 +499,18 @@ namespace Slidventure.Game
                         var color = (Color)PowerIcons.ColorOf(e.Power);
                         _effects.Sparkle(body, fwd * 0.9f, 26, color);
                         _hud.Say(PowerIcons.Names[(int)e.Power], Color.Lerp(color, Color.white, 0.45f));
+                        break;
+                    case RunEventKind.Boosted:
+                        Color start = PowerIcons.ColorOf(e.Power);
+                        _hud.Say(e.Power == PowerKind.Rocket ? "Rocket launch!" : PowerIcons.Names[(int)e.Power], Color.Lerp(start, Color.white, 0.4f));
+                        _effects.Sparkle(body, fwd * 0.6f, 40, start);
+                        if (e.Power != PowerKind.Rocket) break;
+                        _effects.Burst(_rider.Feet, -fwd * 0.3f, 70, 0.5f);
+                        _camera.Shake(1.3f);
+                        break;
+                    case RunEventKind.Milestone:
+                        _hud.Say($"{Mathf.RoundToInt(Mathf.Floor(Sim.S / 50f) * 50f):N0} m! +{e.Points}", new Color(1f, 0.82f, 0.2f));
+                        for (int k = 0; k < 4; k++) _effects.Sparkle(body + _path.At(Sim.S).Right * (k * 2.4f - 3.6f) + Vector3.up * 2.5f, fwd * 0.95f + Vector3.up * 2f, 12, Confetti[k]);
                         break;
                     case RunEventKind.BigReady:
                         _effects.Sparkle(body, fwd * 0.9f, 24, BigView.ColorOf(Sim.Kit.Big.Value));

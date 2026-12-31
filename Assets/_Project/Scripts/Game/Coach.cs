@@ -96,7 +96,7 @@ namespace Slidventure.Game
 
         Hint Choose(RunSimulation sim, float dt)
         {
-            foreach (var row in sim.Course.Rows)
+            if (!sim.Flying) foreach (var row in sim.Course.Rows)
             {
                 float start = row.S - row.HalfLength;
                 if (start < sim.S) continue;

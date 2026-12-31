@@ -261,7 +261,7 @@ namespace Slidventure.Game
         {
             if (kind == RunEventKind.Land) _squash = 1f;
             else if (kind == RunEventKind.Jump || kind == RunEventKind.RampLaunch) _squash = -0.7f;
-            else if (kind == RunEventKind.NewBest || kind == RunEventKind.PowerUp) _cheer = 0.9f;
+            else if (kind == RunEventKind.NewBest || kind == RunEventKind.PowerUp || kind == RunEventKind.Milestone || kind == RunEventKind.Boosted) _cheer = 0.9f;
             else if (kind == RunEventKind.BigUsed) { _big.Begin(); _cheer = 0.9f; }
             else if (kind == RunEventKind.TrickStart) _trickKind = (_trickKind + 1) % 3;
         }

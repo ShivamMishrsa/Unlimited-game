@@ -88,7 +88,8 @@ namespace Slidventure.Game
                 float ang = k * Mathf.PI;
                 // Swing around the side of the rider rather than through the rider.
                 pos = Vector3.Lerp(pos, frontPos, k) + f.Right * (Mathf.Sin(ang) * 5f);
-                look = Vector3.Lerp(look, frontLook, k);
+                // The eye stays on the rider until the camera is nearly behind, or the start would show an empty slope.
+                look = Vector3.Lerp(look, Vector3.Lerp(f.Point(_x, 0.9f + _h), frontLook, k), Mathf.SmoothStep(0f, 1f, k / 0.3f));
             }
             _lean = Mathf.Lerp(_lean, sim.SideSpeed, 1f - Mathf.Exp(-9f * dt));
             var shake = _shake * _shake * 0.5f * new Vector3(Mathf.PerlinNoise(Time.time * 28f, 0f) - 0.5f, Mathf.PerlinNoise(0f, Time.time * 28f) - 0.5f, 0f);

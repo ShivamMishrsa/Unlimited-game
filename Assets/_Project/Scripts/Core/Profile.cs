@@ -43,6 +43,7 @@ namespace Slidventure.Core
         public int RunsSinceAd;
         public int ExtraDay = -1;                       // the day of the last extra gift
         public int NextPower = -1;                      // a free power-up that waits for the next normal run
+        public int[] Boosters = { Core.Boosters.FreeRockets, 0, 0 };    // an older save has none of this line, so its player gets the free ones too
         public List<string> Receipts = new List<string>();
         public Usage Usage = new Usage();
 
@@ -173,6 +174,41 @@ namespace Slidventure.Core
             return kind;
         }
 
+        // ---- Boosters for the start of a ride ----
+
+        [NonSerialized] int _ready;                     // chosen for the next ride
+        public int BoostersOf(BoosterKind kind) => Boosters[(int)kind];
+        public bool BoosterReady(BoosterKind kind) => (_ready & 1 << (int)kind) != 0 && BoostersOf(kind) > 0;
+
+        public bool BuyBooster(BoosterKind kind)
+        {
+            if (!Pay(Core.Boosters.PriceOf(kind))) return false;
+            Boosters[(int)kind]++;
+            return true;
+        }
+
+        /// <summary>Chooses one for the next ride, or puts it back. False if there is none.</summary>
+        public bool ChooseBooster(BoosterKind kind, bool on)
+        {
+            if (on && BoostersOf(kind) <= 0) return false;
+            if (on) _ready |= 1 << (int)kind; else _ready &= ~(1 << (int)kind);
+            return true;
+        }
+
+        /// <summary>The chosen boosters are used up. The next ride starts without, until some are chosen again.</summary>
+        public List<BoosterKind> UseBoosters()
+        {
+            var used = new List<BoosterKind>();
+            for (int i = 0; i < Core.Boosters.Count; i++)
+            {
+                if (!BoosterReady((BoosterKind)i)) continue;
+                Boosters[i]--;
+                used.Add((BoosterKind)i);
+            }
+            _ready = 0;
+            return used;
+        }
+
         // ---- Real purchases ----
 
         const int ReceiptsKept = 100;
@@ -263,8 +299,10 @@ namespace Slidventure.Core
             {
                 Set++;
                 Array.Clear(MissionProgress, 0, MissionProgress.Length);
+                Boosters[(int)BoosterKind.Rocket]++;
                 if (Set <= Missions.MaxBonusSets) report.News.Add($"Missions done! Score x{ScoreScale:0.0}");
                 else { Coins += Missions.CoinsAfterLimit; report.News.Add($"Missions done! +{Missions.CoinsAfterLimit} coins"); }
+                report.News.Add("+1 rocket launcher!");
             }
 
             SnowMetres += stats.PlaceMetres[(int)PlaceKind.Snow];
@@ -296,6 +334,9 @@ namespace Slidventure.Core
         {
             SkinsOwned = Fit(SkinsOwned, 3); Skin = Fit(Skin, 3);
             Levels = Fit(Levels, Powers.Count); MissionProgress = Fit(MissionProgress, Missions.PerSet);
+            if (Boosters == null || Boosters.Length == 0) Boosters = new[] { Core.Boosters.FreeRockets, 0, 0 };
+            Boosters = Fit(Boosters, Core.Boosters.Count);
+            for (int i = 0; i < Boosters.Length; i++) Boosters[i] = Mathf.Max(0, Boosters[i]);
             Owned |= 1;
             for (int i = 0; i < 3; i++)
             {

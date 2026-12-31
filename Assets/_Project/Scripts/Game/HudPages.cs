@@ -276,6 +276,7 @@ namespace Slidventure.Game
             _dailyCard.SetActive(Page == Page.Daily);
             _tabs.SetActive(shop);
             RefreshMoney();
+            RefreshBoosters();
             if (!PageOpen) return;
 
             if (shop)
