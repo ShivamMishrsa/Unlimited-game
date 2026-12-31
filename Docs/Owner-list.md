@@ -79,7 +79,7 @@ Progress in the test version cannot move to the Google Play version, because the
 ## E. Paid ads (only after the game is public)
 
 - [ ] Google Ads account, with a daily limit
-- [ ] Small test: `Docs/Store/ad-campaign.md`. The three videos are ready.
+- [ ] Small test: `Docs/Store/ad-campaign.md`. The four videos are ready.
 - [ ] Spend more only if a player earns more than a player costs
 
 ## Still to build, once the accounts are there

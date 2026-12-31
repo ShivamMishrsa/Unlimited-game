@@ -14,13 +14,14 @@ namespace Slidventure.Game
         const int Fps = 30;
         const float FilmFrom = 180f;
 
-        /// <summary>A ride through one world, saved picture by picture, with a list of all sounds.</summary>
+        /// <summary>A ride through one world (or, with "storm-", through its storm), saved picture by picture, with a list of all sounds.</summary>
         IEnumerator Film()
         {
             Quality.Locked = true;
             // To see what slow phones show.
             if (System.Environment.GetEnvironmentVariable("SLIDE_SIMPLE") == "1") Shader.EnableKeyword("_SLIDE_SIMPLE"); else Shader.DisableKeyword("_SLIDE_SIMPLE");
             var place = _game.FixedPlace.Value;
+            bool storm = _part.StartsWith("storm");
             // Every world shows another rider.
             var me = SaveData.Now;
             me.Owned = 255;
@@ -38,7 +39,7 @@ namespace Slidventure.Game
             _game.StartRun();
             // Quickly to where the ride is fast.
             Time.timeScale = 4f;
-            while (_sim.S < FilmFrom || (Places.IsAir(place) && !_sim.Gliding)) yield return null;
+            while (!_sim.Over && (storm ? _sim.Weather.Phase == WeatherPhase.Calm : _sim.S < FilmFrom || (Places.IsAir(place) && !_sim.Gliding))) yield return null;
             Time.timeScale = 1f;
             yield return null;
             _game.Coach.Restart();
@@ -47,8 +48,8 @@ namespace Slidventure.Game
             {
                 // Nothing found on the way may hide the danger, which comes close in the second half.
                 _sim.Course.Items.RemoveAll(i => i.Kind == ItemKind.Power || (frame > 120 && i.Kind == ItemKind.Orb));
-                if (frame == 30) _sim.Give(place == PlaceKind.IceCave ? PowerKind.Giant : Places.IsAir(place) ? PowerKind.Magnet : PowerKind.DoubleScore);
-                if ((frame == 150 || frame == 195) && place != PlaceKind.IceCave) PutBump();
+                if (frame == 30 && !storm) _sim.Give(place == PlaceKind.IceCave ? PowerKind.Giant : Places.IsAir(place) ? PowerKind.Magnet : PowerKind.DoubleScore);
+                if (!storm && (frame == 150 || frame == 195) && place != PlaceKind.IceCave) PutBump();
                 yield return null;
                 foreach (var loop in audio.Loops) sounds.AppendLine(string.Format(CultureInfo.InvariantCulture, "L {0} {1} {2:0.000}", frame, loop.clip.name, loop.volume));
                 Hidden(Path.Combine(folder, frame.ToString("0000") + ".jpg"), 1080, 1920);

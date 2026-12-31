@@ -1,6 +1,6 @@
 """Makes the finished store pictures and films from the raw ones of the self-playing game.
 
-Raw pictures:  Slidventure.exe -batchmode -demo posters <shots>   and   -demo film-<world> <shots>   for all nine worlds
+Raw pictures:  Slidventure.exe -batchmode -demo posters <shots>   and   -demo film-<world> <shots>   and   -demo storm-<world> <shots>   for all nine worlds
 Finished ones: python make_store.py <shots> <out> [--name "Slidventure"] [--only pictures|films]
 
 Needs: pip install pillow numpy imageio-ffmpeg
@@ -16,26 +16,28 @@ AUDIO = os.path.join(ROOT, "Assets/_Project/Resources/Audio")
 FPS, RATE = 30, 44100
 INK, SUN, WHITE = (18, 41, 82), (255, 204, 41), (255, 255, 255)
 
-ICON = "icon-e2"
+# The same picture as the icon in the game.
+ICON = os.path.join(ROOT, "Docs/Store/icon-1024.png")
 WIDE = "wide-2"
 # Caption, world, picture number, colour behind it.
 SCREENS = [
-    ("Outrun the snowball!", "snow", 262, (74, 150, 232)),
+    ("Outrun the avalanche!", "snow", 262, (74, 150, 232)),
+    ("Survive the sandstorm!", "storm-dunes", 84, (206, 128, 52)),
     ("Glide the cliffs", "canyon", 4, (204, 104, 60)),
     ("Float the rivers", "jungle", 102, (40, 140, 96)),
     ("Escape the lava", "volcano", 252, (196, 72, 44)),
-    ("Ride the rooftops", "town", 52, (64, 104, 150)),
+    ("Beat the flood storm!", "storm-town", 75, (64, 104, 150)),
     ("Flip in the air", "icecave", 226, (52, 92, 190)),
     ("Fly the neon city", "city", 4, (92, 60, 170)),
-    ("Jump sky islands", "sky", 26, (150, 110, 214)),
 ]
-# World, first picture, how many.
+# World ("storm-" before it: its storm), first picture, how many.
 FILMS = {
-    "worlds": [("snow", 130, 40), ("canyon", 0, 40), ("volcano", 255, 40), ("jungle", 85, 40), ("city", 0, 40), ("dunes", 215, 40), ("town", 40, 40), ("icecave", 205, 40), ("sky", 5, 40)],
+    "worlds": [("snow", 130, 40), ("canyon", 0, 40), ("volcano", 255, 40), ("jungle", 85, 40), ("city", 0, 40), ("storm-dunes", 90, 40), ("town", 40, 40), ("icecave", 205, 40), ("sky", 5, 40)],
     "danger": [("snow", 215, 75), ("volcano", 215, 75), ("jungle", 215, 75), ("dunes", 215, 75), ("city", 215, 60)],
     "rides": [("snow", 60, 120), ("jungle", 80, 120), ("canyon", 0, 60), ("city", 0, 60)],
+    "storms": [("storm-dunes", 75, 75), ("storm-town", 65, 75), ("storm-volcano", 225, 75), ("storm-jungle", 70, 60), ("storm-canyon", 180, 75)],
 }
-LINES = {"worlds": "9 worlds. No finish line.", "danger": "Something is right behind you!", "rides": "Slide. Float. Fly."}
+LINES = {"worlds": "9 worlds. No finish line.", "danger": "Something is right behind you!", "rides": "Slide. Float. Fly.", "storms": "Every world has its storm!"}
 
 
 def text(img, words, centre, size, fill=WHITE, tilt=0, widest=None):
@@ -53,8 +55,12 @@ def text(img, words, centre, size, fill=WHITE, tilt=0, widest=None):
     img.paste(layer, (0, 0), layer)
 
 
+def folder(shots, world):
+    return os.path.join(shots, world if world.startswith("storm-") else "film-" + world)
+
+
 def frame(shots, world, n):
-    return Image.open(os.path.join(shots, f"film-{world}", f"{n:04d}.jpg")).convert("RGB")
+    return Image.open(os.path.join(folder(shots, world), f"{n:04d}.jpg")).convert("RGB")
 
 
 def screen(shots, out, prefix, size, n, caption, world, number, colour):
@@ -77,7 +83,7 @@ def screen(shots, out, prefix, size, n, caption, world, number, colour):
 
 
 def pictures(shots, out, name):
-    icon = Image.open(os.path.join(shots, ICON + ".png")).convert("RGB")
+    icon = Image.open(ICON).convert("RGB")
     icon.resize((512, 512), Image.LANCZOS).save(os.path.join(out, "icon-512.png"))
     icon.save(os.path.join(out, "icon-1024.png"))
     wide = Image.open(os.path.join(shots, WIDE + ".png")).convert("RGB").resize((1024, 500), Image.LANCZOS)
@@ -112,7 +118,7 @@ def sound(shots, parts):
     at = 0
     for world, first, count in parts:
         loops = {}
-        with open(os.path.join(shots, f"film-{world}", "sounds.txt"), encoding="utf-8") as f:
+        with open(os.path.join(folder(shots, world), "sounds.txt"), encoding="utf-8") as f:
             for line in f:
                 kind, n, name, *rest = line.split()
                 n = int(n) - first

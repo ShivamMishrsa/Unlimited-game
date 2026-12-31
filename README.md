@@ -141,7 +141,7 @@ In Unity, use the **Slidventure** menu: *Build Android APK* or *Build Windows*. 
 <img src="Docs/Store/feature.png" width="560">
 </p>
 
-The parts `posters` and `film-snow` (or another world) of the self-playing test record the material. `python Tools/make_store.py <recordings> <output>` then makes the icon, screenshots and three 12-second videos (needs `pillow`, `numpy` and `imageio-ffmpeg`). The texts are in [Docs/Store](Docs/Store).
+The parts `posters`, `film-snow` and `storm-snow` (or another world) of the self-playing test record the material. `python Tools/make_store.py <recordings> <output>` then makes the icon, screenshots and four 12-second videos (needs `pillow`, `numpy` and `imageio-ffmpeg`). The texts are in [Docs/Store](Docs/Store).
 
 ## Where things are
 
@@ -160,4 +160,4 @@ If a phone cannot keep up, `Quality.cs` lowers the drawing sharpness and shadow 
 
 ## Self-playing test
 
-The Windows build can play itself and save screenshots, without sound; add `-batchmode` to run it without a window: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-`, `special-` or `weather-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `menus`, `money`, `store`, `child`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`, `posters`, `film-` before a world).
+The Windows build can play itself and save screenshots, without sound; add `-batchmode` to run it without a window: `Slidventure.exe -demo snow C:\some\folder` (or `dunes`, `volcano`, `town`, `jungle`, `icecave`, `canyon`, `sky`, `city`; `danger-`, `special-`, `weather-` or `storm-` before a world; `fail`, `long`, `touch`, `powers`, `extras`, `riders`, `skins`, `menus`, `money`, `store`, `child`, `save1` to `save3`, `hints-snow`, `hints-jungle`, `hints-canyon`, `posters`, `film-` before a world).

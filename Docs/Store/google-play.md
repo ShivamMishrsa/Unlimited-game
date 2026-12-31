@@ -20,7 +20,7 @@ Checked against Google's pages in December 2026. The forms change, so read each 
 > Race downhill on a sled, float through rivers in a tube and glide between cliffs under a kite. Every run starts in a random world and flows into the next one without stopping. Dodge, jump, duck, do tricks in the air and beat your best score.
 >
 > 9 WORLDS, 9 DANGERS
-> • Snow Mountain: outrun a growing snowball
+> • Snow Mountain: outrun a growing avalanche
 > • Desert Dunes: jump the dunes ahead of a sandstorm
 > • Volcano: rocks fall and lava follows
 > • Rainy Town: ride the flood over the rooftops
@@ -29,6 +29,9 @@ Checked against Google's pages in December 2026. The forms change, so read each 
 > • Canyon Cliffs: glide through the storm
 > • Sky Islands: wind tunnels and bouncy clouds
 > • Neon City: fly from roof to roof with a giant drone behind you
+>
+> WILD WEATHER
+> Sandstorms, blizzards, floods, eruptions and lightning. Every world has its own storm, and you can see the wind.
 >
 > 8 POWER-UPS
 > Magnet, shield, rocket, double score, giant, ghost, slow motion and freeze. Upgrade the ones you like.
@@ -94,7 +97,7 @@ The game itself sends nothing. Google's ad package collects data, and that count
 |---|---|
 | Category | Game |
 | Violence | No fighting, blood or weapons. Cartoon riders fall over when they hit something |
-| Fear | Very mild: a snowball or a storm chases the rider |
+| Fear | Very mild: an avalanche or a storm chases the rider |
 | Sexual content, bad language, drugs, gambling | No |
 | Loot boxes or random paid items | No. The free power-up is random, but it is a reward for an ad and never sold |
 | Players can talk or share content | No |
