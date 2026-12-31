@@ -21,11 +21,20 @@ namespace Slidventure.Game
             // To see what slow phones show.
             if (System.Environment.GetEnvironmentVariable("SLIDE_SIMPLE") == "1") Shader.EnableKeyword("_SLIDE_SIMPLE"); else Shader.DisableKeyword("_SLIDE_SIMPLE");
             var place = _game.FixedPlace.Value;
-            bool storm = _part.StartsWith("storm");
+            bool storm = _part.StartsWith("storm"), power = _part.StartsWith("power-");
+            var hero = CharacterKind.Kai;
+            if (power)
+            {
+                // "power-kai" and so on: the big power of one rider, in a world where it looks good.
+                hero = (CharacterKind)System.Enum.Parse(typeof(CharacterKind), _part.Substring(6), true);
+                place = new[] { PlaceKind.Volcano, PlaceKind.Dunes, PlaceKind.Snow, PlaceKind.IceCave, PlaceKind.Jungle, PlaceKind.Town, PlaceKind.Snow, PlaceKind.Jungle }[(int)hero];
+                _game.FixedPlace = place;
+                _game.PlainKit = false;
+            }
             // Every world shows another rider.
             var me = SaveData.Now;
             me.Owned = 255;
-            me.Choose((CharacterKind)((int)place % Characters.Count));
+            me.Choose(power ? hero : (CharacterKind)((int)place % Characters.Count));
             // And one of the special rides: rocket, race and dragon sled, donut, duck and shark, eagle, paper plane and dragon wings.
             int[] looks = { 8, 5, 7, 6, 5, 7, 5, 6, 7 };
             me.SkinsOwned = new[] { ~0, ~0, ~0 };
@@ -48,12 +57,19 @@ namespace Slidventure.Game
             yield return null;
             _game.Coach.Restart();
             Time.captureFramerate = Fps;
-            for (; frame < 10 * Fps && !_sim.Over; frame++)
+            for (; frame < (power ? 4 : 10) * Fps && !_sim.Over; frame++)
             {
+                if (power && frame == 0) _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Coin, S = _sim.S + 0.5f, X = _sim.X, H = _sim.H + 0.75f, HalfWidth = 9f, HalfLength = 0.5f, Coins = BigPowers.Coins });
+                if (power && frame == 14)
+                {
+                    if (!_sim.UseBig()) Log("NOT FULL");
+                    // These two are at their best when there is something in the way.
+                    if (_sim.Smashing) _game.Bot = new Ram();
+                }
                 // Nothing found on the way may hide the danger, which comes close in the second half.
                 _sim.Course.Items.RemoveAll(i => i.Kind == ItemKind.Power || (frame > 120 && i.Kind == ItemKind.Orb));
-                if (frame == 30 && !storm) _sim.Give(place == PlaceKind.IceCave ? PowerKind.Giant : Places.IsAir(place) ? PowerKind.Magnet : PowerKind.DoubleScore);
-                if (!storm && (frame == 150 || frame == 195) && place != PlaceKind.IceCave) PutBump();
+                if (frame == 30 && !storm && !power) _sim.Give(place == PlaceKind.IceCave ? PowerKind.Giant : Places.IsAir(place) ? PowerKind.Magnet : PowerKind.DoubleScore);
+                if (!storm && !power && (frame == 150 || frame == 195) && place != PlaceKind.IceCave) PutBump();
                 yield return null;
                 foreach (var loop in audio.Loops) sounds.AppendLine(string.Format(CultureInfo.InvariantCulture, "L {0} {1} {2:0.000}", frame, loop.clip.name, loop.volume));
                 Hidden(Path.Combine(folder, frame.ToString("0000") + ".jpg"), 1080, 1920);

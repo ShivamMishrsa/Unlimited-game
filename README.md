@@ -158,7 +158,7 @@ In Unity, use the **Slidventure** menu: *Build Android APK* or *Build Windows*. 
 <img src="Docs/Store/feature.png" width="560">
 </p>
 
-The parts `posters`, `film-snow` and `storm-snow` (or another world) of the self-playing test record the material. `python Tools/make_store.py <recordings> <output>` then makes the icon, screenshots and four 12-second videos (needs `pillow`, `numpy` and `imageio-ffmpeg`). The texts are in [Docs/Store](Docs/Store).
+The finished pictures and videos are in [Docs/Store/media](Docs/Store/media). The parts `posters`, `film-snow`, `storm-snow` (or another world) and `power-kai` (or another rider) of the self-playing test record the material. `python Tools/make_store.py <recordings> <output>` then makes the icon, screenshots and five 12-second videos (needs `pillow`, `numpy` and `imageio-ffmpeg`). The texts are in [Docs/Store](Docs/Store).
 
 ## Where things are
 

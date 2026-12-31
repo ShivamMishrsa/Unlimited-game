@@ -28,7 +28,7 @@ Descriptions (up to 90 characters):
 - `Every run starts in a random world. Dodge, jump, trick and beat your best.`
 - `8 riders, 8 power-ups and a new daily challenge. You can play offline.`
 
-Videos: `video-worlds.mp4`, `video-danger.mp4`, `video-rides.mp4`, `video-storms.mp4` (vertical, 12 seconds).
+Videos: `video-worlds.mp4`, `video-danger.mp4`, `video-rides.mp4`, `video-storms.mp4`, `video-powers.mp4` (vertical, about 12 seconds), in [media](media).
 
 ## Decide
 

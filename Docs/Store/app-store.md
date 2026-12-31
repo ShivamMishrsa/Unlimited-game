@@ -7,7 +7,7 @@ For the iPhone version. "Slidventure" is a working name.
 - **Keywords** (up to 100 characters): sled,snow,runner,endless,slide,tube,kite,glider,escape,volcano,jungle,arcade,race,jump,trick
 - **Description:** the full description from [google-play.md](google-play.md).
 - **Category:** Games, Action. **Not** the Kids Category: Apple does not want ads from other companies there.
-- **Screenshots:** `iphone-1.png` to `iphone-8.png`, 1290 × 2796.
+- **Screenshots:** `iphone-1.png` to `iphone-8.png`, 1290 × 2796, in [media](media).
 - **Purchases:** the same product IDs as on Google Play. *Restore purchases* is on the Coins page of the shop.
 
 ## Privacy answers

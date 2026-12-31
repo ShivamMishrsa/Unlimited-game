@@ -51,7 +51,7 @@ Checked against Google's pages in December 2026. The forms change, so read each 
 >
 > The game is free. It has ads and optional purchases.
 
-**Pictures and video:** made by `Tools/make_store.py`, in the `store` folder it prints.
+**Pictures and video:** in the [media](media) folder, made by `Tools/make_store.py`.
 
 | Google asks for | File |
 |---|---|
