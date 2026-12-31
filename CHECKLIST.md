@@ -132,7 +132,7 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [x] Animals, homes, trees and better reflections in all nine worlds; volcano repainted (0.16.0)
 - [x] A song for every world, new surroundings, animal voices (0.16.0)
 - [ ] 0.16.0 tried on a phone: steering, swipes and hits feel right, rocket start is fun, world changes are smooth, songs sound good
-- [ ] Store pictures and videos updated to 0.16.0
+- [x] Store pictures and videos updated to 0.16.0, with a new animals video
 - [x] Saving on the phone
 - [ ] Google Play Games leaderboard and cloud save (needs the Google Play developer account and the final app ID)
 - [ ] Coin prices balanced from real play (first prices are set from simulated runs)

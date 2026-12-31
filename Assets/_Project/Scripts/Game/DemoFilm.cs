@@ -21,7 +21,7 @@ namespace Slidventure.Game
             // To see what slow phones show.
             if (System.Environment.GetEnvironmentVariable("SLIDE_SIMPLE") == "1") Shader.EnableKeyword("_SLIDE_SIMPLE"); else Shader.DisableKeyword("_SLIDE_SIMPLE");
             var place = _game.FixedPlace.Value;
-            bool storm = _part.StartsWith("storm"), power = _part.StartsWith("power-");
+            bool storm = _part.StartsWith("storm"), power = _part.StartsWith("power-"), animals = _part.StartsWith("animals-");
             var hero = CharacterKind.Kai;
             if (power)
             {
@@ -46,18 +46,22 @@ namespace Slidventure.Game
             var audio = FindFirstObjectByType<Audio>();
             audio.Heard = (name, volume, pitch) => sounds.AppendLine(string.Format(CultureInfo.InvariantCulture, "P {0} {1} {2:0.000} {3:0.000}", frame, name, volume, pitch));
 
-            _game.FixedSeed = ShowySeed(place);
+            // "animals-<world>": from the start of a slope where many animals live near the track.
+            string at = System.Environment.GetEnvironmentVariable("SLIDE_AT_" + place.ToString().ToUpperInvariant());      // "seed,metres", found with "scout-<world>"
+            _game.FixedSeed = !animals ? ShowySeed(place) : at != null ? int.Parse(at.Split(',')[0]) : 11;
+            // The danger should come before the first storm hides the view.
+            float from = _part.StartsWith("film") && !Places.IsAir(place) ? 110f : !animals ? FilmFrom : at != null ? int.Parse(at.Split(',')[1]) : 22f;
             _game.Prepare();
             _game.Bot = new Explorer { DoTricks = true };
             _game.StartRun();
             // Quickly to where the ride is fast.
             Time.timeScale = 4f;
-            while (!_sim.Over && (storm ? _sim.Weather.Phase == WeatherPhase.Calm : _sim.S < FilmFrom || (Places.IsAir(place) && !_sim.Gliding))) yield return null;
+            while (!_sim.Over && (storm ? _sim.Weather.Phase == WeatherPhase.Calm : _sim.S < from || (!animals && Places.IsAir(place) && !_sim.Gliding))) yield return null;
             Time.timeScale = 1f;
             yield return null;
             _game.Coach.Restart();
             Time.captureFramerate = Fps;
-            for (; frame < (power ? 4 : 10) * Fps && !_sim.Over; frame++)
+            for (; frame < (power || animals ? 4 : 10) * Fps && !_sim.Over; frame++)
             {
                 if (power && frame == 0) _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Coin, S = _sim.S + 0.5f, X = _sim.X, H = _sim.H + 0.75f, HalfWidth = 9f, HalfLength = 0.5f, Coins = BigPowers.Coins });
                 if (power && frame == 14)
@@ -68,14 +72,55 @@ namespace Slidventure.Game
                 }
                 // Nothing found on the way may hide the danger, which comes close in the second half.
                 _sim.Course.Items.RemoveAll(i => i.Kind == ItemKind.Power || (frame > 120 && i.Kind == ItemKind.Orb));
-                if (frame == 30 && !storm && !power) _sim.Give(place == PlaceKind.IceCave ? PowerKind.Giant : Places.IsAir(place) ? PowerKind.Magnet : PowerKind.DoubleScore);
-                if (!storm && !power && (frame == 150 || frame == 195) && place != PlaceKind.IceCave) PutBump();
+                if (frame == 30 && !storm && !power && !animals) _sim.Give(place == PlaceKind.IceCave ? PowerKind.Giant : Places.IsAir(place) ? PowerKind.Magnet : PowerKind.DoubleScore);
+                if (!storm && !power && !animals && (frame == 150 || frame == 195) && place != PlaceKind.IceCave) PutBump();
                 yield return null;
                 foreach (var loop in audio.Loops) sounds.AppendLine(string.Format(CultureInfo.InvariantCulture, "L {0} {1} {2:0.000}", frame, loop.clip.name, loop.volume));
                 Hidden(Path.Combine(folder, frame.ToString("0000") + ".jpg"), 1080, 1920);
             }
             File.WriteAllText(Path.Combine(folder, "sounds.txt"), sounds.ToString());
             Log($"{frame} pictures, {_sim.S:0} m, end {_sim.End}, hits {_sim.SmallHits}");
+            Application.Quit();
+        }
+
+        /// <summary>Rides down many slopes quickly and tells where the animals look biggest.</summary>
+        IEnumerator Scout()
+        {
+            Quality.Locked = true;
+            var place = _game.FixedPlace.Value;
+            var wild = FindFirstObjectByType<Wildlife>();
+            var cam = Camera.main.transform;
+            float high = Mathf.Tan(Camera.main.fieldOfView * 0.5f * Mathf.Deg2Rad), started = Time.realtimeSinceStartup;
+            var found = new System.Collections.Generic.List<(float Score, string Text)>();
+            for (int seed = 1; seed <= 40 && Time.realtimeSinceStartup - started < 80f; seed++)
+            {
+                _game.FixedSeed = seed;
+                _game.Prepare();
+                _game.Bot = new Explorer();
+                _game.StartRun();
+                Time.timeScale = 6f;
+                float best = 0f, bestS = 0f; string who = "";
+                while (!_sim.Over && _sim.S < 240f && _sim.Span.Place == place)
+                {
+                    yield return null;
+                    if (_sim.S < 40f) continue;
+                    float score = 0f; string names = "";
+                    foreach (Transform t in wild.transform)
+                    {
+                        if (!t.gameObject.activeSelf) continue;
+                        var b = t.GetComponent<Renderer>().bounds;
+                        var p = cam.InverseTransformPoint(b.center);
+                        if (p.z < 3f || Mathf.Abs(p.x) + b.extents.x * 0.6f > p.z * high * 0.5625f || Mathf.Abs(p.y) > p.z * high * 0.8f) continue;
+                        float size = b.extents.magnitude / (p.z * high);
+                        score += Mathf.Min(size, 0.4f);
+                        if (size > 0.04f && !names.Contains(t.name)) names += t.name + " ";
+                    }
+                    if (score > best) { best = score; bestS = _sim.S; who = names; }
+                }
+                found.Add((best, $"{seed},{bestS:0} {best:0.00} {who}"));
+            }
+            found.Sort((a, b) => b.Score.CompareTo(a.Score));
+            for (int i = 0; i < Mathf.Min(5, found.Count); i++) Log($"best {i}: {found[i].Text}(of {found.Count})");
             Application.Quit();
         }
 

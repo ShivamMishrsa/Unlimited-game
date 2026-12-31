@@ -1,6 +1,6 @@
 """Makes the finished store pictures and films from the raw ones of the self-playing game.
 
-Raw pictures:  Slidventure.exe -batchmode -demo posters <shots>   and   -demo film-<world> <shots>   and   -demo storm-<world> <shots>   for all nine worlds,   and   -demo power-<rider> <shots>   for all eight riders
+Raw pictures:  Slidventure.exe -batchmode -demo posters <shots>   and   -demo film-<world> <shots>   and   -demo storm-<world> <shots>   and   -demo animals-<world> <shots>   for all nine worlds,   and   -demo power-<rider> <shots>   for all eight riders
 Finished ones: python make_store.py <shots> <out> [--name "Slidventure"] [--only pictures|films]
 
 Needs: pip install pillow numpy imageio-ffmpeg
@@ -21,24 +21,27 @@ ICON = os.path.join(ROOT, "Docs/Store/icon-1024.png")
 WIDE = "wide-2"
 # Caption, world, picture number, colour behind it.
 SCREENS = [
-    ("Outrun the avalanche!", "snow", 275, (74, 150, 232)),
-    ("Survive the sandstorm!", "storm-dunes", 228, (206, 128, 52)),
+    ("Outrun the avalanche!", "snow", 234, (74, 150, 232)),
+    ("Survive the sandstorm!", "storm-dunes", 104, (206, 128, 52)),
     ("Call the lightning!", "power-bolt", 80, (222, 84, 66)),
-    ("Float on a duck!", "jungle", 92, (40, 140, 96)),
+    ("Say hi to the penguins!", "animals-snow", 50, (52, 128, 214)),
     ("Turn on the hero shield!", "power-kai", 45, (196, 72, 44)),
-    ("Beat the flood storm!", "storm-town", 68, (64, 104, 150)),
-    ("Ride a shark!", "icecave", 80, (52, 92, 190)),
+    ("Float on a duck!", "animals-jungle", 92, (40, 140, 96)),
+    ("Ride a shark!", "icecave", 172, (52, 92, 190)),
     ("Get dragon wings!", "city", 4, (92, 60, 170)),
 ]
 # World ("storm-" before it: its storm; "power-" and a rider: the big power), first picture, how many.
 FILMS = {
-    "worlds": [("snow", 130, 40), ("canyon", 0, 40), ("volcano", 255, 40), ("jungle", 85, 40), ("city", 0, 40), ("storm-dunes", 90, 40), ("town", 40, 40), ("icecave", 205, 40), ("sky", 5, 40)],
-    "danger": [("snow", 215, 75), ("volcano", 215, 75), ("jungle", 215, 75), ("dunes", 215, 75), ("city", 215, 60)],
+    "worlds": [("animals-snow", 32, 40), ("canyon", 0, 40), ("volcano", 85, 40), ("animals-jungle", 74, 40), ("city", 0, 40), ("animals-dunes", 80, 40), ("town", 255, 40), ("icecave", 205, 40), ("animals-sky", 48, 40)],
+    "animals": [("animals-snow", 18, 64), ("animals-dunes", 72, 48), ("animals-jungle", 60, 56), ("animals-volcano", 62, 42), ("animals-canyon", 64, 46), ("animals-sky", 44, 48)],
+    "danger": [("snow", 205, 75), ("dunes", 212, 75), ("volcano", 205, 75), ("jungle", 205, 75), ("city", 215, 60)],
     "rides": [("snow", 60, 120), ("jungle", 80, 120), ("canyon", 0, 60), ("city", 0, 60)],
-    "storms": [("storm-dunes", 75, 75), ("storm-town", 65, 75), ("storm-volcano", 225, 75), ("storm-jungle", 70, 60), ("storm-canyon", 180, 75)],
+    "storms": [("storm-dunes", 75, 75), ("storm-town", 65, 75), ("storm-volcano", 60, 75), ("storm-jungle", 70, 60), ("storm-canyon", 180, 75)],
     "powers": [("power-kai", 8, 48), ("power-bolt", 8, 48), ("power-luna", 10, 54), ("power-max", 10, 45), ("power-coco", 8, 45), ("power-zuri", 8, 45), ("power-yuki", 10, 40), ("power-pip", 65, 55)],
 }
-LINES = {"worlds": "9 worlds. 10 special rides.", "danger": "Something is right behind you!", "rides": "Slide. Float. Fly.", "storms": "Every world has its storm!", "powers": "8 riders. 8 big powers!"}
+LINES = {"worlds": "9 worlds. 10 special rides.", "danger": "Something is right behind you!", "rides": "Slide. Float. Fly.", "storms": "Every world has its storm!", "powers": "8 riders. 8 big powers!", "animals": "Wild animals on the way!"}
+# Each film has one song of the game, from start to end.
+TUNES = {"worlds": "music", "danger": "song-volcano", "rides": "song-jungle", "storms": "song-canyon", "powers": "song-city", "animals": "song-snow"}
 
 
 def text(img, words, centre, size, fill=WHITE, tilt=0, widest=None):
@@ -57,7 +60,7 @@ def text(img, words, centre, size, fill=WHITE, tilt=0, widest=None):
 
 
 def folder(shots, world):
-    return os.path.join(shots, world if world.startswith(("storm-", "power-")) else "film-" + world)
+    return os.path.join(shots, world if world.startswith(("storm-", "power-", "animals-")) else "film-" + world)
 
 
 def frame(shots, world, n):
@@ -110,7 +113,7 @@ def clip(name):
     return _clips[name]
 
 
-def sound(shots, parts):
+def sound(shots, parts, tune):
     total = sum(n for _, _, n in parts)
     step = RATE // FPS
     mix = np.zeros((total + 1) * step, np.float32)
@@ -135,7 +138,7 @@ def sound(shots, parts):
             c = np.resize(clip(name), count * step)
             mix[at * step:(at + count) * step] += c * np.repeat(volume, step)
         at += count
-    mix += np.resize(clip("music"), len(mix)) * 0.5
+    mix += np.resize(clip(tune), len(mix)) * 0.5
     fade = RATE // 2
     mix[-fade:] *= np.linspace(1, 0, fade)
     return np.tanh(mix * 0.75) * 0.89  # Loud moments bend instead of crackling.
@@ -148,7 +151,7 @@ def film(shots, out, title, name):
         wav = os.path.join(tmp, "a.wav")
         with wave.open(wav, "wb") as f:
             f.setnchannels(1); f.setsampwidth(2); f.setframerate(RATE)
-            f.writeframes((sound(shots, parts) * 32767).astype(np.int16).tobytes())
+            f.writeframes((sound(shots, parts, TUNES[title]) * 32767).astype(np.int16).tobytes())
         size = (1080, 1920)
         # The line at the start, and the name at the end.
         start, end = Image.new("RGBA", size, (0, 0, 0, 0)), Image.new("RGBA", size, (0, 0, 0, 0))

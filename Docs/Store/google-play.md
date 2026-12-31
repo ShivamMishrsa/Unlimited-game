@@ -33,6 +33,9 @@ Checked against Google's pages in December 2026. The forms change, so read each 
 > WILD WEATHER
 > Sandstorms, blizzards, floods, eruptions and lightning. Every world has its own storm, and you can see the wind.
 >
+> ANIMALS EVERYWHERE
+> Penguins on their bellies, camels, flamingos, mountain goats and even flying whales. Every world has its own animals and its own song.
+>
 > 8 POWER-UPS
 > Magnet, shield, rocket, double score, giant, ghost, slow motion and freeze. Upgrade the ones you like.
 >
