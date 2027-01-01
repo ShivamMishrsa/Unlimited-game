@@ -133,6 +133,10 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [x] A song for every world, new surroundings, animal voices (0.16.0)
 - [ ] 0.16.0 tried on a phone: steering, swipes and hits feel right, rocket start is fun, world changes are smooth, songs sound good
 - [x] Store pictures and videos updated to 0.16.0, with a new animals video
+- [x] Harder: sudden obstacles and sharp bends, quicker speed-up (0.17.0)
+- [x] Far fewer coins in long runs, higher prices, six new rides (0.17.0)
+- [x] Tube no longer sticks to the edge in side wind (0.17.0)
+- [ ] 0.17.0 tried on a phone: hard but fair? Enough time to react? Alarm sound not annoying?
 - [x] Saving on the phone
 - [ ] Google Play Games leaderboard and cloud save (needs the Google Play developer account and the final app ID)
 - [ ] Coin prices balanced from real play (first prices are set from simulated runs)

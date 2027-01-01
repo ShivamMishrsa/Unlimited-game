@@ -2,7 +2,7 @@
 
 An endless 3D downhill game for Android and iPhone, made in Unity. "Slidventure" is a working name.
 
-**Status:** version 0.16.0. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
+**Status:** version 0.17.0. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
 
 <p>
 <img src="Docs/Screenshots/world-dunes.png" width="180"> <img src="Docs/Screenshots/world-volcano.png" width="180"> <img src="Docs/Screenshots/world-town.png" width="180"> <img src="Docs/Screenshots/world-jungle.png" width="180"> <img src="Docs/Screenshots/world-icecave.png" width="180"> <img src="Docs/Screenshots/world-canyon.png" width="180"> <img src="Docs/Screenshots/world-sky.png" width="180"> <img src="Docs/Screenshots/world-city.png" width="180">
@@ -45,37 +45,43 @@ The sled is quick and sharp. The tube is slippery and bounces off side scrapes. 
 <img src="Docs/Screenshots/shop.png" width="180"> <img src="Docs/Screenshots/missions.png" width="180"> <img src="Docs/Screenshots/daily.png" width="180"> <img src="Docs/Screenshots/coco.png" width="180">
 </p>
 
-Eight riders, each with one small power that always works, and one big power. Fifty coins fill the big one up, and a double-tap uses it. Both are off in the daily challenge.
+Eight riders, each with one small power that always works, and one big power. Thirty coins fill the big one up, and a double-tap uses it. Both are off in the daily challenge.
 
 | Rider | Power | Big power | How to get |
 |---|---|---|---|
 | Kai | Starts with a shield | **Hero shield:** smashes through everything | Free |
 | Luna | Tricks give 20% more points | **Super trick:** flies up and spins for 500 points | 200 tricks and 25,000 coins |
-| Pip | Steers better on ice and water | **Ice dash:** a fast slide through everything, even over gaps | 50,000 m on the tube and 50,000 coins |
-| Max | Power-ups last 20% longer | **Power party:** magnet, shield and double score together | 500 power-ups and 90,000 coins |
-| Zuri | Finds more gems and shortcuts | **Gold rush:** every coin counts three times | 1,000 gems and 150,000 coins |
-| Bolt | Always pulls in close coins | **Lightning:** pulls in all coins from far ahead | 50,000 points in one run and 250,000 coins |
+| Pip | Steers better on ice and water | **Ice dash:** a fast slide through everything, even over gaps | 50,000 m on the tube and 75,000 coins |
+| Max | Power-ups last 20% longer | **Power party:** magnet, shield and double score together | 500 power-ups and 130,000 coins |
+| Zuri | Finds more gems and shortcuts | **Gold rush:** every coin counts three times | 1,000 gems and 220,000 coins |
+| Bolt | Always pulls in close coins | **Lightning:** pulls in all coins from far ahead | 50,000 points in one run and 350,000 coins |
 | Yuki | Danger starts further behind | **Deep freeze:** the danger and everything that moves stand still | Ride 75,000 m in the snow |
 | Coco | Falls slowly after jumps | **Leaf glider:** floats over everything | Do 3,000 tricks |
 
-Ten special rides have their own shape and a very small bonus while they are ridden:
+Sixteen special rides have their own shape and a very small bonus while they are ridden:
 
 | Ride | Bonus | Coins |
 |---|---|---|
-| Race Sled | 5% more points | 10,000 |
-| Snow Scooter | Tricks give 15% more points | 25,000 |
-| Dragon Sled | 5% more coins | 45,000 |
-| Rocket Sled | 10% more coins | 80,000 |
-| Duck | 5% more points | 8,000 |
-| Donut | 5% more coins | 20,000 |
-| Shark | 10% more coins | 50,000 |
-| Eagle Wings | 5% more points | 15,000 |
-| Paper Plane | 5% more coins | 35,000 |
-| Dragon Wings | 10% more coins and points | 100,000 |
+| Race Sled | 5% more points | 15,000 |
+| Snow Scooter | Tricks give 15% more points | 40,000 |
+| Dragon Sled | 5% more coins | 70,000 |
+| Rocket Sled | 10% more coins | 120,000 |
+| Banana Sled | Tricks give 25% more points | 160,000 |
+| Royal Sleigh | 10% more coins and points | 250,000 |
+| Duck | 5% more points | 12,000 |
+| Donut | 5% more coins | 35,000 |
+| Shark | 10% more coins | 80,000 |
+| Turtle | 10% more points | 120,000 |
+| Unicorn | 10% more coins and points | 200,000 |
+| Eagle Wings | 5% more points | 25,000 |
+| Paper Plane | 5% more coins | 55,000 |
+| Dragon Wings | 10% more coins and points | 130,000 |
+| Butterfly | 25% more for tricks, 5% more points | 180,000 |
+| Phoenix | 10% more of everything | 300,000 |
 
 <img src="Docs/Screenshots/ride-dragon.png" width="180"> <img src="Docs/Screenshots/ride-shark.png" width="180"> <img src="Docs/Screenshots/ride-wings.png" width="180">
 
-- **Shop:** riders, ten special rides, four colours for each ride (3,000 to 15,000 coins), and five upgrades for each power-up (800 to 20,000 coins).
+- **Shop:** riders, sixteen special rides, three colours for each ride (5,000 to 25,000 coins), and five upgrades for each power-up (1,500 to 35,000 coins).
 - **Missions:** three at a time. Finishing all three raises all points by 0.1, up to x3.
 - **World stamps:** ride 300 m in a world for its stamp. All nine give the Rainbow rides.
 - **Daily gift:** seven gifts in a row. A missed day does not reset it.
@@ -85,6 +91,12 @@ Ten special rides have their own shape and a very small bonus while they are rid
 The first time a ride needs a gesture, the game slows down and shows a picture of it.
 
 Small bumps and side scrapes bring the danger closer. Hitting something big, falling into a gap or being caught ends the run. Orange orbs and clean riding push the danger back.
+
+### Sudden obstacles and sharp bends
+
+After 260 m some obstacles are not seen until the last moment: barrels roll in from the side, rocks fall, bars drop, and in the air walls and pillars rise. There are 1.5 seconds to react at first and 1 second later (a little more on the tube and the kite). An alarm sounds, and red rings show where things will land. Before each one the slope is empty, and there is always a way past.
+
+Every 300 m or so there is a sharp bend with arrow boards. It pushes the rider to the outside, and often something sudden waits behind it.
 
 ### Storms
 
@@ -119,7 +131,7 @@ Wind only pushes gently and drops near tunnels and roofs. Strikes always show a 
 | Slow Motion | The slope slows down, your steering does not |
 | Freeze | Stops the danger |
 
-Gems are worth 5 coins each.
+Gems are worth 3 coins each. Lines of coins get rarer the longer the ride, so a long run is for the score and not for getting rich.
 
 ## Money and privacy
 
