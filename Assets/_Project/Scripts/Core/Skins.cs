@@ -19,29 +19,35 @@ namespace Slidventure.Core
 
         static readonly Skin[] Colour =
         {
-            new Skin { Name = "Classic" }, new Skin { Name = "Ocean", Price = 3000 }, new Skin { Name = "Candy", Price = 8000 }, new Skin { Name = "Night", Price = 15000 }, new Skin { Name = "Rainbow" },
+            new Skin { Name = "Classic" }, new Skin { Name = "Ocean", Price = 5000 }, new Skin { Name = "Candy", Price = 12000 }, new Skin { Name = "Night", Price = 25000 }, new Skin { Name = "Rainbow" },
         };
 
         static readonly Skin[][] Special =
         {
             new[]
             {
-                new Skin { Name = "Race Sled", Price = 10000, Score = 0.05f, About = "5% more points" },
-                new Skin { Name = "Snow Scooter", Price = 25000, Tricks = 0.15f, About = "Tricks give 15% more points" },
-                new Skin { Name = "Dragon Sled", Price = 45000, Coins = 0.05f, About = "5% more coins" },
-                new Skin { Name = "Rocket Sled", Price = 80000, Coins = 0.1f, About = "10% more coins" },
+                new Skin { Name = "Race Sled", Price = 15000, Score = 0.05f, About = "5% more points" },
+                new Skin { Name = "Snow Scooter", Price = 40000, Tricks = 0.15f, About = "Tricks give 15% more points" },
+                new Skin { Name = "Dragon Sled", Price = 70000, Coins = 0.05f, About = "5% more coins" },
+                new Skin { Name = "Rocket Sled", Price = 120000, Coins = 0.1f, About = "10% more coins" },
+                new Skin { Name = "Banana Sled", Price = 160000, Tricks = 0.25f, About = "Tricks give 25% more points" },
+                new Skin { Name = "Royal Sleigh", Price = 250000, Coins = 0.1f, Score = 0.1f, About = "10% more coins and points" },
             },
             new[]
             {
-                new Skin { Name = "Duck", Price = 8000, Score = 0.05f, About = "5% more points" },
-                new Skin { Name = "Donut", Price = 20000, Coins = 0.05f, About = "5% more coins" },
-                new Skin { Name = "Shark", Price = 50000, Coins = 0.1f, About = "10% more coins" },
+                new Skin { Name = "Duck", Price = 12000, Score = 0.05f, About = "5% more points" },
+                new Skin { Name = "Donut", Price = 35000, Coins = 0.05f, About = "5% more coins" },
+                new Skin { Name = "Shark", Price = 80000, Coins = 0.1f, About = "10% more coins" },
+                new Skin { Name = "Turtle", Price = 120000, Score = 0.1f, About = "10% more points" },
+                new Skin { Name = "Unicorn", Price = 200000, Coins = 0.1f, Score = 0.1f, About = "10% more coins and points" },
             },
             new[]
             {
-                new Skin { Name = "Eagle Wings", Price = 15000, Score = 0.05f, About = "5% more points" },
-                new Skin { Name = "Paper Plane", Price = 35000, Coins = 0.05f, About = "5% more coins" },
-                new Skin { Name = "Dragon Wings", Price = 100000, Coins = 0.1f, Score = 0.1f, About = "10% more coins and points" },
+                new Skin { Name = "Eagle Wings", Price = 25000, Score = 0.05f, About = "5% more points" },
+                new Skin { Name = "Paper Plane", Price = 55000, Coins = 0.05f, About = "5% more coins" },
+                new Skin { Name = "Dragon Wings", Price = 130000, Coins = 0.1f, Score = 0.1f, About = "10% more coins and points" },
+                new Skin { Name = "Butterfly", Price = 180000, Tricks = 0.25f, Score = 0.05f, About = "25% more for tricks, 5% more points" },
+                new Skin { Name = "Phoenix", Price = 300000, Coins = 0.1f, Score = 0.1f, Tricks = 0.1f, About = "10% more of everything" },
             },
         };
 

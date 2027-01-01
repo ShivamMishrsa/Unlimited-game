@@ -20,15 +20,15 @@ namespace Slidventure.Core
         public const int Count = 8;
 
         // In the order of CharacterKind. Prices are a first guess from simulated runs: a player who rides
-        // half an hour a day earns about 3,500 coins.
+        // half an hour a day earns about 2,400 coins. Luna stays cheap on purpose: the first new rider should not be far away.
         static readonly Character[] All =
         {
             new Character { Name = "Kai", Power = "Starts with a shield" },
             new Character { Name = "Luna", Price = 25000, Goal = "Do {0} tricks", Target = 200, Power = "Tricks give 20% more points" },
-            new Character { Name = "Max", Price = 90000, Goal = "Pick up {0} power-ups", Target = 500, Power = "Power-ups last 20% longer" },
-            new Character { Name = "Zuri", Price = 150000, Goal = "Collect {0} gems", Target = 1000, Power = "Finds more gems and shortcuts" },
-            new Character { Name = "Pip", Price = 50000, Goal = "Ride {0} m on the tube", Target = 50000, Power = "Steers better on ice and water" },
-            new Character { Name = "Bolt", Price = 250000, Goal = "Score {0} in one run", Target = 50000, Power = "Always pulls in close coins" },
+            new Character { Name = "Max", Price = 130000, Goal = "Pick up {0} power-ups", Target = 500, Power = "Power-ups last 20% longer" },
+            new Character { Name = "Zuri", Price = 220000, Goal = "Collect {0} gems", Target = 1000, Power = "Finds more gems and shortcuts" },
+            new Character { Name = "Pip", Price = 75000, Goal = "Ride {0} m on the tube", Target = 50000, Power = "Steers better on ice and water" },
+            new Character { Name = "Bolt", Price = 350000, Goal = "Score {0} in one run", Target = 50000, Power = "Always pulls in close coins" },
             new Character { Name = "Yuki", Goal = "Ride {0} m in the snow", Target = 75000, Power = "Danger starts further behind" },
             new Character { Name = "Coco", Goal = "Do {0} tricks", Target = 3000, Power = "Falls slowly after jumps" },
         };

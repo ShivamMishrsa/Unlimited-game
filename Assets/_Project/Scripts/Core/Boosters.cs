@@ -12,9 +12,9 @@ namespace Slidventure.Core
         public const float LaunchMetres = 300f;       // how far the rocket launcher carries
         public const float LaunchFast = 2.3f;         // times the normal speed
         public const float MagnetSeconds = 30f, ScoreSeconds = 45f;
-        public const float SkyCoinsFrom = 28f, SkyCoinsTo = 222f, SkyCoinsEvery = 5.5f;
+        public const float SkyCoinsFrom = 28f, SkyCoinsTo = 222f, SkyCoinsEvery = 9f;
 
-        static readonly int[] Prices = { 500, 300, 400 };
+        static readonly int[] Prices = { 900, 600, 800 };
         public static readonly string[] Names = { "Rocket", "Magnet", "x2 score" };
 
         public static int PriceOf(BoosterKind kind) => Prices[(int)kind];

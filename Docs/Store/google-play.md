@@ -47,7 +47,7 @@ Checked against Google's pages in December 2026. The forms change, so read each 
 > • A daily gift. Miss a day and you lose nothing
 > • A daily challenge with the same slope for everyone
 > • World stamps and new colours for your rides
-> • Ten special rides: a dragon sled, a shark tube, a paper plane and more
+> • Sixteen special rides: a dragon sled, a unicorn tube, a phoenix and more
 >
 > EASY TO START
 > Drag to steer, swipe up to jump, swipe down to duck, tap in the air for a trick. The game shows you how, once, and then lets you ride. You can also play without internet.

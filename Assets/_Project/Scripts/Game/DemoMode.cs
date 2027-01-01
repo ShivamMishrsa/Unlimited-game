@@ -70,6 +70,7 @@ namespace Slidventure.Game
             if (_part.StartsWith("special")) { StartCoroutine(Special()); return; }
             if (_part.StartsWith("look")) { StartCoroutine(Look()); return; }
             if (_part.StartsWith("wild")) { StartCoroutine(Wild()); return; }
+            if (_part.StartsWith("sudden")) { StartCoroutine(SuddenOnes()); return; }
             if (_part == "zoo") { StartCoroutine(ZooTour()); return; }
             if (_part == "change") { StartCoroutine(Changes()); return; }
             if (_part.StartsWith("weather")) { StartCoroutine(Storms()); return; }
@@ -198,6 +199,52 @@ namespace Slidventure.Game
                 yield return null;
             }
             Log(taken + " pictures:" + seen);
+            Application.Quit();
+        }
+
+        /// <summary>A sharp bend, and sudden things on their way and in place. Also checks that none is drawn too early.</summary>
+        IEnumerator SuddenOnes()
+        {
+            Quality.Locked = true;
+            var place = _game.FixedPlace.Value;
+            var course = new CourseGenerator();
+            int best = 0;
+            for (int seed = 1; seed < 400; seed++)
+            {
+                course.Reset(seed, place);
+                course.ExtendTo(900f);
+                var kinds = new HashSet<RowKind>();
+                int n = 0;
+                foreach (var row in course.Rows) if (row.WakeS > 0f && course.SpanAt(row.S).Place == place && (!Places.IsAir(place) || course.SpanAt(row.S).Ride == RideKind.Kite)) { n++; kinds.Add(row.Kind); }
+                if (n + kinds.Count * 3 > best) { best = n + kinds.Count * 3; _game.FixedSeed = seed; }
+            }
+            _game.Prepare();
+            _game.Bot = new AutoRider();
+            _game.StartRun();
+            int taken = 0, woken = 0, bends = 0, early = 0;
+            string seen = "";
+            bool turn = false;
+            var had = new HashSet<RowKind>();
+            var items = FindFirstObjectByType<ItemsView>();
+            _sim.Course.ExtendTo(300f);
+            while (!_sim.Over && _sim.S < 900f && (_sim.Span.Place == place || _sim.S < 30f) && taken < 4)
+            {
+                Time.timeScale = _sim.S < 200f ? 4f : 1f;
+                int b = Bends.IndexAt(_game.FixedSeed.Value, _sim.S + 14f);
+                if (!turn && b >= 0 && _sim.S < Bends.StartOf(_game.FixedSeed.Value, b) + 4f) { turn = true; bends++; yield return Shot($"80-{place}-{taken++}"); }
+                foreach (var row in _sim.Course.Rows)
+                {
+                    if (row.WakeS <= 0f || row.S < _sim.S) continue;
+                    if (_sim.S < row.WakeS) { foreach (var it in _sim.Course.Items) if (it.WakeS == row.WakeS && items.Shows(it)) early++; break; }
+                    if (_sim.Course.SpanAt(row.S).Place != place || had.Contains(row.Kind) || _sim.S < row.WakeS + _sim.Speed * 0.25f || _sim.S > row.WakeS + _sim.Speed * 0.5f) break;
+                    had.Add(row.Kind); woken++; seen += " " + row.Kind + "@" + (int)row.S;
+                    yield return Shot($"80-{place}-{taken++}");
+                    if (woken == 1 && taken < 4) { while (_sim.S < row.WakeS + _sim.Speed * 0.75f && !_sim.Over) yield return null; yield return Shot($"80-{place}-{taken++}"); }
+                    break;
+                }
+                yield return null;
+            }
+            Log($"sudden:{seen}; bends {bends}, drawn too early {early}, over {_sim.Over}");
             Application.Quit();
         }
 
@@ -413,7 +460,7 @@ namespace Slidventure.Game
             UseTouch();
             var me = SaveData.Now;
             _game.PlainKit = false;
-            me.Coins = 650;
+            me.Coins = 950;
             yield return new WaitForSeconds(0.6f);
             _game.GoHomeForTest();
             Log($"first ride has a rocket ready: {me.BoosterReady(BoosterKind.Rocket)}");
@@ -919,7 +966,7 @@ namespace Slidventure.Game
             UseTouch();
             var me = SaveData.Now;
             var beside = new Vector2(0.5f, 0.75f);
-            me.Coins = 26100; me.Tricks = 200;
+            me.Coins = 26800; me.Tricks = 200;
             yield return new WaitForSeconds(0.6f);
             yield return TapOn("Shop");
             yield return Shot("62-shop-riders");
@@ -930,11 +977,11 @@ namespace Slidventure.Game
             yield return new WaitForSeconds(0.5f);
             yield return Shot("62-shop-luna");
             yield return TapOn("Choose");
-            Log($"buying Luna: {me.Who == CharacterKind.Luna && me.Coins == 1100} ({me.Coins} coins left)");
+            Log($"buying Luna: {me.Who == CharacterKind.Luna && me.Coins == 1800} ({me.Coins} coins left)");
             yield return TapOn("right");
             yield return new WaitForSeconds(0.5f);
             yield return Shot("62-shop-max");
-            Log($"Max is locked until his goal is reached: {!me.Buy(CharacterKind.Max) && me.Coins == 1100}");
+            Log($"Max is locked until his goal is reached: {!me.Buy(CharacterKind.Max) && me.Coins == 1800}");
             yield return TapOn("Powers");
             yield return TapOn("Up Magnet");
             yield return TapOn("Up Rocket");
@@ -1234,7 +1281,7 @@ namespace Slidventure.Game
             UseTouch();
             if (_part == "save1")
             {
-                me.Coins += 80000;
+                me.Coins += 235000;
                 me.Tricks = 200;
                 yield return TapOn("Shop");
                 yield return TapOn("right");

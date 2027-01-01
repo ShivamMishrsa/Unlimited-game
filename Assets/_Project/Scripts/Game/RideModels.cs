@@ -21,14 +21,14 @@ namespace Slidventure.Game
         {
             switch (ride)
             {
-                case RideKind.Sled: return number == 0 ? RaceSled() : number == 1 ? SnowScooter() : number == 2 ? DragonSled() : RocketSled();
-                case RideKind.Tube: return number == 0 ? Duck() : number == 1 ? Donut() : Shark();
-                default: return number == 0 ? EagleWings() : number == 1 ? PaperPlane() : DragonWings();
+                case RideKind.Sled: return number == 0 ? RaceSled() : number == 1 ? SnowScooter() : number == 2 ? DragonSled() : number == 3 ? RocketSled() : number == 4 ? BananaSled() : RoyalSleigh();
+                case RideKind.Tube: return number == 0 ? Duck() : number == 1 ? Donut() : number == 2 ? Shark() : number == 3 ? Turtle() : Unicorn();
+                default: return number == 0 ? EagleWings() : number == 1 ? PaperPlane() : number == 2 ? DragonWings() : number == 3 ? Butterfly() : Phoenix();
             }
         }
 
         /// <summary>Tubes with a face must not spin.</summary>
-        public static bool HasFace(int tube) => tube == Skins.Colours || tube == Skins.Colours + 2;
+        public static bool HasFace(int tube) => tube >= Skins.Colours && tube != Skins.Colours + 1;
 
         static void Eye(LowPolyMesh m, Vector3 at, float size)
         {
@@ -151,6 +151,62 @@ namespace Slidventure.Game
             return m;
         }
 
+        static LowPolyMesh BananaSled()
+        {
+            var m = New;
+            Color32 yellow = C(0xFFD52E), deep = C(0xE9B114), tip = C(0x6B4A1E), inside = C(0xFFF4C4);
+            m.Tube(yellow, 14, new Vector2(1f, 0.46f), V(0, 0.44f, -1.05f, 0.08f), V(0, 0.27f, -0.78f, 0.24f), V(0, 0.19f, -0.2f, 0.37f), V(0, 0.2f, 0.4f, 0.34f), V(0, 0.34f, 0.88f, 0.2f), V(0, 0.58f, 1.14f, 0.09f));
+            m.Tube(tip, 10, Same, V(0, 0.56f, 1.12f, 0.085f), V(0, 0.72f, 1.2f, 0.06f), V(0, 0.8f, 1.21f, 0.065f));
+            m.Tube(tip, 8, Same, V(0, 0.43f, -1.04f, 0.07f), V(0, 0.5f, -1.13f, 0.03f));
+            // The soft inside where the rider kneels, and the peel that hangs over the sides.
+            m.Tube(inside, 12, new Vector2(1f, 0.4f), V(0, 0.31f, -0.72f, 0.14f), V(0, 0.295f, -0.2f, 0.25f), V(0, 0.295f, 0.34f, 0.22f), V(0, 0.35f, 0.62f, 0.1f));
+            for (int k = -1; k <= 1; k += 2)
+            {
+                m.Tube(deep, 8, Same, V(0.16f * k, 0.33f, -0.86f, 0.02f), V(0.31f * k, 0.25f, -0.2f, 0.024f), V(0.29f * k, 0.26f, 0.4f, 0.024f), V(0.15f * k, 0.42f, 0.9f, 0.018f));
+                for (int i = 0; i < 2; i++)
+                {
+                    float z = -0.42f + i * 0.6f;
+                    m.Tube(i == 0 ? yellow : deep, 8, new Vector2(1f, 0.35f), V(0.28f * k, 0.3f, z, 0.11f), V(0.5f * k, 0.31f, z - 0.08f, 0.1f), V(0.64f * k, 0.16f, z - 0.14f, 0.045f));
+                    m.Tube(tip, 6, Same, V(0.26f * k, 0.04f, z, 0.026f), V(0.22f * k, 0.17f, z, 0.03f));
+                }
+                m.Tube(tip, 8, new Vector2(0.7f, 1f), V(0.26f * k, 0.035f, -0.75f, 0.034f), V(0.26f * k, 0.03f, 0.35f, 0.036f), V(0.26f * k, 0.1f, 0.7f, 0.034f), V(0.25f * k, 0.24f, 0.84f, 0.022f));
+                m.Tube(tip, 6, Same, V(0.2f * k, 0.3f, 0.6f, 0.024f), V(0.24f * k, 0.46f, 0.72f, 0.024f));
+            }
+            m.Tube(C(0x8A5A22), 6, Same, V(0.06f, 0.315f, 0.14f, 0.02f), V(0.1f, 0.315f, 0.24f, 0.012f));
+            Bow(m, tip);
+            return m;
+        }
+
+        static LowPolyMesh RoyalSleigh()
+        {
+            var m = New;
+            Color32 red = C(0xB0122B), deep = C(0x7A0A1E), gold = C(0xFFC53A), cushion = C(0x6A2BA8), fur = C(0xFBF8F2);
+            m.Tube(red, 14, new Vector2(1f, 0.5f), V(0, 0.28f, -0.8f, 0.28f), V(0, 0.22f, -0.35f, 0.37f), V(0, 0.21f, 0.3f, 0.35f), V(0, 0.28f, 0.72f, 0.26f), V(0, 0.5f, 0.98f, 0.18f), V(0, 0.72f, 1.02f, 0.1f));
+            m.Tube(cushion, 12, new Vector2(1f, 0.36f), V(0, 0.33f, -0.62f, 0.2f), V(0, 0.335f, -0.1f, 0.25f), V(0, 0.33f, 0.36f, 0.2f));
+            // The back rest with white fur, and a crown on the nose.
+            m.Place(new Vector3(0, 0.52f, -0.82f), new Vector3(-16f, 0, 0)).Box(Vector3.zero, new Vector3(0.66f, 0.44f, 0.09f), deep, 0.86f).Place(Vector3.zero);
+            m.Tube(fur, 10, Same, V(-0.32f, 0.5f, -0.84f, 0.05f), V(-0.27f, 0.73f, -0.9f, 0.055f), V(0, 0.8f, -0.92f, 0.06f), V(0.27f, 0.73f, -0.9f, 0.055f), V(0.32f, 0.5f, -0.84f, 0.05f));
+            m.Cone(new Vector3(0, 0.78f, 1.0f), 0.13f, 0.15f, 0.1f, 12, gold);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = i / 6f * Mathf.PI * 2f;
+                var at = new Vector3(Mathf.Cos(a) * 0.14f, 0.87f, 1.0f + Mathf.Sin(a) * 0.14f);
+                m.Cone(at, 0.045f, 0f, 0.12f, 5, gold);
+                m.Ball(at + Vector3.up * 0.13f, Vector3.one * 0.022f, 1, i % 2 == 0 ? C(0xFF3B5C, 40) : C(0x4FD0FF, 40));
+            }
+            for (int k = -1; k <= 1; k += 2)
+            {
+                m.Tube(gold, 8, Same, V(0.27f * k, 0.42f, -0.8f, 0.03f), V(0.36f * k, 0.33f, -0.3f, 0.032f), V(0.34f * k, 0.32f, 0.3f, 0.032f), V(0.24f * k, 0.42f, 0.74f, 0.03f), V(0.12f * k, 0.66f, 1.0f, 0.024f));
+                // Golden runners that curl up in front.
+                m.Tube(gold, 8, new Vector2(0.8f, 1f), V(0.32f * k, 0.14f, -0.95f, 0.02f), V(0.32f * k, 0.035f, -0.75f, 0.036f), V(0.32f * k, 0.03f, 0.5f, 0.038f), V(0.32f * k, 0.08f, 0.9f, 0.036f), V(0.32f * k, 0.3f, 1.14f, 0.034f), V(0.32f * k, 0.52f, 1.08f, 0.03f), V(0.32f * k, 0.53f, 0.94f, 0.026f), V(0.32f * k, 0.43f, 0.94f, 0.02f));
+                for (int i = 0; i < 3; i++) m.Tube(gold, 6, Same, V(0.32f * k, 0.04f, -0.55f + i * 0.5f, 0.024f), V(0.28f * k, 0.2f, -0.55f + i * 0.5f, 0.03f));
+                for (int i = 0; i < 4; i++) m.Ball(new Vector3((i == 0 || i == 3 ? 0.335f : 0.365f) * k, 0.235f, -0.5f + i * 0.28f), new Vector3(0.025f, 0.04f, 0.04f), 1, i % 2 == 0 ? C(0x4FD0FF, 50) : C(0x62E58A, 50));
+                m.Tube(gold, 6, Same, V(0.2f * k, 0.34f, 0.62f, 0.024f), V(0.24f * k, 0.46f, 0.72f, 0.024f));
+            }
+            Bow(m, gold);
+            return m;
+        }
+
         // ---- Tubes ----
 
         static LowPolyMesh Float(Color32 color, Color32 low)
@@ -230,6 +286,57 @@ namespace Slidventure.Game
             return m;
         }
 
+        static LowPolyMesh Turtle()
+        {
+            Color32 shell = C(0x3E8E48), deep = C(0x2A6A36), skin = C(0x9CCB4A), belly = C(0xF0DC9A);
+            var m = Float(shell, belly);
+            // Plates all around the shell.
+            for (int i = 0; i < 12; i++)
+            {
+                float a = (i + 0.5f) / 12f * Mathf.PI * 2f;
+                m.Place(new Vector3(Mathf.Cos(a) * 0.6f, 0.435f, Mathf.Sin(a) * 0.6f), new Vector3(0, -a * Mathf.Rad2Deg, 0));
+                m.Ball(Vector3.zero, new Vector3(0.15f, 0.07f, 0.125f), 2, i % 2 == 0 ? deep : C(0x5CAE52));
+            }
+            m.Place(Vector3.zero);
+            m.Tube(skin, 12, Same, V(0, 0.28f, 0.68f, 0.14f), V(0, 0.38f, 0.9f, 0.13f), V(0, 0.52f, 1.02f, 0.13f));
+            m.Ball(new Vector3(0, 0.62f, 1.08f), new Vector3(0.19f, 0.17f, 0.2f), 3, skin);
+            m.Tube(C(0x5C7A26), 6, Same, V(-0.08f, 0.555f, 1.25f, 0.012f), V(0, 0.54f, 1.275f, 0.012f), V(0.08f, 0.555f, 1.25f, 0.012f));
+            m.Tube(skin, 8, Same, V(0, 0.24f, -0.74f, 0.09f), V(0, 0.2f, -0.98f, 0.03f));
+            for (int k = -1; k <= 1; k += 2)
+            {
+                Eye(m, new Vector3(0.11f * k, 0.69f, 1.2f), 0.05f);
+                m.Tube(skin, 10, new Vector2(1f, 0.28f), V(0.62f * k, 0.2f, 0.48f, 0.15f), V(0.9f * k, 0.15f, 0.5f, 0.15f), V(1.14f * k, 0.1f, 0.3f, 0.06f));
+                m.Tube(skin, 10, new Vector2(1f, 0.28f), V(0.56f * k, 0.18f, -0.52f, 0.13f), V(0.78f * k, 0.13f, -0.72f, 0.11f), V(0.88f * k, 0.1f, -0.9f, 0.04f));
+            }
+            return m;
+        }
+
+        static LowPolyMesh Unicorn()
+        {
+            Color32 white = C(0xFDFBFF), pink = C(0xFFB3D9), gold = C(0xFFCB3D);
+            Color32[] hair = { C(0xFF6FA8), C(0xFFA24D), C(0xFFE04F), C(0x6FDD8B), C(0x5FB8FF), C(0xA77BFF) };
+            var m = Float(white, pink);
+            m.Tube(white, 14, Same, V(0, 0.32f, 0.62f, 0.2f), V(0, 0.58f, 0.78f, 0.16f), V(0, 0.82f, 0.84f, 0.15f));
+            m.Ball(new Vector3(0, 0.95f, 0.9f), new Vector3(0.18f, 0.18f, 0.2f), 3, white);
+            m.Ball(new Vector3(0, 0.88f, 1.11f), new Vector3(0.125f, 0.115f, 0.16f), 3, pink);
+            m.Place(new Vector3(0, 1.1f, 0.98f), new Vector3(24f, 0, 0)).Cone(Vector3.zero, 0.055f, 0f, 0.36f, 8, gold).Place(Vector3.zero);
+            // The mane runs down the neck in all colours, and so does the tail.
+            for (int i = 0; i < 6; i++) m.Ball(new Vector3(0.03f * Mathf.Sin(i * 2f), 1.1f - i * 0.125f, 0.76f - i * 0.045f + (i == 0 ? 0.06f : 0f)), new Vector3(0.085f, 0.1f, 0.1f), 2, hair[i]);
+            for (int i = 0; i < 6; i++)
+            {
+                float x = (i - 2.5f) * 0.05f;
+                m.Tube(hair[i], 6, Same, V(x * 0.5f, 0.36f, -0.74f, 0.045f), V(x, 0.5f, -0.96f, 0.05f), V(x * 1.5f, 0.38f, -1.16f, 0.04f), V(x * 1.9f, 0.2f, -1.24f, 0.012f));
+            }
+            for (int k = -1; k <= 1; k += 2)
+            {
+                Eye(m, new Vector3(0.125f * k, 0.99f, 1.03f), 0.045f);
+                m.Ball(new Vector3(0.045f * k, 0.9f, 1.265f), Vector3.one * 0.014f, 1, C(0xD0609A));
+                m.Tube(white, 8, new Vector2(0.6f, 1f), V(0.12f * k, 1.08f, 0.86f, 0.05f), V(0.15f * k, 1.22f, 0.84f, 0.01f));
+                for (int i = 0; i < 3; i++) m.Ball(new Vector3(0.795f * k, 0.28f, 0.3f - i * 0.3f), new Vector3(0.03f, 0.055f, 0.055f), 2, hair[(i * 2 + (k > 0 ? 1 : 0)) % 6]);
+            }
+            return m;
+        }
+
         // ---- Kites ----
 
         /// <summary>The bar to hold on to, and what carries it.</summary>
@@ -299,6 +406,83 @@ namespace Slidventure.Game
                 m.Tube(red, 6, Same, V(nose.x, nose.y, nose.z, 0.016f), V(tip.x, tip.y, tip.z, 0.02f));
             }
             Frame(m, nose, keelBack);
+            return m;
+        }
+
+        static LowPolyMesh Butterfly()
+        {
+            var m = New;
+            Color32 dark = C(0x1E1B3A), blue = C(0x2F7BFF), sky = C(0x6FD0FF), violet = C(0x8A4DFF), spot = C(0xFFE36B);
+            Vector3 nose = new Vector3(0, 2.14f, 0.6f), tail = new Vector3(0, 2.1f, -0.7f);
+            m.Tube(dark, 10, Same, V(0, 2.08f, -0.8f, 0.04f), V(0, 2.12f, -0.4f, 0.09f), V(0, 2.16f, 0.1f, 0.11f), V(0, 2.18f, 0.42f, 0.1f));
+            m.Ball(new Vector3(0, 2.2f, 0.58f), Vector3.one * 0.115f, 2, dark);
+            for (int k = -1; k <= 1; k += 2)
+            {
+                m.Tube(dark, 6, Same, V(0.04f * k, 2.28f, 0.62f, 0.014f), V(0.14f * k, 2.46f, 0.82f, 0.012f), V(0.26f * k, 2.5f, 0.94f, 0.026f));
+                // One big wing in front and one small behind, each with a dark edge and round spots.
+                for (int w = 0; w < 2; w++)
+                {
+                    Vector3 root = new Vector3(0.07f * k, 2.2f, w == 0 ? 0.25f : -0.15f);
+                    const int n = 9;
+                    Vector3 Edge(int i, float size)
+                    {
+                        float a = w == 0 ? Mathf.Lerp(58f, -14f, i / (float)n) : Mathf.Lerp(-8f, -76f, i / (float)n);
+                        float far = (w == 0 ? 1.28f + 0.42f * Mathf.Sin(i / (float)n * 2.4f + 0.35f) : 1.02f + 0.16f * Mathf.Sin(i * 1.05f)) * size;
+                        return root + new Vector3(Mathf.Cos(a * Mathf.Deg2Rad) * far * k, 0.24f * far * Mathf.Cos(a * Mathf.Deg2Rad), Mathf.Sin(a * Mathf.Deg2Rad) * far);
+                    }
+                    for (int i = 0; i < n; i++)
+                    {
+                        Vector3 p = Edge(i, 0.45f), q = Edge(i + 1, 0.45f), pm = Edge(i, 0.86f), qm = Edge(i + 1, 0.86f), pe = Edge(i, 1f), qe = Edge(i + 1, 1f);
+                        m.Sheet(root, p, q, w == 0 ? sky : violet);
+                        m.Sheet(p, pm, qm, w == 0 ? blue : C(0xB07BFF)); m.Sheet(p, qm, q, w == 0 ? blue : C(0xB07BFF));
+                        m.Sheet(pm, pe, qe, dark); m.Sheet(pm, qe, qm, dark);
+                        if (i % 3 == 1) m.Ball(Vector3.Lerp(p, pm, 0.72f), new Vector3(0.09f, 0.022f, 0.09f), 2, spot);
+                    }
+                    Vector3 first = Edge(0, 1f);
+                    m.Tube(dark, 6, Same, V(root.x, root.y, root.z, 0.035f), V(first.x, first.y, first.z, 0.016f));
+                }
+            }
+            Frame(m, nose, tail);
+            return m;
+        }
+
+        static LowPolyMesh Phoenix()
+        {
+            var m = New;
+            Color32 red = C(0xE8321E), orange = C(0xFF7A1A), yellow = C(0xFFC42E), hot = C(0xFFE98A, 20), lit = C(0xFF9A2A, 20);
+            Vector3 nose = new Vector3(0, 2.1f, 0.75f), tail = new Vector3(0, 2.1f, -0.7f);
+            m.Tube(red, 12, new Vector2(1f, 0.85f), V(0, 2.12f, -0.65f, 0.1f), V(0, 2.18f, -0.1f, 0.18f), V(0, 2.2f, 0.45f, 0.15f), V(0, 2.3f, 0.78f, 0.11f));
+            m.Ball(new Vector3(0, 2.36f, 0.9f), new Vector3(0.14f, 0.14f, 0.16f), 3, orange);
+            m.Tube(C(0x3A2A20), 8, new Vector2(0.7f, 1f), V(0, 2.34f, 1.03f, 0.055f), V(0, 2.32f, 1.16f, 0.035f), V(0, 2.26f, 1.2f, 0.012f));
+            for (int i = 0; i < 3; i++) m.Tube(i == 1 ? hot : yellow, 6, Same, V(0, 2.46f, 0.88f, 0.03f), V((i - 1) * 0.07f, 2.62f, 0.76f, 0.026f), V((i - 1) * 0.13f, 2.72f, 0.58f, 0.008f));
+            for (int k = -1; k <= 1; k += 2)
+            {
+                Eye(m, new Vector3(0.09f * k, 2.4f, 0.98f), 0.033f);
+                Vector3 shoulder = new Vector3(0.1f * k, 2.24f, 0.4f), elbow = new Vector3(0.85f * k, 2.46f, 0.55f), tip = new Vector3(1.75f * k, 2.3f, 0.2f);
+                m.Tube(red, 10, new Vector2(1f, 0.6f), V(shoulder.x, shoulder.y, shoulder.z, 0.095f), V(elbow.x, elbow.y, elbow.z, 0.08f), V(tip.x, tip.y, tip.z, 0.03f));
+                // Feathers of fire: red at the arm, then orange, and bright at the ends.
+                const int n = 10;
+                for (int i = 0; i < n; i++)
+                {
+                    Vector3 At(float t) => t < 0.5f ? Vector3.LerpUnclamped(shoulder, elbow, t * 2f) : Vector3.LerpUnclamped(elbow, tip, t * 2f - 1f);
+                    float a = i / (n - 1f);
+                    Vector3 p = At(a), q = At(Mathf.Min((i + 1.3f) / (n - 1f), 1.08f)), way = new Vector3(0.8f * a * a * k, -0.12f - 0.1f * a, -1f).normalized;
+                    float far = (i % 2 == 0 ? 1.12f : 0.92f) + 0.12f * Mathf.Sin(a * 3f);
+                    Vector3 lift = Vector3.up * (0.012f * i), p1 = p + way * (far * 0.4f) + lift, q1 = q + way * (far * 0.4f) + lift, p2 = p + way * (far * 0.72f) + lift, q2 = q + way * (far * 0.72f) + lift;
+                    m.Sheet(p, q, q1, red); m.Sheet(p, q1, p1, red);
+                    m.Sheet(p1, q1, q2, orange); m.Sheet(p1, q2, p2, orange);
+                    m.Sheet(p2, q2, (p + q) * 0.5f + way * far + lift, i % 2 == 0 ? hot : yellow);
+                }
+                // Three long tail feathers, each with a drop of light at the end.
+                for (int i = 0; i < (k < 0 ? 1 : 2); i++)
+                {
+                    float x = (i == 1 ? 0f : 0.34f) * k, end = i == 1 ? -1.75f : -1.5f;
+                    m.Tube(orange, 6, new Vector2(1f, 0.5f), V(0, 2.12f, -0.6f, 0.06f), V(x * 0.6f, 2.06f, -1.05f, 0.055f), V(x, 2.02f, end, 0.03f));
+                    m.Ball(new Vector3(x, 2.02f, end), new Vector3(0.085f, 0.03f, 0.12f), 2, lit);
+                    m.Ball(new Vector3(x, 2.035f, end), new Vector3(0.045f, 0.03f, 0.065f), 2, hot);
+                }
+            }
+            Frame(m, nose, tail);
             return m;
         }
 

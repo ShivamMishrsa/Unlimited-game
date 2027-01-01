@@ -23,7 +23,7 @@ namespace Slidventure.Core
         // Every set takes the next three, so nothing returns for four sets.
         static readonly Mission[] All =
         {
-            new Mission { Stat = StatKind.Coins, Text = "Collect {0} coins", Start = 100, Growth = 0.5f, Most = 1000, Round = 50 },
+            new Mission { Stat = StatKind.Coins, Text = "Collect {0} coins", Start = 100, Growth = 0.4f, Most = 700, Round = 50 },
             new Mission { Stat = StatKind.Jumps, Text = "Jump {0} times", Start = 10, Growth = 0.4f, Most = 80, Round = 5 },
             new Mission { Stat = StatKind.Metres, OneRun = true, Text = "Ride {0} m in one run", Start = 400, Growth = 0.25f, Most = 2500, Round = 100 },
             new Mission { Stat = StatKind.NearMisses, Text = "Get {0} near misses", Start = 8, Growth = 0.4f, Most = 60, Round = 1 },
@@ -31,11 +31,11 @@ namespace Slidventure.Core
             new Mission { Stat = StatKind.Worlds, OneRun = true, Text = "Visit {0} worlds in one run", Start = 2, Growth = 0.12f, Most = 5, Round = 1 },
             new Mission { Stat = StatKind.Tricks, Text = "Do {0} tricks", Start = 5, Growth = 0.4f, Most = 50, Round = 1 },
             new Mission { Stat = StatKind.CleanMetres, OneRun = true, Text = "Ride {0} m without a hit", Start = 400, Growth = 0.2f, Most = 1500, Round = 50 },
-            new Mission { Stat = StatKind.Coins, OneRun = true, Text = "Collect {0} coins in one run", Start = 60, Growth = 0.2f, Most = 300, Round = 10 },
+            new Mission { Stat = StatKind.Coins, OneRun = true, Text = "Collect {0} coins in one run", Start = 50, Growth = 0.15f, Most = 180, Round = 10 },
             new Mission { Stat = StatKind.Score, OneRun = true, Text = "Score {0} in one run", Start = 4000, Growth = 0.4f, Most = 40000, Round = 500 },
             new Mission { Stat = StatKind.GlideMetres, Text = "Fly {0} m with the kite", Start = 800, Growth = 0.35f, Most = 6000, Round = 100 },
             new Mission { Stat = StatKind.Orbs, Text = "Take {0} boost orbs", Start = 6, Growth = 0.35f, Most = 40, Round = 1 },
-            new Mission { Stat = StatKind.Gems, Text = "Collect {0} gems", Start = 6, Growth = 0.35f, Most = 40, Round = 1 },
+            new Mission { Stat = StatKind.Gems, Text = "Collect {0} gems", Start = 5, Growth = 0.3f, Most = 30, Round = 1 },
         };
 
         public static int KindCount => All.Length;

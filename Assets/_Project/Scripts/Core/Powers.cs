@@ -11,7 +11,7 @@ namespace Slidventure.Core
 
         /// <summary>Seconds each one lasts. The shield has no time limit: it waits for a crash.</summary>
         static readonly float[] Seconds = { 10f, 0f, 3.5f, 12f, 7f, 7f, 6f, 9f };
-        static readonly int[] Prices = { 800, 2000, 5000, 10000, 20000 };
+        static readonly int[] Prices = { 1500, 4000, 9000, 18000, 35000 };
 
         public static float SecondsOf(PowerKind kind) => Seconds[(int)kind];
 

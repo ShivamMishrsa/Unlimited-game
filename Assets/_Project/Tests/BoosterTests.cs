@@ -28,7 +28,7 @@ namespace Slidventure.Tests
         [Test]
         public void BoostersCostCoinsAndAreUsedOnce()
         {
-            var p = new Profile { Coins = 750 };
+            var p = new Profile { Coins = 1150 };
             Assert.IsFalse(p.ChooseBooster(BoosterKind.Score, true), "none yet");
             Assert.IsTrue(p.BuyBooster(BoosterKind.Score));
             Assert.AreEqual(350, p.Coins);

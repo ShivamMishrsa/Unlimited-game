@@ -103,7 +103,7 @@ namespace Slidventure.Game
             _showName = Words(show.transform, 96, Ink, 0, -160, 800);
             _showPower = Words(show.transform, 50, Soft, 0, -290, 940);
             _showBig = Words(show.transform, 41, Hot, 0, -312, 960);
-            for (int i = 0; i < 10; i++) _dots.Add(Box("Dot", show.transform, _dot, Grey, Top, Top, new Vector2((i - 3.5f) * 44f, -400), new Vector2(26, 26)));
+            for (int i = 0; i < 12; i++) _dots.Add(Box("Dot", show.transform, _dot, Grey, Top, Top, new Vector2((i - 3.5f) * 44f, -400), new Vector2(26, 26)));
             _showButton = TextButton("Choose", show.transform, new Vector2(0, -470), new Vector2(760, 170), Green, 80, Tap.Bought, UseShown);
             _showButtonText = _showButton.GetComponentInChildren<Text>();
             _showSpecial = MakeRow(show.transform, -466, 880, 46);

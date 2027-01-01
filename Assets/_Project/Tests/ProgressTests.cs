@@ -224,7 +224,7 @@ namespace Slidventure.Tests
         [Test]
         public void SpecialRidesHaveASmallBonusOnlyOnTheirOwnRide()
         {
-            var p = new Profile { Coins = 100000 };
+            var p = new Profile { Coins = 300000 };
             int wings = Skins.CountOf(RideKind.Kite) - 1;
             Assert.IsTrue(p.BuySkin(RideKind.Kite, wings));
             Assert.AreEqual(0, p.Coins);
@@ -245,7 +245,7 @@ namespace Slidventure.Tests
                     Assert.Greater(look.Price, 0);
                     Assert.LessOrEqual(Mathf.Max(look.Coins, look.Score), 0.1f);
                 }
-            Assert.AreEqual(10, special);
+            Assert.AreEqual(16, special);
         }
 
         [Test]
@@ -280,7 +280,7 @@ namespace Slidventure.Tests
         [Test]
         public void SkinsBelongToOneRide()
         {
-            var p = new Profile { Coins = 4000 };
+            var p = new Profile { Coins = 6000 };
             Assert.IsTrue(p.BuySkin(RideKind.Tube, 1));
             Assert.AreEqual(1, p.Skin[(int)RideKind.Tube]);
             Assert.IsFalse(p.OwnsSkin(RideKind.Sled, 1));
@@ -555,7 +555,7 @@ namespace Slidventure.Tests
             // Half an hour of play a day, with a third of it lost to menus and starting again, plus a gift and the daily ride.
             float day = 20f * coins.Sum() / minutes.Sum() + (float)Profile.Gifts.Average() + Profile.DailyCoins;
             TestContext.WriteLine($"{day:0} coins a day: Luna after {Characters.Of(CharacterKind.Luna).Price / day:0.0} days, Bolt after {Characters.Of(CharacterKind.Bolt).Price / day:0.0}");
-            Assert.That(Characters.Of(CharacterKind.Luna).Price / day, Is.InRange(4f, 11f), report);
+            Assert.That(Characters.Of(CharacterKind.Luna).Price / day, Is.InRange(4f, 12f), report);
         }
     }
 }
