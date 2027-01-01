@@ -7,7 +7,7 @@ namespace Slidventure.Game
     /// <summary>Shows obstacles, coins and orbs with reused objects.</summary>
     public sealed class ItemsView : MonoBehaviour
     {
-        sealed class View { public GameObject Go; public Transform T; public TrackItem Item; public int Model; public Quaternion Rot; public Vector3 Base; public float Roll, LastX; public Transform Mark; public bool Falling; }
+        sealed class View { public GameObject Go; public Transform T; public TrackItem Item; public int Model; public Quaternion Rot; public Vector3 Base; public float Roll, LastX; public Transform Mark; public bool Falling, Arriving; public float Height; }
 
         readonly List<View> _live = new List<View>();
         readonly HashSet<TrackItem> _shown = new HashSet<TrackItem>();
@@ -21,6 +21,7 @@ namespace Slidventure.Game
         Mesh _target;
         float _riderS;
         float _bestS;
+        public bool Shows(TrackItem it) => _shown.Contains(it);
         /// <summary>Called when a falling rock reaches the ground.</summary>
         public System.Action<Vector3> Landed;
         const float FallFrom = 34f, FallAhead = 34f;
@@ -66,7 +67,7 @@ namespace Slidventure.Game
             _gateS = 0f;
         }
 
-        void Recycle(View v) { v.Go.SetActive(false); v.Item = null; v.Falling = false; if (v.Mark != null) v.Mark.gameObject.SetActive(false); _free[v.Model].Push(v); }
+        void Recycle(View v) { v.Go.SetActive(false); v.Item = null; v.Falling = v.Arriving = false; if (v.Mark != null) v.Mark.gameObject.SetActive(false); _free[v.Model].Push(v); }
 
         /// <summary>Items with the same key look the same and can share objects.</summary>
         static int Key(TrackItem it)
@@ -133,7 +134,7 @@ namespace Slidventure.Game
         {
             _riderS = s;
             foreach (var it in _course.Items)
-                if (!it.Used && it.S > s - 20f && it.S < s + 170f && _shown.Add(it)) Show(it);
+                if (!it.Used && it.S > s - 20f && it.S < s + 170f && (!it.IsSudden || s >= it.WakeS) && _shown.Add(it)) Show(it);
 
             for (int i = _live.Count - 1; i >= 0; i--)
             {
@@ -167,7 +168,7 @@ namespace Slidventure.Game
                 }
                 else if (it.Kind == ItemKind.Moving)
                 {
-                    float x = it.XAt(time);
+                    float way = v.Arriving ? 1f - it.Arrived(s) : 0f, x = it.XAt(time) + (it.FromX - it.X) * (way > 0f ? way * way : 0f);
                     if (it.Ride == RideKind.Kite)
                     {
                         var air = _path.At(it.S);
@@ -178,7 +179,7 @@ namespace Slidventure.Game
                     v.Roll -= (x - v.LastX) / 0.64f * Mathf.Rad2Deg;
                     v.LastX = x;
                     var f = _path.At(it.S);
-                    v.T.SetPositionAndRotation(f.Point(x, 0.64f + Bank(it, x)), f.Rotation * Quaternion.Euler(0, 0, v.Roll));
+                    v.T.SetPositionAndRotation(f.Point(x, 0.64f + Bank(it, x) + 2.2f * Mathf.Abs(Mathf.Sin(way * 5f)) * way), f.Rotation * Quaternion.Euler(0, 0, v.Roll));
                 }
             }
 
@@ -217,6 +218,7 @@ namespace Slidventure.Game
         void Animate(View v, float s, float time)
         {
             var it = v.Item;
+            if (v.Arriving) { Arrive(v, s, time); return; }
             switch (it.Kind)
             {
                 case ItemKind.Mud: v.T.rotation = v.Rot * Quaternion.Euler(0, -time * 60f, 0); break;
@@ -244,6 +246,25 @@ namespace Slidventure.Game
             }
         }
 
+        /// <summary>A sudden obstacle on its way: bars and rocks drop, walls and pillars rise, and the rest has rolled in from the side.</summary>
+        void Arrive(View v, float s, float time)
+        {
+            var it = v.Item;
+            float p = it.Arrived(s), left = 1f - p;
+            bool air = it.Ride == RideKind.Kite;
+            var f = _path.At(it.S);
+            if (it.Kind != ItemKind.Moving)
+            {
+                float off = it.Kind == ItemKind.Wall || (it.Kind == ItemKind.Block && air) ? -26f * left * left : (it.Kind == ItemKind.Block ? 15f : 11f) * (1f - p * p);
+                v.T.position = f.Point(it.X, v.Height + Bank(it, it.X) + off);
+            }
+            if (v.Mark != null) v.Mark.localScale = Vector3.one * (1.15f + 0.15f * Mathf.Sin(time * 22f));
+            if (p < 1f) return;
+            v.Arriving = false;
+            if (v.Mark != null) v.Mark.gameObject.SetActive(false);
+            if (!air) Landed?.Invoke(f.Point(it.X, 0.1f));
+        }
+
         void Show(TrackItem it)
         {
             int model = Key(it);
@@ -269,6 +290,8 @@ namespace Slidventure.Game
             else if (it.Kind == ItemKind.Bump && !air) rot *= Quaternion.Euler(0, it.S * 57f % 360f, 0);
             if (it.Kind == ItemKind.LowBar && it.Place == PlaceKind.Jungle && !air) h += WorldModels.VineTop;
             if (it.Kind == ItemKind.Hoop) h += 0.6f;
+            v.Height = h;
+            v.Arriving = it.IsSudden && it.Arrived(_riderS) < 1f;
             v.T.SetPositionAndRotation(f.Point(it.Kind == ItemKind.Gap ? 0f : it.X, h + Bank(it, it.X)), rot);
             if (it.Kind == ItemKind.Block && it.Variant == 4 && !air)
             {
@@ -280,6 +303,19 @@ namespace Slidventure.Game
                 }
                 v.Mark.SetPositionAndRotation(f.Point(it.X, 0f), f.Rotation);
                 v.Mark.gameObject.SetActive(v.Falling);
+            }
+            if (v.Arriving)
+            {
+                if (it.Kind == ItemKind.Block) v.Rot = rot;
+                if (!air && (it.Kind == ItemKind.Block || it.Kind == ItemKind.Moving))
+                {
+                    // A red ring shows at once where it will be.
+                    if (v.Mark == null) v.Mark = NewObject("Target", _target).transform;
+                    v.Mark.SetPositionAndRotation(f.Point(it.X, Bank(it, it.X)), f.Rotation);
+                    v.Mark.gameObject.SetActive(true);
+                }
+                v.LastX = it.FromX;
+                if (it.Kind != ItemKind.Moving) Arrive(v, _riderS, 0f);
             }
             v.T.localScale = Vector3.one * (it.Kind == ItemKind.Block && it.Variant == 0 && it.Place == PlaceKind.Snow ? 1.08f : 1f);
             v.Go.SetActive(true);

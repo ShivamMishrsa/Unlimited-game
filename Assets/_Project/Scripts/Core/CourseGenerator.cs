@@ -68,12 +68,16 @@ namespace Slidventure.Core
         RowKind _lastKind;
 
         bool _treasure;
+        int _seed;
+        float _wakeS, _wakeLength;      // for the sudden row that is being made
 
         /// <param name="first">Forces the first place. Players always get a random one.</param>
         /// <param name="treasure">More shortcuts, and gems at the edges of calm parts.</param>
         public void Reset(int seed, PlaceKind? first = null, bool treasure = false)
         {
             _treasure = treasure;
+            _seed = seed;
+            _wakeS = _wakeLength = 0f;
             _rng = new System.Random(seed);
             Items.Clear();
             Rows.Clear();
@@ -174,6 +178,7 @@ namespace Slidventure.Core
         {
             item.Place = _span.Place;
             item.Ride = _span.Ride;
+            if (item.IsObstacle && _wakeLength > 0f) { item.WakeS = _wakeS; item.WakeLength = _wakeLength; }
             Items.Add(item);
         }
 
@@ -213,7 +218,8 @@ namespace Slidventure.Core
                 float half = Tuning.LaunchLength * 0.5f;
                 ramp = new TrackItem { Kind = ItemKind.Launch, S = end - half, HalfWidth = 20f, HalfLength = half, Top = Tuning.LaunchHeight };
                 Add(ramp);
-                for (int i = 0; i < 5; i++) AddCoin(end - Tuning.LaunchLength - 3f - i * 2.6f, _safeX, 0.55f);
+                bool line = Rich(end);
+                for (int i = 0; i < 5; i++) if (line) AddCoin(end - Tuning.LaunchLength - 3f - i * 2.6f, _safeX, 0.55f);
                 Rows.Add(new Row { Kind = RowKind.Launch, S = end - half, SafeX = _safeX, HalfLength = half });
             }
             OpenSpan(end, 0f);
@@ -222,7 +228,8 @@ namespace Slidventure.Core
             if (launch && _span.Ride != RideKind.Kite)
             {
                 // Coins along the big jump.
-                for (int i = 1; i <= 8; i++)
+                bool line = Rich(end);
+                for (int i = 1; i <= 8 && line; i++)
                 {
                     float t = i * 0.115f;
                     AddCoin(end + v * t, _safeX, Tuning.LaunchHeight + Tuning.LaunchSpeed * t - 0.5f * Tuning.Gravity * t * t + 0.7f);
@@ -237,16 +244,19 @@ namespace Slidventure.Core
         void AddRow()
         {
             float s = _nextS, d = Tuning.DifficultyAt(s), v = Tuning.SpeedAt(s);
-            float reaction = Mathf.Lerp(1.35f, 0.82f, d) * (_span.Ride == RideKind.Tube ? 1.3f : _span.Ride == RideKind.Kite ? 1.08f : 1f);
+            float reaction = Mathf.Lerp(1.3f, 0.76f, d) * (_span.Ride == RideKind.Tube ? 1.3f : _span.Ride == RideKind.Kite ? 1.08f : 1f);
             bool kite = _span.Ride == RideKind.Kite;
-            var kind = PickKind(kite);
+            float seen = Mathf.Lerp(Tuning.SuddenEasy, Tuning.SuddenHard, d) * (_span.Ride == RideKind.Tube ? 1.3f : kite ? 1.1f : 1f);
+            bool sudden = IsSudden(ref s, v, d, seen - reaction + 0.25f);
+            var kind = sudden ? PickSudden(kite) : PickKind(kite);
             float half = 1.5f, oldSafeX = _safeX;
+            if (sudden) { _wakeS = s - 1.5f - v * seen; _wakeLength = v * Tuning.SuddenArrives; }
 
             switch (kind)
             {
-                case RowKind.Blocks: MoveSafeLine(reaction); AddScatter(s, d, false); break;
-                case RowKind.Bumps: MoveSafeLine(reaction); AddScatter(s, d, true); break;
-                case RowKind.Moving: MoveSafeLine(reaction); AddMoving(s); half = 1.3f; break;
+                case RowKind.Blocks: MoveSafeLine(reaction); AddScatter(s, d, false, sudden); break;
+                case RowKind.Bumps: MoveSafeLine(reaction); AddScatter(s, d, true, false); break;
+                case RowKind.Moving: MoveSafeLine(reaction); if (sudden) AddRush(s, d, oldSafeX); else AddMoving(s); half = 1.3f; break;
                 case RowKind.LowBar:
                     half = 0.35f;
                     Add(new TrackItem { Kind = ItemKind.LowBar, S = s, HalfWidth = kite ? 20f : 6f, HalfLength = half, Bottom = kite ? Tuning.ArchBottom : 0.95f, Top = kite ? 99f : 2.5f });
@@ -266,7 +276,8 @@ namespace Slidventure.Core
                 case RowKind.Hill:
                     half = Tuning.HillLength * 0.5f;
                     Add(new TrackItem { Kind = ItemKind.Hill, S = s, HalfWidth = 20f, HalfLength = half, Top = Tuning.HillHeight });
-                    for (int i = 1; i <= 7; i++)
+                    bool line = Rich(s);
+                    for (int i = 1; i <= 7 && line; i++)
                     {
                         float t = i * 0.115f;
                         AddCoin(s + half + v * t, _safeX, Tuning.HillHeight + Tuning.RampLaunch * t - 0.5f * Tuning.Gravity * t * t + 0.7f);
@@ -293,9 +304,11 @@ namespace Slidventure.Core
                     break;
             }
 
-            AddCoins(kind, s, half, v);
+            // Coins would give away where it is safe.
+            if (!sudden) AddCoins(kind, s, half, v);
             if (s > _nextPowerS && (kind == RowKind.Blocks || kind == RowKind.Bumps || kind == RowKind.Moving)) AddPower((_lastS + s - half) * 0.5f, (oldSafeX + _safeX) * 0.5f, v);
-            Rows.Add(new Row { Kind = kind, S = s, SafeX = _safeX, HalfLength = half });
+            Rows.Add(new Row { Kind = kind, S = s, SafeX = _safeX, HalfLength = half, WakeS = sudden ? _wakeS : 0f });
+            _wakeS = _wakeLength = 0f;
 
             _rowsLeft--;
             _rowsInSpan++;
@@ -303,6 +316,43 @@ namespace Slidventure.Core
             _lastS = s + half;
             bool aerial = kind == RowKind.Gap || kind == RowKind.RampGap || kind == RowKind.Hill;
             _nextS = s + half + v * (reaction + (aerial ? 0.6f : 0f));
+        }
+
+        /// <summary>Is this line of coins there? Fewer and fewer are, the longer the ride.</summary>
+        bool Rich(float s) => Chance(Tuning.CoinShareAt(s));
+
+        /// <summary>Some rows are not seen until the last moment. They get more empty slope in front of them, and wait behind most sharp bends.</summary>
+        bool IsSudden(ref float s, float v, float d, float extra)
+        {
+            float at = s + v * Mathf.Max(0f, extra);
+            if (s < Tuning.SuddenFrom || _rowsInSpan < 1 || at + v * 1.7f + 10f > _span.End) return false;
+            if (!Chance(Bends.IsBehind(_seed, at) ? 0.85f : Mathf.Lerp(Tuning.SuddenOften, Tuning.SuddenVeryOften, d))) return false;
+            s = at;
+            return true;
+        }
+
+        /// <summary>Things that roll in from the side, fall from above, or a bar that drops (in the air: a wall that rises).</summary>
+        RowKind PickSudden(bool kite)
+        {
+            float r = (float)_rng.NextDouble();
+            return r < 0.42f ? RowKind.Moving : r < 0.76f ? RowKind.Blocks : kite && r < 0.88f ? RowKind.Wall : RowKind.LowBar;
+        }
+
+        /// <summary>One to three things roll in from the side and stop right where the rider was going.</summary>
+        void AddRush(float s, float d, float oldSafeX)
+        {
+            bool kite = _span.Ride == RideKind.Kite;
+            float hw = kite ? 0.95f : 0.65f, side = oldSafeX < _safeX ? -1f : 1f;
+            int most = Chance(d) ? 3 : 2;
+            for (int i = 0; i < most; i++)
+            {
+                float x = _safeX + side * (Corridor + hw + i * (hw * 2f + 0.1f));
+                if (Mathf.Abs(x) > 4.7f) break;
+                Add(new TrackItem
+                {
+                    Kind = ItemKind.Moving, S = s, X = x, SweepCentre = x, FromX = x + side * 9f, HalfWidth = hw, HalfLength = kite ? 0.95f : 1.3f, Bottom = kite ? -99f : 0f, Top = kite ? 99f : 1.3f, Variant = _rng.Next(2)
+                });
+            }
         }
 
         void AddPower(float s, float x, float v)
@@ -390,14 +440,14 @@ namespace Slidventure.Core
             }
         }
 
-        void AddScatter(float s, float d, bool bumps)
+        void AddScatter(float s, float d, bool bumps, bool sudden)
         {
             bool kite = _span.Ride == RideKind.Kite;
             float density = Mathf.Lerp(0.6f, 0.92f, d) * (kite ? 0.95f : 1f);
             int placed = 0;
             for (float x = -4.3f; x <= 4.4f; x += kite ? 2.1f : 1.72f)
             {
-                bool bump = bumps ? Chance(0.8f) : Chance(0.15f);
+                bool bump = bumps ? Chance(0.8f) : Chance(0.15f) && !sudden;
                 float hw = bump ? 0.62f : kite ? 0.8f : 0.72f;
                 float px = x + Rand(-0.2f, 0.2f);
                 if (Mathf.Abs(px - _safeX) < hw + Corridor) continue;
@@ -410,7 +460,7 @@ namespace Slidventure.Core
                     continue;
                 }
                 // Some rocks of the volcano fall from the sky while the rider comes closer.
-                bool falls = !bump && !kite && _span.Place == PlaceKind.Volcano && Chance(0.4f);
+                bool falls = !bump && !kite && !sudden && _span.Place == PlaceKind.Volcano && Chance(0.4f);
                 var item = new TrackItem
                 {
                     Kind = bump ? ItemKind.Bump : ItemKind.Block,
@@ -450,6 +500,7 @@ namespace Slidventure.Core
             if (kind == RowKind.Gap || kind == RowKind.RampGap)
             {
                 // An arc of coins that matches the jump.
+                if (!Rich(s)) return;
                 bool ramp = kind == RowKind.RampGap;
                 float air = v * RideFeel.Of(_span.Ride).JumpAirTime * 0.42f;
                 float top = ramp ? 3.1f : 2.1f, low = ramp ? 1.9f : 0.9f;
@@ -464,11 +515,11 @@ namespace Slidventure.Core
             {
                 // Show the way over or under.
                 float turn = (kind == RowKind.Wall ? Tuning.KiteHigh : Tuning.KiteLow) + 0.7f;
-                for (int i = -4; i <= 4; i++)
+                for (int i = -4; i <= 4; i += 2)
                     AddCoin(s + i * v * 0.095f, _safeX, Mathf.Lerp(turn, CoinHeight, Mathf.Clamp01(Mathf.Abs(i) / 2f - 1f)));
                 return;
             }
-            if (kind == RowKind.Tunnel || kind == RowKind.Deck || kind == RowKind.Hill || !Chance(0.75f)) return;
+            if (kind == RowKind.Tunnel || kind == RowKind.Deck || kind == RowKind.Hill || !Chance(0.7f) || !Rich(s)) return;
             // A line from the last clear path to this one.
             float from = Mathf.Max(_lastS + 5f, s - v * 0.75f), to = s + half * 0.5f;
             int n = Mathf.Clamp((int)((to - from) / 2.3f), 3, 9);
@@ -496,17 +547,18 @@ namespace Slidventure.Core
         void AddCalm()
         {
             float v = Tuning.SpeedAt(_nextS), d = Tuning.DifficultyAt(_nextS);
-            bool lake = _span.Place == PlaceKind.Snow && _span.Ride == RideKind.Sled && _span.End - _nextS > v * 5.5f && Chance(0.6f);
+            bool lake = _span.Place == PlaceKind.Snow && _span.Ride == RideKind.Sled && _span.End - _nextS > v * 5.5f && Chance(0.75f);
             float length = v * (lake ? 3.4f : 2.4f), start = _nextS;
             float phase = Rand(0f, 6.28f), swing = Rand(0.8f, 2f);
             int n = (int)(length / 2.6f);
+            bool before = Rich(start), after = Rich(start);
             for (int i = 0; i < n; i++)
             {
                 float k = i / (float)n;
                 float x = Mathf.Clamp(_safeX + swing * (Mathf.Sin(phase + k * 5f) - Mathf.Sin(phase)), -3.8f, 3.8f);
                 if (i == n / 2)
                     Add(new TrackItem { Kind = ItemKind.Orb, S = start + i * 2.6f, X = x, H = CoinHeight + 0.2f, HalfWidth = 0.75f, HalfLength = 0.6f });
-                else if (i % 7 != 6) AddCoin(start + i * 2.6f, x, CoinHeight);
+                else if (i % 7 != 6 && (i < n / 2 ? before : after)) AddCoin(start + i * 2.6f, x, CoinHeight);
             }
             if (_treasure && _span.Place != PlaceKind.IceCave)
                 for (int i = 0; i < 4; i++)
@@ -523,8 +575,8 @@ namespace Slidventure.Core
             }
             // Gems high on the walls of the ice cave, first on one side and then on the other.
             if (_span.Place == PlaceKind.IceCave)
-                for (int i = 0; i < 8; i++)
-                    Add(new TrackItem { Kind = ItemKind.Coin, Variant = 1, Coins = Tuning.GemCoins, S = start + length * (0.12f + 0.1f * i), X = (i < 4 ? 1f : -1f) * (_safeX >= 0f ? 5.6f : -5.6f), H = 0.6f, HalfWidth = 0.55f, HalfLength = 0.5f });
+                for (int i = 0; i < 4; i++)
+                    Add(new TrackItem { Kind = ItemKind.Coin, Variant = 1, Coins = Tuning.GemCoins, S = start + length * (0.14f + 0.2f * i), X = (i < 2 ? 1f : -1f) * (_safeX >= 0f ? 5.6f : -5.6f), H = 0.6f, HalfWidth = 0.55f, HalfLength = 0.5f });
             Rows.Add(new Row { Kind = RowKind.Calm, S = start + length * 0.5f, SafeX = _safeX, HalfLength = length * 0.5f });
             _lastS = start + length;
             _nextS = _lastS + v * 0.9f;

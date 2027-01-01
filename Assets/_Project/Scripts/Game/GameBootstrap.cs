@@ -58,6 +58,8 @@ namespace Slidventure.Game
         bool _counts;                         // this run has not been added to the progress yet
         int _told;                            // missions and stamps already announced in this run
         RunReport _report;
+        BendView _bends;
+        int _warned, _turned, _landed;
 
         /// <summary>The self-playing tests of the ride have no ads, shop or age question.</summary>
         public bool NoMoney;
@@ -86,6 +88,7 @@ namespace Slidventure.Game
             _slope.Settled = _wild.Add;
             _items = Add<ItemsView>("Items"); _items.Init(_path, Sim.Course, lowPoly);
             _items.Landed = OnRockLanded;
+            _bends = Add<BendView>("Bends"); _bends.Init(_path, Sim.Course, lowPoly);
             _rider = Add<RiderView>("Rider"); _rider.Init(lowPoly, strip);
             _danger = Add<DangerView>("Danger"); _danger.Init(lowPoly);
             _effects = Add<Effects>("Effects"); _effects.Init(snow);
@@ -185,7 +188,7 @@ namespace Slidventure.Game
             _oldBestDistance = daily ? me.DailyDistance : me.BestDistance;
             Sim.Reset(seed, _oldBestScore, daily ? null : FixedPlace, daily || PlainKit ? Kit.Plain : me.MakeKit());
             _counts = true;
-            _told = 0;
+            _told = _warned = _turned = 0;
             _place = Sim.Span.Place;
             _mood.Set(_place);
             _effects.SetPlace(_place);
@@ -195,6 +198,7 @@ namespace Slidventure.Game
             _slope.Restart(seed);
             _slope.Follow(0f, true);
             _items.Restart(_oldBestDistance);
+            _bends.Restart(seed);
             _rider.Restart(Sim.Ride, _place);
             _danger.Restart(_place);
             _storm.Restart();
@@ -437,6 +441,7 @@ namespace Slidventure.Game
             _mood.Follow(Sim.Course.SpanAt(s + 16f).Place, dt);
             Timing.Mark("weather, mood");
             _items.Follow(s, _state == State.Title ? Time.time : Sim.MoveTime);
+            _bends.Follow(s);
             Timing.Mark("items");
             _rider.Waiting = _state == State.Title;
             Dress();
@@ -485,7 +490,9 @@ namespace Slidventure.Game
         void OnRockLanded(Vector3 at)
         {
             _effects.Burst(at, Vector3.zero, 12, 0.36f);
-            if (_state != State.Riding) return;
+            // Several things can land in the same picture, but one sound is enough.
+            if (_state != State.Riding || Time.frameCount == _landed) return;
+            _landed = Time.frameCount;
             _camera.Shake(0.3f);
             _audio.Play("hit", 0.35f, 0.7f);
         }
@@ -540,6 +547,9 @@ namespace Slidventure.Game
                         if (Sim.Span.NewPlace) { _hud.Say(Worlds.Of(_place).Name, Color.white); _audio.Play("newworld", 0.6f); }
                         break;
                     case RunEventKind.StormComing: Warn(); break;
+                    // Said only at first; after that everybody knows the sound.
+                    case RunEventKind.Sudden: if (_warned++ < 3) _hud.Say("Watch out!", new Color(1f, 0.42f, 0.3f)); break;
+                    case RunEventKind.SharpBend: if (_turned++ < 2) _hud.Say("Sharp turn!", new Color(1f, 0.82f, 0.2f)); break;
                     case RunEventKind.Mud: _effects.Burst(_rider.Feet, fwd * 0.6f, 14, 0.26f); _camera.Shake(0.4f); _hud.Say("Sinking sand!", new Color(1f, 0.8f, 0.45f)); break;
                     case RunEventKind.Bounce: _camera.Shake(0.45f); _effects.Burst(_rider.Feet, fwd * 0.7f, 8, 0.2f); break;
                     case RunEventKind.Coin: _effects.Sparkle(body, fwd * 0.9f, 4, new Color(1f, 0.85f, 0.25f)); break;

@@ -23,9 +23,11 @@ namespace Slidventure.Core
         readonly List<TrackFrame> _samples = new List<TrackFrame>(512);
         int _first;                       // sample number stored at _samples[0]
         float _a, _b, _c;
+        int _seed;
 
         public void Reset(int seed)
         {
+            _seed = seed;
             var rng = new System.Random(seed);
             _a = (float)rng.NextDouble() * 6.28f;
             _b = (float)rng.NextDouble() * 6.28f;
@@ -43,8 +45,8 @@ namespace Slidventure.Core
         {
             float bend = Mathf.SmoothStep(0f, 1f, s / StraightStart);
             // Wide bends with smaller ones in them. The slope leans into each bend, like a real run.
-            float yaw = bend * (33f * Mathf.Sin(s / 95f + _b) + 13f * Mathf.Sin(s / 41f + _c));
-            float turning = bend * (33f / 95f * Mathf.Cos(s / 95f + _b) + 13f / 41f * Mathf.Cos(s / 41f + _c));
+            float yaw = bend * (33f * Mathf.Sin(s / 95f + _b) + 13f * Mathf.Sin(s / 41f + _c)) + Bends.Yaw(_seed, s);
+            float turning = bend * (33f / 95f * Mathf.Cos(s / 95f + _b) + 13f / 41f * Mathf.Cos(s / 41f + _c)) + Bends.Turning(_seed, s);
             float pitch = 13f + bend * 6f * Mathf.Sin(s / 38f + _a);
             var rot = Quaternion.Euler(pitch, yaw, -Lean * turning);
             return new TrackFrame { Fwd = rot * Vector3.forward, Right = rot * Vector3.right, Up = rot * Vector3.up };

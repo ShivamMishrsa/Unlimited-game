@@ -70,7 +70,7 @@ namespace Slidventure.Game
             {
                 var it = items[i];
                 if (it.S > sim.S + Ahead + 20f) break;
-                if (it.Used || it.Smashed || it.S > sim.S + Ahead || it.S < sim.S - 9f || it.Ride == RideKind.Kite) continue;
+                if (it.Used || it.Smashed || it.S > sim.S + Ahead || it.S < sim.S - 9f || it.Ride == RideKind.Kite || it.Arrived(sim.S) < 1f) continue;
                 float wide, along, dark;
                 switch (it.Kind)
                 {

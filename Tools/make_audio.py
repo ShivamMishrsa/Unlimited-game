@@ -244,6 +244,8 @@ def animals():
     call("whale", 2.8, (0, 1, whale), (.35, .4, whale), (.75, .2, whale), peak=.65)
     call("robot", .5, *[(a, .7, np.tanh(2 * sweep(f, g, d)) * env(int(d*R), .003, .2, 2)) for a, f, g, d in ((0, 880, 900, .07), (.1, 1320, 1330, .07), (.2, 1050, 2100, .16))], peak=.4)
     save("newworld", mix(1.6, (0, .5, band(noise(1.), 500, 5000) * np.sin(np.linspace(0, np.pi, int(1.*R))) ** 2), *[(.12 + i * .07, .5, bell(m, 1., .5)) for i, m in enumerate((74, 81, 86, 93))]), .55, .3)
+    # Something sudden is coming: two short, high notes that cut through everything.
+    save("alert", mix(.34, (0, 1, np.tanh(2 * bell(91, .12, 1.4))), (.1, 1, np.tanh(2 * bell(96, .2, 1.4)))), .6)
 
 if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)

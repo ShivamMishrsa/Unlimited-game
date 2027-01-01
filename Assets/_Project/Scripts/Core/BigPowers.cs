@@ -10,7 +10,7 @@ namespace Slidventure.Core
     public static class BigPowers
     {
         /// <summary>Coins for one use; a gem counts as five.</summary>
-        public const int Coins = 50;
+        public const int Coins = 30;
 
         public const int SuperTrickPoints = 500;
         public const int GoldTimes = 3;

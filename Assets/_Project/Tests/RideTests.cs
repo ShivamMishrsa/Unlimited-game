@@ -523,7 +523,7 @@ namespace Slidventure.Tests
                     if (rng.NextDouble() < 0.03) sim.TargetX = (float)rng.NextDouble() * 12f - 6f;
                     sim.Step((float)rng.NextDouble() * 0.05f);
                     Assert.IsFalse(float.IsNaN(sim.S + sim.X + sim.H + sim.Speed + sim.DangerDistance), "seed " + seed);
-                    Assert.LessOrEqual(Mathf.Abs(sim.X), Tuning.HalfWidth + 0.001f);
+                    Assert.LessOrEqual(Mathf.Abs(sim.X), sim.SideLimit + 0.001f);
                     Assert.GreaterOrEqual(sim.Score, score);
                     Assert.Less(sim.H, 12f);
                     if (!sim.Over) Assert.Greater(sim.H, -0.6f);
@@ -548,7 +548,7 @@ namespace Slidventure.Tests
                 var bot = new AutoRider { DoTricks = seed % 2 == 0 };
                 if (sim.Span.Place != place || !sim.Grounded) problems.Enqueue($"{place} seed {seed}: wrong start");
                 while (!sim.Over && sim.SmallHits == 0 && sim.S < 2500f) { bot.Drive(sim); sim.Step(Dt); }
-                if (sim.SmallHits > 0) problems.Enqueue($"{place} seed {seed}: hit at {sim.S:0} m on {sim.Ride} in {sim.Span.Place}");
+                if (sim.SmallHits > 0) problems.Enqueue($"{place} seed {seed}: hit at {sim.S:0} m on {sim.Ride} in {sim.Span.Place}{BalanceTests.Blame(sim)}");
                 if (sim.Over) problems.Enqueue($"{place} seed {seed}: {sim.End} at {sim.S:0} m on {sim.Ride} in {sim.Span.Place}");
             });
             Assert.IsEmpty(problems, string.Join("; ", problems));
@@ -739,6 +739,8 @@ namespace Slidventure.Tests
                 {
                     if (sim.S > row.S + row.HalfLength + 0.6f) continue;
                     if (row.S != _row) { _row = row.S; _aim = Bell() * 0.6f; _late = Bell() * 0.11f; _forgets = _rng.NextDouble() < 0.03; _done = false; }
+                    // It cannot know about a sudden row before it is seen.
+                    if (row.WakeS > 0f && sim.S < row.WakeS + sim.Speed * (0.5f + _late * 1.2f)) { if (sim.Gliding) sim.TargetH = Tuning.KiteCruise; return; }
                     sim.TargetX = row.SafeX + _aim;
                     float start = row.S - row.HalfLength, v = sim.Speed, before = float.NaN;
                     bool up = row.Kind == RowKind.Gap || row.Kind == RowKind.Wall;
@@ -1199,7 +1201,7 @@ namespace Slidventure.Tests
             Assert.Greater(Overshoot(true), Overshoot(false) + 0.15f);
 
             int lakes = 0;
-            for (int seed = 0; seed < 20; seed++)
+            for (int seed = 0; seed < 30; seed++)
             {
                 var c = new CourseGenerator();
                 c.Reset(seed);

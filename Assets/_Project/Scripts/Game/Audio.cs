@@ -116,6 +116,8 @@ namespace Slidventure.Game
                     if (e.Power == PowerKind.Rocket) { Play("thunder", 0.7f, 1.3f); Play("launch"); Buzz.Play(90, 255); }
                     else Play("power", 0.8f);
                     break;
+                case RunEventKind.Sudden: Play("alert", 0.6f); Buzz.Play(25, 130); break;
+                case RunEventKind.SharpBend: Play("alert", 0.4f, 0.7f); break;
                 case RunEventKind.Milestone: Play("multiplier", 0.8f, 1.12f); Buzz.Play(20, 90); break;
                 case RunEventKind.BigReady: Play("orb", 0.8f, 1.25f); Buzz.Play(20, 100); break;
                 case RunEventKind.BigUsed:

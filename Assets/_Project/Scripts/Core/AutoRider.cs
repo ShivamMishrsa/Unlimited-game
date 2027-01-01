@@ -7,12 +7,20 @@ namespace Slidventure.Core
     {
         bool _done;
         public bool DoTricks, NeverJump;
+        /// <summary>Seconds until it answers to something sudden. It never knows more than a player can see.</summary>
+        public float Reaction = 0.3f;
 
         public virtual void Drive(RunSimulation sim)
         {
             foreach (var row in sim.Course.Rows)
             {
                 if (sim.S > row.S + row.HalfLength + 0.6f) continue;
+                if (row.WakeS > 0f && sim.S < row.WakeS + sim.Speed * Reaction)
+                {
+                    if (sim.Gliding) sim.TargetH = Tuning.KiteCruise;
+                    _done = false;
+                    break;
+                }
                 sim.TargetX = row.SafeX;
                 float start = row.S - row.HalfLength, v = sim.Speed;
 

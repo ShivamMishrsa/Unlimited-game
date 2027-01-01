@@ -5,7 +5,7 @@ namespace Slidventure.Core
 {
     public enum RunEnd { None, Crashed, Fell, Caught }
 
-    public enum RunEventKind { RideChanged, Rise, Bounce, Jump, Dive, Tuck, RampLaunch, Land, SmallHit, TrickStart, TrickDone, TrickFailed, NearMiss, Coin, Orb, PowerUp, PowerEnded, Mud, Smash, Rescue, MultiplierUp, NewBest, Ended, Revived, StormComing, StrikeLanded, BigReady, BigUsed, BigEnded, Boosted, Milestone }
+    public enum RunEventKind { RideChanged, Rise, Bounce, Jump, Dive, Tuck, RampLaunch, Land, SmallHit, TrickStart, TrickDone, TrickFailed, NearMiss, Coin, Orb, PowerUp, PowerEnded, Mud, Smash, Rescue, MultiplierUp, NewBest, Ended, Revived, StormComing, StrikeLanded, BigReady, BigUsed, BigEnded, Boosted, Milestone, Sudden, SharpBend }
 
     public struct RunEvent
     {
@@ -79,6 +79,11 @@ namespace Slidventure.Core
         public float MoveTime { get; private set; }
         float _big;
 
+        int _seed, _nextBend;
+        float _woke;
+        /// <summary>In a sharp bend: 1 = to the right, -1 = to the left.</summary>
+        public float Bend { get; private set; }
+
         public bool OnIce { get; private set; }
         public bool InWind { get; private set; }
         public bool InMud => _mud > 0f;
@@ -129,6 +134,9 @@ namespace Slidventure.Core
             _dangerMax = Tuning.DangerMax + Kit.DangerExtra;
             Stats.Reset();
             Weather.Reset(seed);
+            _seed = seed;
+            _nextBend = 0;
+            _woke = Bend = 0f;
             Course.Reset(seed, firstPlace, Kit.Treasure);
             Course.ExtendTo(Tuning.ViewAhead);
             Span = Course.SpanAt(0f);
@@ -363,6 +371,7 @@ namespace Slidventure.Core
             _wind = Mathf.MoveTowards(_wind, InWind ? 1f : 0f, dt * 2.5f);
             OnIce = Grounded && Course.IsIce(S);
             if (Weather.Step(dt, S, Speed, Time, Span, Course)) Emit(RunEventKind.StormComing);
+            NoticeAhead();
             Steer(real);        // steering keeps its normal speed in slow motion, which is the point of it
             MoveVertically(dt);
             if (Over) return;
@@ -374,6 +383,21 @@ namespace Slidventure.Core
             UpdateDanger(dt);
         }
 
+        /// <summary>Tells once about each sudden row and each sharp bend, at the moment the player can see it.</summary>
+        void NoticeAhead()
+        {
+            Bend = Bends.Amount(_seed, S);
+            if (S > Bends.StartOf(_seed, _nextBend) - Speed * Tuning.BendWarning) { _nextBend++; Emit(RunEventKind.SharpBend); }
+            var rows = Course.Rows;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i].S > S + 90f) break;
+                if (rows[i].WakeS <= _woke || S < rows[i].WakeS) continue;
+                _woke = rows[i].WakeS;
+                Emit(RunEventKind.Sudden);
+            }
+        }
+
         void Steer(float dt)
         {
             float max = _feel.SteerSpeed * (Grounded ? 1f : _feel.AirSteer);
@@ -383,13 +407,16 @@ namespace Slidventure.Core
             SideSpeed = Mathf.Lerp(SideSpeed, want, 1f - Mathf.Exp(-smooth * dt));
             X += SideSpeed * dt;
             // The wind leans on the rider, but the place the player chose moves only a little.
-            if (Weather.Push != 0f && !Flying && !Floating) { float carried = Weather.Push * TimeScale * dt; X += carried; _targetX += carried * Tuning.WindTarget; }
+            // A sharp bend pushes to the outside in the same way; the two never add up.
+            float outside = -Bend * Tuning.BendPush * Weather.Open, push = Mathf.Abs(outside) > Mathf.Abs(Weather.Push) ? outside : Weather.Push;
+            if (push != 0f && !Flying && !Floating) { float carried = push * TimeScale * dt; X += carried; _targetX += carried * Tuning.WindTarget; }
             float limit = SideLimit, edge = Mathf.Abs(X);
             _targetX = Mathf.Clamp(_targetX, -limit, limit);
             BankTilt = Grounded && _bank > 0f && edge > Tuning.BankFrom ? Mathf.Sign(X) * _bank * Mathf.InverseLerp(Tuning.BankFrom, Tuning.BankFrom + 0.8f, edge) : 0f;
             if (edge <= limit) return;
             X = Mathf.Clamp(X, -limit, limit);
-            if (_feel.Bouncy && Mathf.Abs(SideSpeed) > 2f)
+            // Only a rider who moves against the bank bounces. Somebody who steers away from it must get away, also in strong wind.
+            if (_feel.Bouncy && Mathf.Abs(SideSpeed) > 2f && SideSpeed * X > 0f)
             {
                 SideSpeed *= -0.6f;
                 Emit(RunEventKind.Bounce);
@@ -748,12 +775,12 @@ namespace Slidventure.Core
         void UpdateScore(float dt, float ds)
         {
             _score += ds * Multiplier * (Has(PowerKind.DoubleScore) ? 2 : 1) * Kit.ScoreScale * (1f + Kit.On(Ride).Score);
-            Stats.Move(Span.Place, Gliding, ds, Score);
             if (S >= NextMilestone)
             {
                 Emit(RunEventKind.Milestone, AddPoints(Milestones.PointsAt(NextMilestone)));
                 NextMilestone = Milestones.After(NextMilestone);
             }
+            Stats.Move(Span.Place, Gliding, ds, Score);
             _clean += dt;
             int m = Mathf.Min(Tuning.MultiplierMax, 1 + (int)(_clean / Tuning.MultiplierStep));
             if (m > Multiplier) { Multiplier = m; Emit(RunEventKind.MultiplierUp); }

@@ -12,8 +12,8 @@ namespace Slidventure.Core
 
         // Speed
         public const float StartSpeed = 14f;
-        public const float TopSpeed = 32f;
-        public const float SpeedDistance = 2200f;     // bigger = speeds up more slowly
+        public const float TopSpeed = 34f;
+        public const float SpeedDistance = 1700f;     // bigger = speeds up more slowly
         public const float StumbleSlow = 0.75f;
         public const float StumbleRecover = 0.8f;     // seconds to get back to full speed
 
@@ -80,7 +80,7 @@ namespace Slidventure.Core
         public const float IceSpeed = 1.12f;
         public const float IceGain = 6f, IceSmooth = 7f;
         public const float TunnelRail = 1.55f;        // from the middle of the tunnel to the middle of its wall
-        public const int GemCoins = 5;
+        public const int GemCoins = 3;
 
         // Powers of the characters
         public const float GripGain = 1.4f, GripSmooth = 2.4f, GripSpeed = 1.3f;
@@ -102,6 +102,16 @@ namespace Slidventure.Core
         public const float StrikeWarning = 1.9f;      // how long a mark is seen before something lands on it
         public const float StrikeBurns = 0.45f;       // it can still hurt this long after landing
         public const float StrikeRadius = 1.05f;
+
+        // Sudden obstacles: nothing is seen until the rider is this many seconds away
+        public const float SuddenFrom = 260f;         // none before this distance
+        public const float SuddenEasy = 1.5f, SuddenHard = 1f;
+        public const float SuddenArrives = 0.45f;     // seconds until it lies in the way
+        public const float SuddenOften = 0.15f, SuddenVeryOften = 0.6f;
+
+        // Sharp bends push the rider to the outside
+        public const float BendPush = 2.6f;
+        public const float BendWarning = 1f;          // seconds before the bend
 
         // Danger
         public const float DangerStart = 17f;         // two early hits are survivable, a third is not
@@ -127,6 +137,9 @@ namespace Slidventure.Core
         public static float SpeedAt(float s) =>
             StartSpeed + (TopSpeed - StartSpeed) * (1f - Mathf.Exp(-Mathf.Max(0f, s) / SpeedDistance));
 
-        public static float DifficultyAt(float s) => Mathf.Clamp01(s / 3000f);
+        public static float DifficultyAt(float s) => Mathf.Clamp01(s / 2200f);
+
+        /// <summary>How many of the possible lines of coins are really there. Long rides are for the score, not for getting rich.</summary>
+        public static float CoinShareAt(float s) => Mathf.Lerp(1f, 0.4f, Mathf.InverseLerp(300f, 1800f, s));
     }
 }

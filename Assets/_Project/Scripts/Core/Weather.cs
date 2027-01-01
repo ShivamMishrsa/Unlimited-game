@@ -28,6 +28,8 @@ namespace Slidventure.Core
         public float Strength { get; private set; }
         /// <summary>The wind right now, in metres a second to the right.</summary>
         public float Push { get; private set; }
+        /// <summary>0 between narrow walls, where nothing pushes the rider; 1 everywhere else.</summary>
+        public float Open => _open;
         /// <summary>Where the wind blows to: 1 right, -1 left.</summary>
         public float Side { get; private set; } = 1f;
         public readonly List<Strike> Strikes = new List<Strike>();
@@ -163,6 +165,8 @@ namespace Slidventure.Core
                 if (before && i + 1 < course.Rows.Count && course.Rows[i + 1].S < at) continue;
                 low = Mathf.Min(low, row.SafeX); high = Mathf.Max(high, row.SafeX);
                 if (Mathf.Abs(row.S - at) < row.HalfLength + 2.5f) return false;
+                // One surprise at a time.
+                if (row.WakeS > 0f && at > row.WakeS - 8f && at < row.S) return false;
                 if (!before) break;
             }
             if (low > high) return false;
