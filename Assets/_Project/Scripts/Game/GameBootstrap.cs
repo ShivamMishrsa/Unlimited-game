@@ -12,7 +12,7 @@ namespace Slidventure.Game
         const float OverDelay = 0.75f;        // time to watch the crash
         const float TapDelay = 0.3f;          // stops an accidental restart
         const float CountStep = 0.5f;         // 3, 2, 1 after a pause
-        const float ShiftDistance = 2500f;
+        public static float ShiftDistance = 2500f;
 
         public readonly RunSimulation Sim = new RunSimulation();
         public AutoRider Bot;                 // set by the demo mode only
@@ -46,7 +46,7 @@ namespace Slidventure.Game
         Quality _quality;
         int _counted;
         public int QualityLevel => _quality.Level;
-        public void SetQuality(int level) => _quality.Set(level);
+        public void SetQuality(int level) { _quality.Set(level); _quality.Settle(_sun); }
         public int SoundsPlayed => _audio.Played;
         public string StateName => _state.ToString();
         Light _sun;
@@ -111,7 +111,7 @@ namespace Slidventure.Game
             _hud = new GameObject("Hud").AddComponent<Hud>(); _hud.Init();
             _audio = new GameObject("Audio").AddComponent<Audio>(); _audio.Init();
             _wild.Call = (kind, side) => { if (_state == State.Riding) _audio.Animal(kind, side); };
-            _quality = new Quality();
+            _quality = new Quality(); _quality.Settle(_sun);
             _input.Catch = OnPress;
             SetUpMoney();
 
@@ -130,7 +130,9 @@ namespace Slidventure.Game
         /// The first pictures of the title draw every material once, as small as a dot. Phones prepare a material when it is
         /// first seen, and that would make the game stop for a moment in the middle of a ride, when a new world begins.
         /// </summary>
-        System.Collections.IEnumerator Start()
+        void Start() => StartCoroutine(Warm());
+
+        System.Collections.IEnumerator Warm()
         {
             var some = new System.Collections.Generic.Dictionary<Material, Mesh>();
             foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
@@ -144,6 +146,7 @@ namespace Slidventure.Game
             {
                 _mirror.Warm();
                 var at = _camera.transform;
+                _effects.Warm(at.position + at.forward * 3f - at.up * 1.4f);
                 foreach (var one in some)
                 {
                     if (one.Key == null || one.Value == null) continue;      // the rider was dressed again meanwhile
@@ -217,6 +220,7 @@ namespace Slidventure.Game
             _overShown = _offered = _adChecked = _revived = false;
             Show(0f);
             _rider.ClearTracks();
+            if (_quality != null && _quality.Settle(_sun)) StartCoroutine(Warm());
             LastRestartSeconds = Time.realtimeSinceStartup - began;
         }
 
@@ -469,7 +473,7 @@ namespace Slidventure.Game
             _rider.Show(Sim, _path.At(s), _state == State.Riding, _effects, _halos, dt);
             if (Sim.Flying && !Sim.Over) _halos.Light(_rider.Feet + Vector3.up * 0.6f, 2f, new Color(1f, 0.6f, 0.2f, 0.7f));
             _halos.Follow(Sim, _path, _camera.transform);
-            _shafts.Follow(_path, s, _camera.transform.position, -_sun.transform.forward, _mood.Beams, _mood.Sweep, _quality.Level >= 3 ? 5 : 11);
+            _shafts.Follow(_path, s, _camera.transform.position, -_sun.transform.forward, _mood.Beams, _mood.Sweep, _quality.Level >= 4 ? 0 : _quality.Level == 3 ? 3 : 11);
             Timing.Mark("camera, mirror");
             _hud.Follow(Sim, _state == State.Riding);
             Timing.Mark("hud");
@@ -539,13 +543,18 @@ namespace Slidventure.Game
         {
             var pos = _path.At(s).Pos;
             if (pos.sqrMagnitude < ShiftDistance * ShiftDistance) return;
+            Timing.Mark("path");
             _path.Shift(-pos);
+            Timing.Mark("shift: path");
             foreach (Transform group in _world)
                 foreach (Transform child in group)
                     if (group != _rider.transform && group != _effects.transform) child.position -= pos;
+            Timing.Mark("shift: things");
             _rider.transform.position -= pos;
             _rider.ShiftTracks(-pos);
+            Timing.Mark("shift: trails");
             _effects.Shift(-pos);
+            Timing.Mark("shift: effects");
         }
 
         static readonly Color[] Confetti = { new Color(1f, 0.35f, 0.3f), new Color(1f, 0.85f, 0.25f), new Color(0.35f, 0.9f, 0.5f), new Color(0.4f, 0.7f, 1f) };

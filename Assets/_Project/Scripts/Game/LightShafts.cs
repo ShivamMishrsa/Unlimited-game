@@ -39,12 +39,13 @@ namespace Slidventure.Game
         /// <param name="sweep">0: all beams come from the sun. 1: they are searchlights that turn slowly.</param>
         public void Follow(TrackPath path, float s, Vector3 eye, Vector3 sun, float strong, float sweep, int count)
         {
-            bool on = strong > 0.01f;
+            bool on = strong > 0.01f && count > 0;
             if (_draw.enabled != on) _draw.enabled = on;
             if (!on) return;
             count = Mathf.Min(count, Most);
-            int first = Mathf.FloorToInt(s / Gap) + 1;
-            float reach = count * Gap;
+            // The closest beams cover the most of the picture, so slow phones start further away.
+            int first = Mathf.FloorToInt(s / Gap) + (count < 6 ? 2 : 1);
+            float reach = (count + (count < 6 ? 2 : 0)) * Gap;
             for (int i = 0; i < Most; i++)
             {
                 // Every beam has its own place beside the slope, so it stands still while the rider passes.
