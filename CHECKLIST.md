@@ -136,6 +136,9 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [x] Harder: sudden obstacles and sharp bends, quicker speed-up (0.17.0)
 - [x] Far fewer coins in long runs, higher prices, six new rides (0.17.0)
 - [x] Tube no longer sticks to the edge in side wind (0.17.0)
+- [x] Every storm moves the rider, harder at high speed; the ride sways when it is fast (0.18.0)
+- [x] 3D rivers: waves, reflections, shadows, foam and wake (0.18.0)
+- [ ] 0.18.0 tried on a phone: storms strong enough but fair? Rivers smooth? No dizziness from the swaying?
 - [ ] 0.17.0 tried on a phone: hard but fair? Enough time to react? Alarm sound not annoying?
 - [x] Saving on the phone
 - [ ] Google Play Games leaderboard and cloud save (needs the Google Play developer account and the final app ID)

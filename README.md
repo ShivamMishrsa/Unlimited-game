@@ -2,7 +2,7 @@
 
 An endless 3D downhill game for Android and iPhone, made in Unity. "Slidventure" is a working name.
 
-**Status:** version 0.17.0. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
+**Status:** version 0.18.0. The game is complete in test mode: 9 worlds, 3 rides, 8 riders, ads and shop (test ads and a pretend shop, no real money). Store pictures, videos and texts are ready. Open: phone tests, accounts, the online leaderboard, cloud save and the iPhone build. See what the [owner has to do](Docs/Owner-list.md), the [checklist](CHECKLIST.md) and the [game plan](Slidventure-Game-Plan.pdf).
 
 <p>
 <img src="Docs/Screenshots/world-dunes.png" width="180"> <img src="Docs/Screenshots/world-volcano.png" width="180"> <img src="Docs/Screenshots/world-town.png" width="180"> <img src="Docs/Screenshots/world-jungle.png" width="180"> <img src="Docs/Screenshots/world-icecave.png" width="180"> <img src="Docs/Screenshots/world-canyon.png" width="180"> <img src="Docs/Screenshots/world-sky.png" width="180"> <img src="Docs/Screenshots/world-city.png" width="180">
@@ -114,7 +114,9 @@ About once in every world the weather turns, never in the first 300 m. The name 
 | Sky Islands | Thunder cloud | Lightning strikes marked spots |
 | Neon City | Drone with a searchlight | Night storm, wet roofs, flickering neon |
 
-Wind only pushes gently and drops near tunnels and roofs. Strikes always show a mark first.
+Every storm moves the rider: gusts push to one side, and in the volcano and the ice cave the shaking ground pushes left and right in turn. Gusts push up to 45 % harder at top speed, can always be steered against, and drop near tunnels and roofs.
+
+The two rivers (Rainy Town and Jungle River) have real waves that lift the tube and everything that floats, and get higher in a storm. Strikes always show a mark first.
 
 <img src="Docs/Screenshots/storm-dunes.png" width="180"> <img src="Docs/Screenshots/storm-town.png" width="180"> <img src="Docs/Screenshots/storm-snow.png" width="180"> <img src="Docs/Screenshots/storm-volcano.png" width="180">
 
