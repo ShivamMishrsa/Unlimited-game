@@ -214,6 +214,102 @@ namespace Slidventure.Game
             Application.Quit();
         }
 
+        /// <summary>Pictures in the shape of a phone to design the first screen with: "riders" alone on black and on white,
+        /// "worlds" with the rider in front of every big sight, or a world name for the danger right behind the rider.</summary>
+        IEnumerator Home(string what)
+        {
+            const int W = 1080, H = 2340, Own = 30;
+            Quality.Locked = true;
+            FindFirstObjectByType<Hud>().enabled = false;
+            var cam = Camera.main;
+            var rider = FindFirstObjectByType<RiderView>().transform;
+            var me = SaveData.Now;
+            _game.PlainKit = false;
+            me.Owned = 255;
+            yield return new WaitForSeconds(1f);
+            Vector3 f = Vector3.forward, r = Vector3.right, feet = Vector3.zero;
+            void Here() { f = rider.forward; r = rider.right; feet = rider.position; }
+            void Look(string name, Vector3 from, Vector3 to, float angle, int w, int h)
+            {
+                cam.transform.position = feet + f * from.z + r * from.x + Vector3.up * from.y;
+                cam.transform.LookAt(feet + f * to.z + r * to.x + Vector3.up * to.y);
+                cam.fieldOfView = angle;
+                Hidden(Path.Combine(_folder, "home-" + name + ".png"), w, h, false);
+            }
+            IEnumerator Wave() { while (Mathf.Repeat(Time.time, 4.6f) < 1.1f || Mathf.Repeat(Time.time, 4.6f) > 1.4f || Mathf.Repeat(Time.time, 3.1f) < 0.2f) yield return null; }
+
+            if (what == "riders")
+            {
+                var sun = FindFirstObjectByType<Light>();
+                int mask = cam.cullingMask;
+                foreach (CharacterKind who in System.Enum.GetValues(typeof(CharacterKind)))
+                {
+                    _game.FixedPlace = PlaceKind.Dunes;
+                    me.Choose(who);
+                    _game.Prepare();
+                    yield return new WaitForSeconds(0.5f);
+                    yield return Wave();
+                    Here();
+                    foreach (var t in rider.GetComponentsInChildren<Transform>()) t.gameObject.layer = Own;
+                    cam.cullingMask = 1 << Own;
+                    cam.clearFlags = CameraClearFlags.SolidColor;
+                    for (int side = -1; side <= 1; side++)
+                    {
+                        var from = new Vector3(side * 1.5f, 1.35f, side == 0 ? 4f : 3.7f);
+                        sun.transform.rotation = Quaternion.LookRotation(-(f * from.z + r * from.x)) * Quaternion.Euler(34f, 38f, 0f);
+                        Shader.SetGlobalVector("_SlideSunDir", -sun.transform.forward);
+                        cam.backgroundColor = Color.black; Look($"{who}{side + 1}-black", from, new Vector3(0f, 0.95f, 0f), 38f, 1000, 1000);
+                        cam.backgroundColor = Color.white; Look($"{who}{side + 1}-white", from, new Vector3(0f, 0.95f, 0f), 38f, 1000, 1000);
+                    }
+                    cam.cullingMask = mask;
+                    cam.clearFlags = CameraClearFlags.Skybox;
+                }
+            }
+            else if (what == "worlds")
+            {
+                foreach (PlaceKind place in System.Enum.GetValues(typeof(PlaceKind)))
+                {
+                    _game.FixedPlace = place;
+                    me.Choose((CharacterKind)((int)place % 8));
+                    _game.Prepare();
+                    yield return new WaitForSeconds(0.8f);
+                    yield return Wave();
+                    Here();
+                    var old = rider.rotation;
+                    var to = GameObject.Find("Landmark").transform.position - feet; to.y = 0f; to.Normalize();
+                    rider.gameObject.SetActive(false);
+                    f = to; r = Vector3.Cross(Vector3.up, f);
+                    Look(place + "-back", new Vector3(0f, 3.2f, -5f), new Vector3(0f, 2.2f, 20f), 52f, W, H);
+                    Look(place + "-far", new Vector3(0f, 9f, -5f), new Vector3(0f, 8f, 20f), 34f, W, H);
+                    rider.gameObject.SetActive(true);
+                    // Turned around, so the face and the big sight are in one picture.
+                    rider.rotation = Quaternion.LookRotation(Quaternion.AngleAxis(-22f, Vector3.up) * -to, Vector3.up);
+                    Look(place + "-hero", new Vector3(0f, 1.5f, -4.6f), new Vector3(0f, 1.75f, 0f), 52f, W, H);
+                    Look(place + "-low", new Vector3(0.5f, 0.75f, -4f), new Vector3(0.1f, 1.75f, 0f), 56f, W, H);
+                    rider.rotation = old;
+                }
+            }
+            else
+            {
+                _game.FixedPlace = (PlaceKind)System.Enum.Parse(typeof(PlaceKind), what, true);
+                _game.Bot = new AutoRider();
+                _game.Prepare();
+                yield return null;
+                _game.StartRun();
+                while (_sim.S < 100f) yield return null;
+                for (int i = 0; i < 2; i++) { PutBump(); yield return new WaitForSeconds(1f); }
+                for (int i = 0; i < 6; i++)
+                {
+                    yield return new WaitForSeconds(0.25f);
+                    Here();
+                    Look(what + "-chase" + i, new Vector3(-1.3f, 1f, 4.6f), new Vector3(0f, 1.7f, 0f), 54f, W, H);
+                    Look(what + "-side" + i, new Vector3(3.4f, 1.1f, 3.4f), new Vector3(0f, 1.7f, 0f), 54f, W, H);
+                }
+            }
+            Log("home done");
+            Application.Quit();
+        }
+
         IEnumerator Posters()
         {
             Quality.Locked = true;
