@@ -25,14 +25,14 @@ namespace Slidventure.Game
 
         public void Init(Material material, Material halo)
         {
-            _stone = new Material(material); _glow = new Material(halo);
+            _stone = new Material(Resources.Load<Material>("Far")); _glow = new Material(halo);
             _front = Group("Landmark", 0);
             _back = Group("Landmark behind", 1);
             // Made beside the game, so the start and a new world never wait for them.
             for (int i = 0; i < _sights.Length; i++)
             {
                 var place = (PlaceKind)i;
-                _sights[i] = new Sight { Made = Task.Run(() => LandmarkModels.Of(place)) };
+                _sights[i] = new Sight { Made = Task.Run(() => { var made = LandmarkModels.Of(place); made.Item1.Weld(); return made; }) };
             }
         }
 
@@ -61,6 +61,8 @@ namespace Slidventure.Game
         /// <param name="title">The camera looks back up the slope, so the sight has to stand there.</param>
         public void Follow(PlaceKind place, TrackPath path, float s, Vector3 eye, float storm, bool title, float dt)
         {
+            // The others are finished one by one while the title is shown, so a new world finds its sight ready.
+            if (title && !_still) for (int i = 0; i < _sights.Length; i++) if (_sights[i].Made != null && _sights[i].Made.IsCompleted) { Ready((PlaceKind)i); break; }
             var way = path.At(s + 70f).Fwd;
             float heading = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg;
             _heading = _still ? heading : Mathf.LerpAngle(_heading, heading, 1f - Mathf.Exp(-1.5f * dt));
@@ -147,6 +149,7 @@ namespace Slidventure.Game
             for (int i = 0; i < _at.Count / 4; i++) { int t = i * 6, v = i * 4; tris[t] = v; tris[t + 1] = v + 1; tris[t + 2] = v + 2; tris[t + 3] = v; tris[t + 4] = v + 2; tris[t + 5] = v + 3; }
             m.triangles = tris;
             m.RecalculateBounds();
+            m.UploadMeshData(true);
             return m;
         }
     }

@@ -11,6 +11,8 @@ namespace Slidventure.Game
         public static float S;
         static readonly Stopwatch Clock = Stopwatch.StartNew();
         static double _last, _total;
+        /// <summary>Every single step that took long, in the order they happened.</summary>
+        public static readonly List<string> Slow = new List<string>();
 
         /// <summary>All steps since the last reset.</summary>
         public static double Total(bool reset = false) { double t = _total; if (reset) _total = 0; return t; }
@@ -26,6 +28,7 @@ namespace Slidventure.Game
             _last = now;
             if (!On) return;
             _total += took;
+            if (took > 0.7) Slow.Add($"{step} {took:0.0} ms at {S:0} m");
             Steps.TryGetValue(step, out var old);
             Steps[step] = (old.Sum + took, took > old.Worst ? took : old.Worst, took > old.Worst ? S : old.At, old.Count + 1);
         }

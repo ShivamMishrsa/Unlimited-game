@@ -140,7 +140,14 @@ namespace Slidventure.Game
             for (var part = AddGround(s0, s1); part.MoveNext();) yield return true;
             AddRoof(s0, s1);
             yield return true;
+            _models.Clear();
             for (var part = AddScenery(index, s0, s1); part.MoveNext();) yield return true;
+            foreach (var (model, place) in _models)
+            {
+                int at = 0;
+                while (!_build.Append(model, place, ref at, 250)) yield return true;
+                yield return true;
+            }
             Timing.Mark("slope");
             _build.WriteTo(piece.Mesh);
             Timing.Mark("slope to card");
@@ -671,9 +678,12 @@ namespace Slidventure.Game
                 // Trees stand straight up, not at right angles to the slope.
                 var pos = f.Point(x, height) - Origin;
                 var rot = Quaternion.LookRotation(Vector3.ProjectOnPlane(f.Fwd, Vector3.up)) * Quaternion.Euler(0, turn, 0);
-                _build.Append(model, Matrix4x4.TRS(pos, rot, Vector3.one * scale));
+                _models.Add((model, Matrix4x4.TRS(pos, rot, Vector3.one * scale)));
             }
         }
+
+        // What was placed on the piece that is being built; it is copied afterwards, a few corners at a time.
+        readonly List<(LowPolyMesh Model, Matrix4x4 At)> _models = new List<(LowPolyMesh, Matrix4x4)>();
 
         static readonly Vector2[] RoofShape = { new Vector2(-19f, 13f), new Vector2(-10f, 17.5f), new Vector2(0f, 19f), new Vector2(10f, 17.5f), new Vector2(19f, 13f) };
 

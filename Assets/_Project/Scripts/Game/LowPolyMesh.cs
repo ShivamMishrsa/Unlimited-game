@@ -415,19 +415,26 @@ namespace Slidventure.Game
         }
 
         /// <summary>Copies another model in, already placed. Used to bake scenery into one mesh per slope piece.</summary>
-        public void Append(LowPolyMesh other, Matrix4x4 m)
+        public void Append(LowPolyMesh other, Matrix4x4 m) { int at = 0; while (!Append(other, m, ref at, int.MaxValue)) { } }
+
+        /// <summary>The same in small steps, so a big model never takes a whole picture's time. True when it is complete.</summary>
+        public bool Append(LowPolyMesh other, Matrix4x4 m, ref int at, int most)
         {
             other.Weld();
-            int first = Verts.Count;
-            for (int i = 0; i < other.Verts.Count; i++)
+            int total = other.Verts.Count, to = most > total - at ? total : at + most;
+            for (int i = at; i < to; i++)
             {
                 Verts.Add(m.MultiplyPoint3x4(other.Verts[i]));
                 Normals.Add(m.MultiplyVector(other.Normals[i]).normalized);
                 Colors.Add(other.Colors[i]);
                 Skins.Add(other.Skins[i]);
             }
+            at = to;
+            if (to < total) return false;
+            int first = Verts.Count - total;
             for (int i = 0; i < other._tris.Count; i++) _tris.Add(other._tris[i] + first);
             for (int i = 0; i < other._leaves.Count; i++) _leaves.Add(other._leaves[i] + first);
+            return true;
         }
 
         /// <summary>Solid triangles first; leaves are a second part, because they need another material.</summary>

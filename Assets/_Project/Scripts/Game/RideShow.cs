@@ -120,8 +120,7 @@ namespace Slidventure.Game
 
         public void Shift(Vector3 offset)
         {
-            foreach (var t in _ribbons)
-                for (int i = 0; i < t.positionCount; i++) t.SetPosition(i, t.GetPosition(i) + offset);
+            foreach (var t in _ribbons) RiderView.Move(t, offset);
         }
     }
 }

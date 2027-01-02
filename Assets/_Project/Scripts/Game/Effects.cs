@@ -383,6 +383,13 @@ namespace Slidventure.Game
             _streaks.Clear();
         }
 
+        /// <summary>One dot of everything, too small to see. The phone prepares each effect when it is first drawn, and that must not happen in a ride.</summary>
+        public void Warm(Vector3 at)
+        {
+            foreach (var ps in GetComponentsInChildren<ParticleSystem>(true))
+                for (int i = 0; i < 2; i++) ps.Emit(new ParticleSystem.EmitParams { position = at, velocity = Vector3.up * 0.01f, startSize = 0.002f, startLifetime = 0.15f, startColor = new Color(1f, 1f, 1f, 0.02f) }, 1);
+        }
+
         public void ClearAll()
         {
             foreach (var ps in new[] { _spray, _danger, _burst, _spark, _puffs, _streaks, _rain, _fire, _rush, _chips, _rings }) ps.Clear();

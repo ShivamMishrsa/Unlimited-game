@@ -261,10 +261,20 @@ namespace Slidventure.Game
             _show.Follow(ride, _skin[(int)ride], riding && !sim.Over, Waiting && Preview.HasValue, f, riding ? sim.Speed : 0f, effects, halos, dt);
         }
 
+        static Vector3[] _points = new Vector3[256];
+
+        /// <summary>All points of a trail at once: one by one takes so long that the picture stops.</summary>
+        public static void Move(TrailRenderer trail, Vector3 offset)
+        {
+            if (trail.positionCount > _points.Length) _points = new Vector3[trail.positionCount * 2];
+            int n = trail.GetPositions(_points);
+            for (int i = 0; i < n; i++) _points[i] += offset;
+            if (n > 0) trail.SetPositions(_points);
+        }
+
         public void ShiftTracks(Vector3 offset)
         {
-            foreach (var t in _tracks)
-                for (int i = 0; i < t.positionCount; i++) t.SetPosition(i, t.GetPosition(i) + offset);
+            foreach (var t in _tracks) Move(t, offset);
             _show.Shift(offset);
         }
 
