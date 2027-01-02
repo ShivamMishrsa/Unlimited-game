@@ -21,7 +21,7 @@ namespace Slidventure.Game
             gameObject.AddComponent<AudioListener>();
 
             var far = new Material(material);
-            far.SetFloat("_HazeAmount", 0.42f);
+            far.SetFloat("_HazeAmount", 0.62f);
             FarMaterial = far;
             // Far mountains travel with the camera, so they are always on the horizon.
             _mountains = new GameObject("Mountains").transform;

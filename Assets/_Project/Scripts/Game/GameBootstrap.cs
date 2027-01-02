@@ -32,6 +32,7 @@ namespace Slidventure.Game
         RiderView _rider;
         DangerView _danger;
         ChaseCamera _camera;
+        Landmarks _sights;
         Effects _effects;
         WeatherView _storm;
         Hud _hud;
@@ -96,6 +97,7 @@ namespace Slidventure.Game
             _storm.Landed = OnStrike;
             _storm.Thunder = () => { if (_state == State.Riding) _audio.Play("thunder", 0.5f, Random.Range(0.75f, 1f)); };
             _camera = new GameObject("Camera").AddComponent<ChaseCamera>(); _camera.Init(lowPoly);
+            _sights = new GameObject("Landmarks").AddComponent<Landmarks>(); _sights.Init(lowPoly, Resources.Load<Material>("Halo"));
             _mirror = new GameObject("Mirror").AddComponent<MirrorView>(); _mirror.Init(_camera.Camera);
             _contact = new GameObject("Contact shadows").AddComponent<ContactShadows>(); _contact.Init(Sim.Course);
             _mood = new Mood(_sun, _camera.FarMaterial);
@@ -203,6 +205,7 @@ namespace Slidventure.Game
             _danger.Restart(_place);
             _storm.Restart();
             _mirror.Restart();
+            _sights.Restart();
             _effects.ClearAll();
             _input.Reset();
             _overShown = _offered = _adChecked = _revived = false;
@@ -452,6 +455,7 @@ namespace Slidventure.Game
             _danger.Follow(Sim, _path, dt);
             Timing.Mark("danger");
             _camera.Follow(Sim, _path, _rider.Feet, dt, _state == State.Title);
+            _sights.Follow(Sim.Course.SpanAt(s + 16f).Place, _path, s, _camera.transform.position, Sim.Weather.Strength, _state == State.Title, dt);
             _mirror.Follow(Sim, _path, _storm.Wet, dt);
             _contact.Follow(Sim, _path);
             Timing.Mark("camera, mirror");

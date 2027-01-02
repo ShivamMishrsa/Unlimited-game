@@ -6,7 +6,7 @@ namespace Slidventure.Game
     /// <summary>Sky, haze and light of each place, with a soft change from one to the next.</summary>
     public sealed class Mood
     {
-        struct Look { public Color Haze, SkyMiddle, SkyTop, Up, Down, Sun, Far, Disc; public float Stars, Clouds; }
+        struct Look { public Color Haze, SkyMiddle, SkyTop, Up, Down, Sun, Far, Disc; public float Stars, Clouds, Aurora, Rainbow; }
 
         readonly Light _sun;
         readonly Material _far;
@@ -25,7 +25,7 @@ namespace Slidventure.Game
         static Look LookOf(PlaceKind place)
         {
             var w = Worlds.Of(place);
-            return new Look { Haze = w.Haze, SkyMiddle = w.SkyMiddle, SkyTop = w.SkyTop, Up = w.Up, Down = w.Down, Sun = w.Sun, Far = w.Far, Disc = w.Disc, Stars = w.Stars, Clouds = w.Clouds };
+            return new Look { Haze = w.Haze, SkyMiddle = w.SkyMiddle, SkyTop = w.SkyTop, Up = w.Up, Down = w.Down, Sun = w.Sun, Far = w.Far, Disc = w.Disc, Stars = w.Stars, Clouds = w.Clouds, Aurora = w.Aurora, Rainbow = w.Rainbow };
         }
 
         public void Follow(PlaceKind place, float dt)
@@ -53,10 +53,12 @@ namespace Slidventure.Game
             _now.Disc = Color.Lerp(_now.Disc, to.Disc, k);
             _now.Stars = Mathf.Lerp(_now.Stars, to.Stars, k);
             _now.Clouds = Mathf.Lerp(_now.Clouds, to.Clouds, k);
+            _now.Aurora = Mathf.Lerp(_now.Aurora, to.Aurora, k);
+            _now.Rainbow = Mathf.Lerp(_now.Rainbow, to.Rainbow, k);
         }
 
         static readonly int Haze = Shader.PropertyToID("_SlideHaze"), Mid = Shader.PropertyToID("_SlideSkyMiddle"), Top = Shader.PropertyToID("_SlideSkyTop"),
-            Up = Shader.PropertyToID("_SlideAmbientUp"), Down = Shader.PropertyToID("_SlideAmbientDown"), Tint = Shader.PropertyToID("_Tint"), Disc = Shader.PropertyToID("_SlideDisc"), Stars = Shader.PropertyToID("_SlideStars"), Clouds = Shader.PropertyToID("_SlideClouds");
+            Up = Shader.PropertyToID("_SlideAmbientUp"), Down = Shader.PropertyToID("_SlideAmbientDown"), Tint = Shader.PropertyToID("_Tint"), Disc = Shader.PropertyToID("_SlideDisc"), Stars = Shader.PropertyToID("_SlideStars"), Clouds = Shader.PropertyToID("_SlideClouds"), Show = Shader.PropertyToID("_SlideShow");
 
         static readonly int Range = Shader.PropertyToID("_SlideHazeRange");
 
@@ -74,10 +76,11 @@ namespace Slidventure.Game
             Shader.SetGlobalColor(Disc, (_now.Disc * (1f - 0.9f * _k)).linear);
             Shader.SetGlobalFloat(Stars, _now.Stars * (1f - _k));
             Shader.SetGlobalFloat(Clouds, Mathf.Lerp(_now.Clouds, _storm.Clouds, _k));
+            Shader.SetGlobalVector(Show, new Vector4(_now.Aurora * (1f - _k), _now.Rainbow * (1f - _k), 0f, 0f));
             _sun.color = Color.Lerp(_now.Sun, _now.Sun * (_storm.Light * 0.6f), _k);
             // The mountains sink into the storm.
             _far.SetColor(Tint, Color.Lerp(_now.Far, _storm.Haze, _k * 0.6f));
-            _far.SetFloat("_HazeAmount", Mathf.Lerp(0.42f, 0.86f, _k));
+            _far.SetFloat("_HazeAmount", Mathf.Lerp(0.62f, 0.9f, _k));
         }
     }
 }

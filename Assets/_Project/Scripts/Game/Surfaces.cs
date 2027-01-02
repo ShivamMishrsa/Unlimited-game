@@ -16,18 +16,20 @@ namespace Slidventure.Game
 
         static void Fill()
         {
-            _kinds = new Dictionary<int, Surface>();
-            Add(Surface.Snow, 0xF4F8FF, 0xDCE9FA, 0xFFFDF8, 0xEAF6FF, 0xE6F2FF);
-            Add(Surface.Wood, 0xA8683A, 0x7C4826, 0xE3AE74, 0x5B3A2A, 0x7A513A, 0x33262E, 0x8A5A5C, 0x8A5A3C);
-            Add(Surface.Rock, 0x7E8BA6, 0x5F6B87, 0x8F8C86, 0x6B6A6B, 0x3A2B4A, 0xD8CDCB, 0xB3A3A4, 0x4A4F86, 0x9C86DA, 0x7B66BE, 0xC2B2F0, 0x67539E,
+            // Filled first and shown later: models are made on several threads.
+            var kinds = new Dictionary<int, Surface>();
+            Add(kinds, Surface.Snow, 0xF4F8FF, 0xDCE9FA, 0xFFFDF8, 0xEAF6FF, 0xE6F2FF);
+            Add(kinds, Surface.Wood, 0xA8683A, 0x7C4826, 0xE3AE74, 0x5B3A2A, 0x7A513A, 0x33262E, 0x8A5A5C, 0x8A5A3C);
+            Add(kinds, Surface.Rock, 0x7E8BA6, 0x5F6B87, 0x8F8C86, 0x6B6A6B, 0x3A2B4A, 0xD8CDCB, 0xB3A3A4, 0x4A4F86, 0x9C86DA, 0x7B66BE, 0xC2B2F0, 0x67539E,
                 0x57424E, 0x5C4A5A, 0x4C3C4C, 0x8A7480, 0xD9CDB8, 0xE4D9C4, 0xF6F1E6, 0x5A6284, 0x7A84A8, 0x434A68, 0x7A55B8, 0x9A78D4, 0x5E3E98, 0xC98F4E, 0x4E3D4B);
-            Add(Surface.Strata, 0xD5743A, 0xB2532B, 0xE89A57);
-            Add(Surface.Earth, 0xF2CE98, 0xF0C07E, 0x4C9A57, 0x74BF4B, 0x8CDD9A, 0x6FC788, 0xD9CB9A);
-            Add(Surface.Water, 0x2FB3DC, 0x45C3E6, 0x0F5C8C);
-            Add(Surface.Ice, 0x7CCBEF, 0x1F6FB4, 0xC9F0FF, 0xA9E4FA, 0xE9F8FF, 0xBDEBFF, 0x86CDF4, 0xE4F8FF, 0x5E9FDC, 0x83C2EE);
+            Add(kinds, Surface.Strata, 0xD5743A, 0xB2532B, 0xE89A57);
+            Add(kinds, Surface.Earth, 0xF2CE98, 0xF0C07E, 0x4C9A57, 0x74BF4B, 0x8CDD9A, 0x6FC788, 0xD9CB9A);
+            Add(kinds, Surface.Water, 0x2FB3DC, 0x45C3E6, 0x0F5C8C);
+            Add(kinds, Surface.Ice, 0x7CCBEF, 0x1F6FB4, 0xC9F0FF, 0xA9E4FA, 0xE9F8FF, 0xBDEBFF, 0x86CDF4, 0xE4F8FF, 0x5E9FDC, 0x83C2EE);
+            _kinds = kinds;
         }
 
-        static void Add(Surface kind, params int[] colors) { foreach (int c in colors) _kinds[c] = kind; }
+        static void Add(Dictionary<int, Surface> kinds, Surface kind, params int[] colors) { foreach (int c in colors) kinds[c] = kind; }
 
         // ---- Materials ----
 

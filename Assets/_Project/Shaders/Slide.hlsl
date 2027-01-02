@@ -91,8 +91,9 @@ half3 Around(half3 dir)
 
 half3 Haze(half3 col, float dist, half3 toEye)
 {
-    // Less candy, more daylight.
-    col = lerp(dot(col, half3(0.3, 0.59, 0.11)).xxx, col, 0.88h);
+    // Clear colours with a little more depth in the shadows.
+    col = lerp(dot(col, half3(0.3, 0.59, 0.11)).xxx, col, 1.02h);
+    col = max(0.0h, lerp(col, col * col * (3.0h - 2.0h * col), step(col, 1.0h) * 0.16h));
     half haze = saturate((dist - _SlideHazeRange.x) * _SlideHazeRange.y);
     half toSun = pow(saturate(dot(-toEye, (half3)_SlideSunDir.xyz)), 6.0h);
     half3 far = _SlideHaze.rgb + _MainLightColor.rgb * toSun * 0.18h;
