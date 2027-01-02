@@ -126,7 +126,8 @@ namespace Slidventure.Game
             _under = Mathf.Lerp(_under, low, 1f - Mathf.Exp(-7f * dt));
             for (int i = 0; i < _roots.Length; i++)
             {
-                bool on = _out[i] > 0.01f;
+                // Far behind the camera nobody sees it, but it would still be drawn for its shadow.
+                bool on = _out[i] > 0.01f && (sim.Over || _gap < Tuning.DangerNear + 2f);
                 if (_roots[i].gameObject.activeSelf != on) _roots[i].gameObject.SetActive(on);
                 if (on) Move((PlaceKind)i, _roots[i], _parts[i], f, Radius, Mathf.Max(0.01f, Mathf.SmoothStep(0f, 1f, _out[i])), height, bounce);
             }

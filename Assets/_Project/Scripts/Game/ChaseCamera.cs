@@ -21,7 +21,7 @@ namespace Slidventure.Game
             _cam.clearFlags = CameraClearFlags.Skybox;
             gameObject.AddComponent<AudioListener>();
 
-            var far = new Material(material);
+            var far = new Material(Resources.Load<Material>("Far"));
             far.SetFloat("_HazeAmount", 0.62f);
             FarMaterial = far;
             // Far mountains travel with the camera, so they are always on the horizon.

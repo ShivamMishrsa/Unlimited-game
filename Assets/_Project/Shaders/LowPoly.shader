@@ -21,7 +21,7 @@ Shader "Slidventure/LowPoly"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
-            #pragma multi_compile_fragment _ _SLIDE_SIMPLE
+            #pragma multi_compile _ _SLIDE_SIMPLE
             #pragma multi_compile_local_fragment _ _FADE
             #define _MIST_MOVES !_SLIDE_SIMPLE
             #include "Slide.hlsl"
@@ -33,6 +33,7 @@ Shader "Slidventure/LowPoly"
                 float3 world : TEXCOORD0;
                 half3 normal : TEXCOORD1;
                 float4 skin : TEXCOORD2;
+                AIR_PASS(3, 4)
             };
 
             Varyings vert(Attributes v)
@@ -43,6 +44,7 @@ Shader "Slidventure/LowPoly"
                 o.normal = TransformObjectToWorldNormal(v.normal);
                 o.color = half4(SRGBToLinear(v.color.rgb) * _Tint.rgb, v.color.a);   // vertex colours are written as sRGB
                 o.skin = v.skin;
+                AIR_CORNER(o, o.world)
                 return o;
             }
 
@@ -80,10 +82,10 @@ Shader "Slidventure/LowPoly"
                 int kind = (int)(i.skin.w + 0.5);
                 float3 t = i.skin.xyz;
                 half near = saturate(1.25h - dist * 0.011h);
-                // Slow phones read half as many pictures and get no small bumps.
+                // Slow phones read fewer pictures and get no small bumps.
                 #if _SLIDE_SIMPLE
                     #define SECOND(uv) half4(a.g, a.r, 0.5h, 0.5h)
-                    #define MATERIAL(uv, which) half4(0.5h, 0.5h, a.g, 0.8h)
+                    #define MATERIAL(uv, which) half4(0.5h, 0.5h, SAMPLE_TEXTURE2D_ARRAY(_SlideMaterials, sampler_SlideMaterials, uv, which).b, 0.8h)
                     near *= 0.5h;
                 #else
                     #define SECOND(uv) Noise(uv)
@@ -363,7 +365,7 @@ Shader "Slidventure/LowPoly"
                 col = lerp(base * 1.15h, col, own);
                 col = Film(col);
                 col = lerp(col, _Glow.rgb, _Glow.a);
-                return half4(Haze(col, dist, eye), 1);
+                return half4(HAZE(col, dist, eye, i), 1);
             }
             ENDHLSL
         }

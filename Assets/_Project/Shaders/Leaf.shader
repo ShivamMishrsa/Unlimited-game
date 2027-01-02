@@ -40,6 +40,7 @@ Shader "Slidventure/Leaf"
             #pragma fragment frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _SLIDE_SIMPLE
 
             struct Varyings
             {
@@ -48,6 +49,7 @@ Shader "Slidventure/Leaf"
                 float3 world : TEXCOORD0;
                 half3 normal : TEXCOORD1;
                 float2 uv : TEXCOORD2;
+                AIR_PASS(3, 4)
             };
 
             Varyings vert(Attributes v)
@@ -58,6 +60,7 @@ Shader "Slidventure/Leaf"
                 o.normal = TransformObjectToWorldNormal(v.normal);
                 o.color = half4(SRGBToLinear(v.color.rgb) * _Tint.rgb, v.color.a);
                 o.uv = v.skin.xy;
+                AIR_CORNER(o, o.world)
                 return o;
             }
 
@@ -80,7 +83,7 @@ Shader "Slidventure/Leaf"
                 half through = pow(saturate(dot(-eye, sun.direction)), 3.0h) * 0.5h * shade;
                 half3 ambient = lerp(_SlideAmbientDown.rgb, _SlideAmbientUp.rgb, n.y * 0.5h + 0.5h);
                 half3 col = base * (ambient + sun.color * (lit + through));
-                return half4(Haze(Film(col), dist, eye), cover);
+                return half4(HAZE(Film(col), dist, eye, i), cover);
             }
             ENDHLSL
         }

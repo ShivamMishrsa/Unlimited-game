@@ -102,13 +102,12 @@ Light SlideSun(float3 world)
     return sun;
 }
 
-half3 Haze(half3 col, float dist, half3 toEye)
+// What the air adds between the eye and a place: rgb is its colour, a how much of it there is.
+struct SlideAir { half4 mist, far; };
+
+SlideAir AirAt(float dist, half3 toEye)
 {
-    // Clear colours with a little more depth in the shadows.
-    // Dull places gain the most, so nothing that is bright already gets loud.
-    half most = max(col.r, max(col.g, col.b)), dull = 1.0h - saturate((most - min(col.r, min(col.g, col.b))) / max(most, 0.01h));
-    col = lerp(dot(col, half3(0.3, 0.59, 0.11)).xxx, col, 1.02h + 0.24h * dull);
-    col = max(0.0h, lerp(col, col * col * (3.0h - 2.0h * col), step(col, 1.0h) * 0.16h));
+    SlideAir air;
     half haze = saturate((dist - _SlideHazeRange.x) * _SlideHazeRange.y);
     half toSun = pow(saturate(dot(-toEye, (half3)_SlideSunDir.xyz)), 6.0h);
     half ahead = saturate(dot(-toEye, (half3)_SlideAhead.xyz));
@@ -122,9 +121,36 @@ half3 Haze(half3 col, float dist, half3 toEye)
         thick *= 0.45h + 1.1h * Noise(world.xz * 0.017 + float2(_Time.y * 0.012, _Time.y * 0.007)).r;
     #endif
     half way = saturate((dist - 12) * 0.0125);
-    col = lerp(col, _SlideMist.rgb + glow, saturate(thick * way * (2.0h - way)) * _SlideMist.a);
+    air.mist = half4(_SlideMist.rgb + glow, saturate(thick * way * (2.0h - way)) * _SlideMist.a);
     // Far things take the colour of the sky behind them, so they melt into it.
-    half3 far = lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, smoothstep(-0.03h, 0.15h, -toEye.y) * 0.75h) + glow;
-    return lerp(col, far, haze * haze * (1.5h - 0.5h * haze) * _HazeAmount);
+    air.far = half4(lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, smoothstep(-0.03h, 0.15h, -toEye.y) * 0.75h) + glow, haze * haze * (1.5h - 0.5h * haze) * _HazeAmount);
+    return air;
 }
+
+half3 Haze(half3 col, half4 mist, half4 far)
+{
+    // Clear colours with a little more depth in the shadows.
+    // Dull places gain the most, so nothing that is bright already gets loud.
+    half most = max(col.r, max(col.g, col.b)), dull = 1.0h - saturate((most - min(col.r, min(col.g, col.b))) / max(most, 0.01h));
+    col = lerp(dot(col, half3(0.3, 0.59, 0.11)).xxx, col, 1.02h + 0.24h * dull);
+    col = max(0.0h, lerp(col, col * col * (3.0h - 2.0h * col), step(col, 1.0h) * 0.16h));
+    return lerp(lerp(col, mist.rgb, mist.a), far.rgb, far.a);
+}
+
+half3 Haze(half3 col, float dist, half3 toEye)
+{
+    SlideAir air = AirAt(dist, toEye);
+    return Haze(col, air.mist, air.far);
+}
+
+// On slow phones the air is worked out at the corners only.
+#if _SLIDE_SIMPLE
+    #define AIR_PASS(n, m) half4 mist : TEXCOORD##n; half4 far : TEXCOORD##m;
+    #define AIR_CORNER(o, place) { float3 way = _WorldSpaceCameraPos - place; float dist = length(way); SlideAir air = AirAt(dist, (half3)(way / dist)); o.mist = air.mist; o.far = air.far; }
+    #define HAZE(col, dist, eye, i) Haze(col, i.mist, i.far)
+#else
+    #define AIR_PASS(n, m)
+    #define AIR_CORNER(o, place)
+    #define HAZE(col, dist, eye, i) Haze(col, dist, eye)
+#endif
 #endif
