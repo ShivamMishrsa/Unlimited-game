@@ -50,7 +50,7 @@ Eight riders, each with one small power that always works, and one big power. Th
 | Rider | Power | Big power | How to get |
 |---|---|---|---|
 | Kai | Starts with a shield | **Hero shield:** smashes through everything | Free |
-| Luna | Tricks give 20% more points | **Super trick:** flies up and spins for 500 points | 200 tricks and 25,000 coins |
+| Luna | Tricks give 20% more points | **Super trick:** flies up and spins for 500 points | 200 tricks and 16,000 coins |
 | Pip | Steers better on ice and water | **Ice dash:** a fast slide through everything, even over gaps | 50,000 m on the tube and 75,000 coins |
 | Max | Power-ups last 20% longer | **Power party:** magnet, shield and double score together | 500 power-ups and 130,000 coins |
 | Zuri | Finds more gems and shortcuts | **Gold rush:** every coin counts three times | 1,000 gems and 220,000 coins |

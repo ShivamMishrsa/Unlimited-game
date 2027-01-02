@@ -176,10 +176,10 @@ namespace Slidventure.Tests
         [Test]
         public void BuyingNeedsEnoughCoinsAndHappensOnce()
         {
-            var p = new Profile { Coins = 24999, Tricks = 200 };
+            var p = new Profile { Coins = 15999, Tricks = 200 };
             Assert.IsFalse(p.Buy(CharacterKind.Luna));
-            Assert.AreEqual(24999, p.Coins);
-            p.Coins = 25500;
+            Assert.AreEqual(15999, p.Coins);
+            p.Coins = 16500;
             Assert.IsTrue(p.Buy(CharacterKind.Luna));
             Assert.AreEqual(500, p.Coins);
             Assert.AreEqual(CharacterKind.Luna, p.Who);
@@ -555,7 +555,8 @@ namespace Slidventure.Tests
             // Half an hour of play a day, with a third of it lost to menus and starting again, plus a gift and the daily ride.
             float day = 20f * coins.Sum() / minutes.Sum() + (float)Profile.Gifts.Average() + Profile.DailyCoins;
             TestContext.WriteLine($"{day:0} coins a day: Luna after {Characters.Of(CharacterKind.Luna).Price / day:0.0} days, Bolt after {Characters.Of(CharacterKind.Bolt).Price / day:0.0}");
-            Assert.That(Characters.Of(CharacterKind.Luna).Price / day, Is.InRange(4f, 12f), report);
+            // The first new rider takes about a week, not longer.
+            Assert.That(Characters.Of(CharacterKind.Luna).Price / day, Is.InRange(4f, 7f), report);
         }
     }
 }

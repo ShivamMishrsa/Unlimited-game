@@ -24,7 +24,7 @@ namespace Slidventure.Core
         static readonly Character[] All =
         {
             new Character { Name = "Kai", Power = "Starts with a shield" },
-            new Character { Name = "Luna", Price = 25000, Goal = "Do {0} tricks", Target = 200, Power = "Tricks give 20% more points" },
+            new Character { Name = "Luna", Price = 16000, Goal = "Do {0} tricks", Target = 200, Power = "Tricks give 20% more points" },
             new Character { Name = "Max", Price = 130000, Goal = "Pick up {0} power-ups", Target = 500, Power = "Power-ups last 20% longer" },
             new Character { Name = "Zuri", Price = 220000, Goal = "Collect {0} gems", Target = 1000, Power = "Finds more gems and shortcuts" },
             new Character { Name = "Pip", Price = 75000, Goal = "Ride {0} m on the tube", Target = 50000, Power = "Steers better on ice and water" },
