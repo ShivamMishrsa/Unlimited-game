@@ -480,6 +480,8 @@ namespace Slidventure.Game
             if (_state == State.Riding && Sim.Weather.Phase == WeatherPhase.Storm && Weather.Quakes(Sim.Weather.Place)) _camera.Shake(0.2f + 0.12f * Mathf.Abs(Sim.Weather.Push));
             if (_state == State.Riding && Sim.DangerCloseness > 0.02f && !Sim.DangerFrozen)
                 _effects.Front(Sim.Span.Place, _path.At(_danger.FrontS), _danger.FrontHeight, _danger.Radius, Sim.Speed, Sim.DangerCloseness, dt);
+            if (_state == State.Riding && Sim.DangerCloseness > 0.02f && !Sim.DangerFrozen)
+                _effects.Shroud(Sim.Span.Place, _path.At(_danger.FrontS), _danger.Centre, _danger.Radius, Sim.Speed, dt);
             if (_state == State.Riding)
             {
                 _rush = Mathf.MoveTowards(_rush, Sim.Flying || Sim.Launching ? 1f : Sim.Fast * 0.8f, dt * 2f);
@@ -571,11 +573,12 @@ namespace Slidventure.Game
                     case RunEventKind.SharpBend: if (_turned++ < 2) _hud.Say("Sharp turn!", new Color(1f, 0.82f, 0.2f)); break;
                     case RunEventKind.Mud: _effects.Burst(_rider.Feet, fwd * 0.6f, 14, 0.26f); _camera.Shake(0.4f); _hud.Say("Sinking sand!", new Color(1f, 0.8f, 0.45f)); break;
                     case RunEventKind.Bounce: _camera.Shake(0.45f); _effects.Burst(_rider.Feet, fwd * 0.7f, 8, 0.2f); break;
-                    case RunEventKind.Coin: _effects.Sparkle(body, fwd * 0.9f, 4, new Color(1f, 0.85f, 0.25f)); break;
-                    case RunEventKind.Orb: _effects.Sparkle(body, fwd * 0.9f, 22, new Color(1f, 0.55f, 0.15f)); _hud.Say("Boost!", new Color(1f, 0.62f, 0.2f)); break;
+                    case RunEventKind.Coin: _effects.Sparkle(body, fwd * 0.9f, 4, new Color(1f, 0.85f, 0.25f)); _effects.Pop(body, fwd, 1.5f, new Color(1f, 0.85f, 0.3f)); break;
+                    case RunEventKind.Orb: _effects.Sparkle(body, fwd * 0.9f, 22, new Color(1f, 0.55f, 0.15f)); _effects.Pop(body, fwd, 3.4f, new Color(1f, 0.6f, 0.2f)); _hud.Say("Boost!", new Color(1f, 0.62f, 0.2f)); break;
                     case RunEventKind.PowerUp:
                         var color = (Color)PowerIcons.ColorOf(e.Power);
                         _effects.Sparkle(body, fwd * 0.9f, 26, color);
+                        _effects.Pop(body, fwd, 3.6f, color);
                         _hud.Say(PowerIcons.Names[(int)e.Power], Color.Lerp(color, Color.white, 0.45f));
                         break;
                     case RunEventKind.Boosted:
@@ -596,11 +599,13 @@ namespace Slidventure.Game
                     case RunEventKind.BigUsed:
                         Color big = BigView.ColorOf(Sim.Kit.Big.Value);
                         _effects.Sparkle(body, fwd * 0.9f, 60, big);
+                        _effects.Pop(body, fwd, 7f, big);
                         _camera.Shake(0.6f);
                         _hud.Say(BigPowers.Of(Sim.Kit.Big.Value).Name + "!", Color.Lerp(big, Color.white, 0.4f));
                         break;
                     case RunEventKind.Smash:
-                        _effects.Burst(body + fwd.normalized, fwd * 0.8f, 26, 0.34f);
+                        _effects.Burst(body + fwd.normalized, fwd * 0.8f, 14, 0.3f);
+                        _effects.Debris(body + fwd.normalized, fwd * 0.85f, 22);
                         _camera.Shake(0.55f);
                         if (e.Points > 0) _hud.Say("Smash +" + e.Points, new Color(0.6f, 1f, 0.65f));
                         break;
@@ -610,15 +615,15 @@ namespace Slidventure.Game
                         _hud.Say("Saved!", new Color(0.6f, 0.85f, 1f));
                         break;
                     case RunEventKind.Revived: _effects.Sparkle(body, fwd * 0.9f, 40, new Color(1f, 0.85f, 0.25f)); _hud.Say("Second chance!", new Color(1f, 0.82f, 0.2f)); break;
-                    case RunEventKind.NearMiss: _hud.Say("Near miss +" + e.Points, new Color(0.55f, 0.93f, 1f)); break;
+                    case RunEventKind.NearMiss:  _hud.Say("Near miss +" + e.Points, new Color(0.55f, 0.93f, 1f)); break;
                     case RunEventKind.TrickDone: _hud.Say("Trick! +" + e.Points, new Color(1f, 0.82f, 0.2f)); break;
                     case RunEventKind.TrickFailed: _hud.Say("Too late!", new Color(1f, 0.5f, 0.42f)); break;
                     case RunEventKind.MultiplierUp: _hud.PopMultiplier(); _hud.Say("Clean ride x" + Sim.Multiplier, Color.white); break;
                     case RunEventKind.NewBest: _hud.Say("New best!", new Color(1f, 0.82f, 0.2f)); break;
-                    case RunEventKind.Land: _effects.Burst(_rider.Feet, fwd * 0.6f, Sim.Ride == RideKind.Tube ? 34 : 14, Sim.Ride == RideKind.Tube ? 0.28f : 0.2f); _camera.Shake(0.35f); break;
-                    case RunEventKind.SmallHit: _effects.Burst(body, fwd * 0.5f, 22, 0.26f); _camera.Shake(0.9f); _hud.Hit(); break;
+                    case RunEventKind.Land: _effects.Land(_rider.Feet, _path.At(Sim.S), Sim.Speed, Sim.Ride == RideKind.Tube); _camera.Shake(0.3f); break;
+                    case RunEventKind.SmallHit: _effects.Burst(body, fwd * 0.5f, 10, 0.24f); _effects.Debris(body, fwd * 0.6f, 16); _camera.Shake(0.9f); _hud.Hit(); break;
                     case RunEventKind.Ended:
-                        if (Sim.End != RunEnd.Fell) _effects.Burst(body, fwd * 0.2f, 60, 0.4f);
+                        if (Sim.End != RunEnd.Fell) { _effects.Burst(body, fwd * 0.2f, 34, 0.36f); _effects.Debris(body, fwd * 0.3f, 34); }
                         _camera.Shake(1.2f);
                         break;
                 }

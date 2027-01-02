@@ -29,11 +29,15 @@ Shader "Slidventure/Puff"
             half4 frag(Varyings i) : SV_Target
             {
                 float2 at = i.uv.xy * 2 - 1;
-                half lump = Noise(i.uv.xy * 0.42 + i.uv.z * float2(7.3, 3.1)).r;
+                half4 big = Noise(i.uv.xy * 0.42 + i.uv.z * float2(7.3, 3.1) + _Time.y * 0.018);
+                half lump = big.r * 0.78h + Noise(i.uv.xy * 1.3 + i.uv.z * float2(2.1, 5.7) - _Time.y * 0.03).r * 0.22h;
                 half shape = saturate(1.0h - length(at));
                 half cover = smoothstep(0.0h, 0.62h, shape * (0.45h + 1.25h * lump));
                 // Light from above, darker folds inside.
-                half3 col = i.color.rgb * (0.66h + 0.34h * (half)i.uv.y + 0.3h * (lump - 0.4h)) * lerp(1.0h, _SlideAmbientUp.rgb * 1.25h, 0.45h);
+                // It bulges towards the eye, and every lump has a side in the light.
+                half2 n = (half2)at * 0.55h + (big.ba - 0.5h) * 1.5h;
+                half lit = saturate(0.5h + 0.62h * dot(n, half2(0.42, 0.9)));
+                half3 col = i.color.rgb * (0.56h + 0.5h * lit + 0.28h * (lump - 0.4h)) * lerp(1.0h, _SlideAmbientUp.rgb * 1.25h, 0.45h);
                 return half4(lerp(col, _SlideHaze.rgb, i.far.x), i.color.a * cover);
             }
             ENDHLSL
