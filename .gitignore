@@ -28,3 +28,6 @@ live-settings.json*
 release.json
 
 __pycache__/
+
+# The newest test version, for trying it on a phone
+!Download/Slidventure.apk
