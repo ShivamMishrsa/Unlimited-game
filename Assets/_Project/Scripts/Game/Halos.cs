@@ -43,11 +43,15 @@ namespace Slidventure.Game
         /// <summary>A light for this picture only, like a flame.</summary>
         public void Light(Vector3 at, float size, Color color) { _places.Add(new Vector4(at.x, at.y, at.z, size)); _shades.Add(color); }
 
-        void Add(Vector3 at, float size, Color32 color, float strong, float flicker, float phase)
+        void Add(Vector3 at, float size, Color32 color, float strong, float flicker, float phase, float closer = 0.35f)
         {
             if (_n >= Max) return;
-            // A little closer to the eye, so the thing itself does not cut through it.
-            at += (_eye - at).normalized * 0.35f;
+            // Closer to the eye, so neither the thing itself nor the ground cuts through it.
+            // It gets smaller by the same part, so it looks as big as before.
+            var way = _eye - at;
+            float far = Mathf.Max(way.magnitude, closer + 0.5f);
+            at += way / far * closer;
+            size *= 1f - closer / far;
             Vector3 x = _right * size, y = _up * size;
             int i = _n++ * 4;
             _verts[i] = at - x - y; _verts[i + 1] = at - x + y; _verts[i + 2] = at + x + y; _verts[i + 3] = at + x - y;
@@ -60,7 +64,7 @@ namespace Slidventure.Game
         {
             _n = 0;
             _right = eye.right; _up = eye.up; _eye = eye.position;
-            for (int i = 0; i < _places.Count; i++) { Vector3 at = _places[i]; Add(at, _places[i].w, _shades[i], _shades[i].a, 0.15f, i * 2f); }
+            for (int i = 0; i < _places.Count; i++) { Vector3 at = _places[i]; Add(at, _places[i].w, _shades[i], _shades[i].a, 0.15f, i * 2f, _places[i].w * 1.7f); }
             _places.Clear(); _shades.Clear();
             var items = _course.Items;
             for (int i = 0; i < items.Count && _n < Max; i++)

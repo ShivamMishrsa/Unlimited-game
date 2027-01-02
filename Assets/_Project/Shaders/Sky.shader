@@ -28,8 +28,8 @@ Shader "Slidventure/Sky"
             half4 frag(Varyings i) : SV_Target
             {
                 float3 d = normalize(i.dir);
-                half3 c = lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, smoothstep(-0.02, 0.22, d.y));
-                c = lerp(c, _SlideSkyTop.rgb, smoothstep(0.15, 0.75, d.y));
+                half3 c = lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, smoothstep(-0.03, 0.15, d.y));
+                c = lerp(c, _SlideSkyTop.rgb, smoothstep(0.1, 0.5, d.y));
                 float s = saturate(dot(d, _SlideSunDir.xyz));
                 c += _SlideDisc.rgb * (smoothstep(0.9975, 0.9985, s) + 0.35 * pow(s, 24));
                 if (_SlideStars > 0.01)

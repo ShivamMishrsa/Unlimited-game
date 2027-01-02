@@ -113,7 +113,7 @@ namespace Slidventure.Game
             _dustDebt += dt * _look.DustRate * many;
             for (; _dustDebt >= 1f; _dustDebt -= 1f)
                 effects.Glitter(back + side * Random.Range(-wide, wide) + f.Up * Random.Range(-0.15f, 0.35f), f.Fwd * (speed * 0.5f) + away * (shop ? 0.7f : 0f) + f.Up * 0.8f, Models.C(_look.Dust[Random.Range(0, _look.Dust.Length)]));
-            if (_look.Glow >= 0) { Color c = Models.C(_look.Glow); c.a = _look.Fire > 0f ? 0.5f : 0.26f; halos.Light(back + away * 0.3f, _look.Fire > 0f ? 1.5f : 1.2f, c); }
+            if (_look.Glow >= 0) { Color c = Models.C(_look.Glow); c.a = _look.Fire > 0f ? 0.42f : 0.24f; halos.Light(back + away * 0.3f, _look.Fire > 0f ? 1.5f : 1.2f, c); }
         }
 
         public void Clear() { foreach (var t in _ribbons) t.Clear(); }

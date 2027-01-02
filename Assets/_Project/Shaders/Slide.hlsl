@@ -82,8 +82,8 @@ half3 Film(half3 c)
 // What can be seen in a shiny thing: sky above, a bright edge at the horizon, the sun and the ground.
 half3 Around(half3 dir)
 {
-    half3 sky = lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, smoothstep(0.0h, 0.3h, dir.y));
-    sky = lerp(sky, _SlideSkyTop.rgb, smoothstep(0.25h, 0.85h, dir.y));
+    half3 sky = lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, smoothstep(0.0h, 0.2h, dir.y));
+    sky = lerp(sky, _SlideSkyTop.rgb, smoothstep(0.15h, 0.6h, dir.y));
     half3 ground = _SlideAmbientDown.rgb * (0.55h + 0.45h * saturate(1.0h + dir.y));
     half3 c = lerp(ground, sky, smoothstep(-0.09h, 0.05h, dir.y));
     return c + _MainLightColor.rgb * pow(saturate(dot(dir, (half3)_SlideSunDir.xyz)), 60.0h) * 1.4h;
@@ -92,7 +92,9 @@ half3 Around(half3 dir)
 half3 Haze(half3 col, float dist, half3 toEye)
 {
     // Clear colours with a little more depth in the shadows.
-    col = lerp(dot(col, half3(0.3, 0.59, 0.11)).xxx, col, 1.02h);
+    // Dull places gain the most, so nothing that is bright already gets loud.
+    half most = max(col.r, max(col.g, col.b)), dull = 1.0h - saturate((most - min(col.r, min(col.g, col.b))) / max(most, 0.01h));
+    col = lerp(dot(col, half3(0.3, 0.59, 0.11)).xxx, col, 1.02h + 0.24h * dull);
     col = max(0.0h, lerp(col, col * col * (3.0h - 2.0h * col), step(col, 1.0h) * 0.16h));
     half haze = saturate((dist - _SlideHazeRange.x) * _SlideHazeRange.y);
     half toSun = pow(saturate(dot(-toEye, (half3)_SlideSunDir.xyz)), 6.0h);

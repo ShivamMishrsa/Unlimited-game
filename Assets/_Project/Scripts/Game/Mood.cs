@@ -80,7 +80,7 @@ namespace Slidventure.Game
             _sun.color = Color.Lerp(_now.Sun, _now.Sun * (_storm.Light * 0.6f), _k);
             // The mountains sink into the storm.
             _far.SetColor(Tint, Color.Lerp(_now.Far, _storm.Haze, _k * 0.6f));
-            _far.SetFloat("_HazeAmount", Mathf.Lerp(0.62f, 0.9f, _k));
+            _far.SetFloat("_HazeAmount", Mathf.Lerp(0.46f, 0.88f, _k));
         }
     }
 }

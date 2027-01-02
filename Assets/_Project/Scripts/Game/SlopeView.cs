@@ -378,36 +378,36 @@ namespace Slidventure.Game
             switch (place)
             {
                 case PlaceKind.Dunes:
-                    if (track) return stripe ? Models.C(0xF0D09A) : Models.C(0xE8C488);
-                    return up < 0.8f ? Models.C(0xD2A062) : up < 0.93f ? Models.C(0xE0B478) : Models.C(0xF0D2A0);
+                    if (track) return stripe ? Models.C(0xF6C27C) : Models.C(0xEFB46A);
+                    return up < 0.8f ? Models.C(0xC9743E) : up < 0.93f ? Models.C(0xDE9450) : Models.C(0xEFB26A);
                 case PlaceKind.Volcano:
-                    if (track) return stripe ? Models.C(0x85809A) : Models.C(0x78738C);
+                    if (track) return stripe ? Models.C(0x6C6A9C) : Models.C(0x605E8E);
                     if (col == 4 || col == 10) return WorldModels.Lava;
-                    return up < 0.7f ? Models.C(0x4A3F56) : up < 0.85f ? Models.C(0x5C506A) : Models.C(0x6E627C);
+                    return up < 0.7f ? Models.C(0x3E3058) : up < 0.85f ? Models.C(0x503C66) : Models.C(0x624A74);
                 case PlaceKind.Town:
-                    if (track) return stripe ? Models.C(0x5E8FA8) : Models.C(0x54839C);
+                    if (track) return stripe ? Models.C(0x3E92B8) : Models.C(0x3686AE);
                     if (col == 4 || col == 10) return stripe ? Models.C(0xB9BDC6) : Models.C(0xA9AEB9);
-                    return Mathf.Abs(col - 7) <= 5 ? Models.C(0x8E9099) : up < 0.8f ? Models.C(0x5F8458) : Models.C(0x739A62);
+                    return Mathf.Abs(col - 7) <= 5 ? Models.C(0x8E9099) : up < 0.8f ? Models.C(0x4E8A4A) : Models.C(0x6CA650);
                 case PlaceKind.Jungle:
-                    if (track) return stripe ? Models.C(0x2C9DB8) : Models.C(0x36A8BE);
-                    if (col == 4 || col == 10) return PlaceModels.Shore;
-                    return up < 0.62f ? Models.C(0x7E7A6E) : up < 0.82f ? Models.C(0x4A7E3C) : Models.C(0x6C9E4A);
+                    if (track) return stripe ? Models.C(0x149CC8) : Models.C(0x1CAACC);
+                    if (col == 4 || col == 10) return Models.C(0xF2D488);
+                    return up < 0.62f ? Models.C(0x86705E) : up < 0.82f ? Models.C(0x3A8434) : Models.C(0x66AE3A);
                 case PlaceKind.IceCave:
-                    if (track && col >= 6 && col <= 8) return hash == 0 ? Models.C(0xF2FCFF) : stripe ? Models.C(0xBCE8FB) : Models.C(0xAEE0F8);
+                    if (track && col >= 6 && col <= 8) return hash == 0 ? Models.C(0xF2FCFF) : stripe ? Models.C(0xB0F2FA) : Models.C(0x9CE8F6);
                     // The part of the wall that can be ridden is as bright as the floor.
-                    if (col >= 4 && col <= 10) return stripe ? Models.C(0x8FD0F2) : Models.C(0x9EDAF6);
-                    return (hash & 3) == 0 ? Models.C(0x3E74B8) : up < 0.6f ? Models.C(0x2F5E9E) : Models.C(0x4682C4);
+                    if (col >= 4 && col <= 10) return stripe ? Models.C(0x6CD0F0) : Models.C(0x7CDCF4);
+                    return (hash & 3) == 0 ? Models.C(0x9A5CD8) : up < 0.6f ? Models.C(0x5A3CA8) : Models.C(0x6A58CC);
                 case PlaceKind.Canyon:
-                    if (track) return stripe ? PlaceModels.Sand : PlaceModels.SandDark;
-                    if (open && col >= 6 && col <= 8) return Models.C(0x3A8AA0);      // the river far below
-                    return up < 0.8f ? Models.C(0xC47446) : height < -20f ? Models.C(0xB98556) : Models.C(0xDCA872);
+                    if (track) return stripe ? Models.C(0xF8C882) : Models.C(0xF0B870);
+                    if (open && col >= 6 && col <= 8) return Models.C(0x1E96B4);      // the river far below
+                    return up < 0.8f ? Models.C(0xC85A36) : height < -20f ? Models.C(0xB46E4C) : Models.C(0xE29258);
                 case PlaceKind.Sky:
-                    if (track) return stripe ? Models.C(0x94C878) : Models.C(0x88BE6E);
+                    if (track) return stripe ? Models.C(0x74CE72) : Models.C(0x66C26A);
                     if (height < -20f) return (hash & 1) == 0 ? Models.C(0xFFF4FA, 120) : Models.C(0xF6E2F6, 120);     // a sea of clouds
-                    return height > -1.5f ? Models.C(0x74AE62) : Models.C(0x8C80B0);
+                    return height > -1.5f ? Models.C(0x52B062) : Models.C(0x8A6CC8);
                 case PlaceKind.City:
                     if (track)
-                        return stripe ? Models.C(0x5F5BAA) : Models.C(0x55519C);
+                        return stripe ? Models.C(0x5450B8) : Models.C(0x4A46AA);
                     // Lines of light along both edges of the roof.
                     if (!open && (col == 4 || col == 10) && height > -1.5f && stripe) return col == 4 ? WorldModels.Pink : WorldModels.Neon;
                     if (height < -20f)
@@ -418,7 +418,7 @@ namespace Slidventure.Game
                     return Models.C(0x35335E);
                 default:
                     if (track) return stripe ? Models.Snow : Models.C(0xE6EEFA);
-                    return up < 0.62f ? Models.Rock : up < 0.8f ? Models.C(0xCFDFF5) : Models.SnowWarm;
+                    return up < 0.62f ? Models.Rock : up < 0.8f ? Models.C(0xC4D4FA) : Models.SnowWarm;
             }
         }
 
@@ -694,10 +694,10 @@ namespace Slidventure.Game
                     float h00 = RoofShape[i].y + Noise(s * 0.3f + i * 5f), h01 = RoofShape[i + 1].y + Noise(s * 0.3f + i * 5f + 5f);
                     float h10 = RoofShape[i].y + Noise((s + step) * 0.3f + i * 5f), h11 = RoofShape[i + 1].y + Noise((s + step) * 0.3f + i * 5f + 5f);
                     Vector3 p00 = f0.Point(RoofShape[i].x, h00), p01 = f0.Point(RoofShape[i + 1].x, h01), p10 = f1.Point(RoofShape[i].x, h10), p11 = f1.Point(RoofShape[i + 1].x, h11);
-                    var c = ((i + (int)(s / step)) & 1) == 0 ? Models.C(0x3568AC) : Models.C(0x2C5896);
+                    var c = ((i + (int)(s / step)) & 1) == 0 ? Models.C(0x5A48B4) : Models.C(0x48389C);
                     _build.Skin = Surface.Rock;
                     _build.Tri(p00, p11, p10, c);
-                    _build.Tri(p00, p01, p11, ((int)(s / step) * 7 + i) % 5 == 0 ? Models.C(0x4A84C4) : c);
+                    _build.Tri(p00, p01, p11, ((int)(s / step) * 7 + i) % 5 == 0 ? Models.C(0x7C5CD0) : c);
                     _build.Skin = null;
                 }
             }
