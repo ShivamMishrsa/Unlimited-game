@@ -18,28 +18,29 @@ INK, SUN, WHITE = (18, 41, 82), (255, 204, 41), (255, 255, 255)
 
 # The same picture as the icon in the game.
 ICON = os.path.join(ROOT, "Docs/Store/icon-1024.png")
-WIDE = "wide-2"
+WIDE = "wide-4"
 # Caption, world, picture number, colour behind it.
 SCREENS = [
     ("Outrun the avalanche!", "snow", 234, (74, 150, 232)),
-    ("Survive the sandstorm!", "storm-dunes", 104, (206, 128, 52)),
-    ("Call the lightning!", "power-bolt", 80, (222, 84, 66)),
-    ("Say hi to the penguins!", "animals-snow", 50, (52, 128, 214)),
+    ("Ride the wild waves!", "jungle", 186, (40, 140, 96)),
+    ("Call the lightning!", "power-bolt", 42, (222, 84, 66)),
+    ("Say hi to the penguins!", "animals-snow", 54, (52, 128, 214)),
+    ("Survive the sandstorm!", "storm-dunes", 112, (206, 128, 52)),
     ("Turn on the hero shield!", "power-kai", 45, (196, 72, 44)),
-    ("Float on a duck!", "animals-jungle", 92, (40, 140, 96)),
-    ("Ride a shark!", "icecave", 172, (52, 92, 190)),
-    ("Get dragon wings!", "city", 4, (92, 60, 170)),
+    ("Ride a shark!", "icecave", 205, (52, 92, 190)),
+    ("Get dragon wings!", "city", 30, (92, 60, 170)),
 ]
 # World ("storm-" before it: its storm; "power-" and a rider: the big power), first picture, how many.
+# The animals were recorded with SLIDE_AT_SNOW=14,188 (snow2: 4,112), DUNES=9,135, JUNGLE=6,100 (jungle2: 9,82), CANYON=9,250.
 FILMS = {
-    "worlds": [("animals-snow", 32, 40), ("canyon", 0, 40), ("volcano", 85, 40), ("animals-jungle", 74, 40), ("city", 0, 40), ("animals-dunes", 80, 40), ("town", 255, 40), ("icecave", 205, 40), ("animals-sky", 48, 40)],
-    "animals": [("animals-snow", 18, 64), ("animals-dunes", 72, 48), ("animals-jungle", 60, 56), ("animals-volcano", 62, 42), ("animals-canyon", 64, 46), ("animals-sky", 44, 48)],
-    "danger": [("snow", 205, 75), ("dunes", 212, 75), ("volcano", 205, 75), ("jungle", 205, 75), ("city", 215, 60)],
-    "rides": [("snow", 60, 120), ("jungle", 80, 120), ("canyon", 0, 60), ("city", 0, 60)],
-    "storms": [("storm-dunes", 75, 75), ("storm-town", 65, 75), ("storm-volcano", 60, 75), ("storm-jungle", 70, 60), ("storm-canyon", 180, 75)],
-    "powers": [("power-kai", 8, 48), ("power-bolt", 8, 48), ("power-luna", 10, 54), ("power-max", 10, 45), ("power-coco", 8, 45), ("power-zuri", 8, 45), ("power-yuki", 10, 40), ("power-pip", 65, 55)],
+    "worlds": [("animals-snow", 25, 40), ("canyon", 0, 40), ("volcano", 120, 40), ("jungle", 160, 40), ("city", 0, 40), ("animals-dunes", 20, 40), ("town", 150, 40), ("icecave", 135, 40), ("sky", 12, 40)],
+    "animals": [("animals-snow", 25, 44), ("animals-dunes", 12, 56), ("animals-jungle", 46, 42), ("sky", 138, 38), ("animals-jungle2", 74, 34), ("animals-canyon", 14, 34), ("animals-snow2", 14, 52)],
+    "danger": [("snow", 205, 75), ("dunes", 205, 75), ("volcano", 205, 75), ("jungle", 205, 75), ("city", 215, 60)],
+    "rides": [("town", 90, 90), ("snow", 120, 85), ("canyon", 0, 60), ("dunes", 130, 60), ("sky", 5, 65)],
+    "storms": [("storm-dunes", 95, 75), ("storm-town", 160, 75), ("storm-volcano", 165, 70), ("storm-jungle", 110, 70), ("storm-canyon", 65, 75)],
+    "powers": [("power-kai", 8, 48), ("power-bolt", 8, 48), ("power-luna", 10, 60), ("power-max", 10, 45), ("power-coco", 8, 45), ("power-zuri", 8, 45), ("power-yuki", 10, 40), ("power-pip", 15, 60)],
 }
-LINES = {"worlds": "9 worlds. 10 special rides.", "danger": "Something is right behind you!", "rides": "Slide. Float. Fly.", "storms": "Every world has its storm!", "powers": "8 riders. 8 big powers!", "animals": "Wild animals on the way!"}
+LINES = {"worlds": "9 worlds. 16 special rides.", "danger": "Something is right behind you!", "rides": "Slide. Float. Fly.", "storms": "Every world has its storm!", "powers": "8 riders. 8 big powers!", "animals": "Wild animals on the way!"}
 # Each film has one song of the game, from start to end.
 TUNES = {"worlds": "music", "danger": "song-volcano", "rides": "song-jungle", "storms": "song-canyon", "powers": "song-city", "animals": "song-snow"}
 
