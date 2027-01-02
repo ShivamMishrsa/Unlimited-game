@@ -141,18 +141,43 @@ namespace Slidventure.Tests
         }
 
         [Test]
+        public void StormsMoveTheRiderALittleAndMoreAtHighSpeed()
+        {
+            foreach (PlaceKind place in System.Enum.GetValues(typeof(PlaceKind)))
+            {
+                {
+                    var sim = new RunSimulation();
+                    sim.Reset(3, 0, place);
+                    sim.Weather.Force(place);
+                    float low = 0f, high = 0f;
+                    var ride = sim.Ride;
+                    // Nobody steers. One gust, or a few jolts.
+                    for (float t = 0f; t < Tuning.WeatherWarning + 3f && sim.Ride == ride; t += Dt)
+                    {
+                        sim.Course.Items.Clear();
+                        sim.Step(Dt);
+                        low = Mathf.Min(low, sim.X); high = Mathf.Max(high, sim.X);
+                    }
+                    TestContext.WriteLine($"{place}: {high - low:0.00} m");
+                    Assert.That(high - low, Is.InRange(0.25f, 1.6f), place.ToString());
+                }
+            }
+            Assert.AreEqual(1f, RunSimulation.Hardness(Tuning.StartSpeed), 0.001f);
+            Assert.Greater(RunSimulation.Hardness(Tuning.TopSpeed), 1.3f);
+        }
+
+        [Test]
         public void WindPushesButSteeringAlwaysWins()
         {
             foreach (PlaceKind place in System.Enum.GetValues(typeof(PlaceKind)))
             {
-                if (Weather.WindOf(place) <= 0f) continue;
                 var free = EmptyRun(); free.Weather.Force(place);
                 float far = 0f, off = 0f;
-                for (int i = 0; i < 60 * 6; i++) { free.Weather.Step(Dt, 0f, 14f, free.Time, new Span { Start = -10f, End = 9999f, Place = place }, free.Course); far += free.Weather.Push * Dt; }
-                Assert.Greater(Mathf.Abs(far), 0.5f, place + " wind can be felt");
+                for (int i = 0; i < 60 * 6; i++) { free.Weather.Step(Dt, 0f, 14f, free.Time, new Span { Start = -10f, End = 9999f, Place = place }, free.Course); far += Mathf.Abs(free.Weather.Push) * Dt; }
+                Assert.Greater(far, 1f, place + " storm can be felt");
                 // Holding the finger still on one place is enough to stay there.
-                off = Weather.WindOf(place) / RideFeel.Of(Places.RideOf(place)).SteerGain;
-                Assert.Less(off, 0.3f, place + " wind is too strong");
+                off = Weather.WindOf(place) * Tuning.FastPush / RideFeel.Of(Places.RideOf(place)).SteerGain;
+                Assert.Less(off, 0.4f, place + " storm is too strong");
             }
         }
 

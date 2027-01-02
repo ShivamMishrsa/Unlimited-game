@@ -6,7 +6,7 @@ namespace Slidventure.Game
     public sealed class ChaseCamera : MonoBehaviour
     {
         Camera _cam;
-        float _x, _h, _near, _air, _shake, _intro, _big, _lean, _fov = 60f;
+        float _x, _h, _near, _air, _shake, _intro, _big, _lean, _gust, _fov = 60f;
         Transform _mountains;
 
         public Camera Camera => _cam;
@@ -43,7 +43,7 @@ namespace Slidventure.Game
             }
         }
 
-        public void Restart(bool intro) { _x = _h = _near = _shake = _air = _big = _lean = 0f; _intro = intro ? 1f : 0f; }
+        public void Restart(bool intro) { _x = _h = _near = _shake = _air = _big = _lean = _gust = 0f; _intro = intro ? 1f : 0f; }
 
         public void Shake(float amount) => _shake = Mathf.Max(_shake, amount);
 
@@ -92,9 +92,10 @@ namespace Slidventure.Game
                 look = Vector3.Lerp(look, Vector3.Lerp(f.Point(_x, 0.9f + _h), frontLook, k), Mathf.SmoothStep(0f, 1f, k / 0.3f));
             }
             _lean = Mathf.Lerp(_lean, sim.SideSpeed, 1f - Mathf.Exp(-9f * dt));
+            _gust = Mathf.Lerp(_gust, sim.Over ? 0f : sim.Weather.Push * RunSimulation.Hardness(sim.Speed), 1f - Mathf.Exp(-6f * dt));
             var shake = _shake * _shake * 0.5f * new Vector3(Mathf.PerlinNoise(Time.time * 28f, 0f) - 0.5f, Mathf.PerlinNoise(0f, Time.time * 28f) - 0.5f, 0f);
             transform.position = pos;
-            transform.rotation = Quaternion.LookRotation(look - pos, Vector3.up) * Quaternion.Euler(shake * 14f) * Quaternion.Euler(0, 0, -_lean * 0.2f * (1f - _intro));
+            transform.rotation = Quaternion.LookRotation(look - pos, Vector3.up) * Quaternion.Euler(shake * 14f) * Quaternion.Euler(0, 0, (-_lean * 0.2f - _gust * 0.55f) * (1f - _intro));
             _fov = Mathf.Lerp(_fov, Mathf.Lerp(60f, 72f, fast) + air * 5f, 1f - Mathf.Exp(-3f * dt));
             _cam.fieldOfView = _fov;
             _mountains.position = pos;

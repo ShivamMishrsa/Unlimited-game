@@ -398,6 +398,12 @@ namespace Slidventure.Core
             }
         }
 
+        /// <summary>0 at the speed of the start, 1 at top speed.</summary>
+        public float Fast => Mathf.InverseLerp(Tuning.StartSpeed, Tuning.TopSpeed, Speed);
+
+        /// <summary>The faster the ride, the further a gust carries the rider.</summary>
+        public static float Hardness(float speed) => Mathf.Lerp(1f, Tuning.FastPush, Mathf.InverseLerp(Tuning.StartSpeed, Tuning.TopSpeed, speed));
+
         void Steer(float dt)
         {
             float max = _feel.SteerSpeed * (Grounded ? 1f : _feel.AirSteer);
@@ -408,7 +414,7 @@ namespace Slidventure.Core
             X += SideSpeed * dt;
             // The wind leans on the rider, but the place the player chose moves only a little.
             // A sharp bend pushes to the outside in the same way; the two never add up.
-            float outside = -Bend * Tuning.BendPush * Weather.Open, push = Mathf.Abs(outside) > Mathf.Abs(Weather.Push) ? outside : Weather.Push;
+            float outside = -Bend * Tuning.BendPush * Weather.Open, wind = Weather.Push * Hardness(Speed), push = Mathf.Abs(outside) > Mathf.Abs(wind) ? outside : wind;
             if (push != 0f && !Flying && !Floating) { float carried = push * TimeScale * dt; X += carried; _targetX += carried * Tuning.WindTarget; }
             float limit = SideLimit, edge = Mathf.Abs(X);
             _targetX = Mathf.Clamp(_targetX, -limit, limit);

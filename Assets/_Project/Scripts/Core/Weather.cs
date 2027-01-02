@@ -34,6 +34,7 @@ namespace Slidventure.Core
         public float Side { get; private set; } = 1f;
         public readonly List<Strike> Strikes = new List<Strike>();
 
+        const int QuakeJolts = 10;
         System.Random _rng = new System.Random(0);
         Span _seen;
         float _startS, _clock, _nextStrike, _open = 1f;
@@ -51,19 +52,22 @@ namespace Slidventure.Core
 
         float Rand(float a, float b) => a + (float)_rng.NextDouble() * (b - a);
 
-        /// <summary>How hard the wind of a world pushes, in metres a second.</summary>
+        /// <summary>No wind, but the ground shakes the rider from side to side.</summary>
+        public static bool Quakes(PlaceKind place) => place == PlaceKind.Volcano || place == PlaceKind.IceCave;
+
+        /// <summary>How hard the storm of a world pushes, in metres a second.</summary>
         public static float WindOf(PlaceKind place)
         {
             switch (place)
             {
-                case PlaceKind.Dunes: return 1.5f;
-                case PlaceKind.Snow: return 1.2f;
-                case PlaceKind.Canyon: return 1.7f;
-                case PlaceKind.Town: return 0.8f;
-                case PlaceKind.Sky: return 0.8f;
-                case PlaceKind.City: return 0.9f;
-                case PlaceKind.Jungle: return 0.6f;
-                default: return 0f;
+                case PlaceKind.Dunes: return 2f;
+                case PlaceKind.Snow: return 1.8f;
+                case PlaceKind.Canyon: return 2.2f;
+                case PlaceKind.Town: return 1.5f;
+                case PlaceKind.Sky: return 1.5f;
+                case PlaceKind.City: return 1.6f;
+                case PlaceKind.Jungle: return 1.4f;
+                default: return 2.2f;      // short jolts
             }
         }
 
@@ -125,12 +129,20 @@ namespace Slidventure.Core
             Strength = Mathf.MoveTowards(Strength, goal, dt * (Phase == WeatherPhase.Storm ? 0.7f : Phase == WeatherPhase.Warning ? 0.2f : 0.55f));
             // Three gusts, each one rising and falling softly.
             float gust = Phase == WeatherPhase.Storm ? Mathf.Sin(Mathf.PI * Mathf.Repeat(_clock / (Tuning.WeatherSeconds / 3f), 1f)) : 0f;
+            gust *= gust;
+            if (gust > 0f && Quakes(Place))
+            {
+                // Jolts that come from the left and the right in turn.
+                float beat = _clock / (Tuning.WeatherSeconds / QuakeJolts);
+                gust = Mathf.Sin(Mathf.PI * Mathf.Repeat(beat, 1f));
+                gust *= gust * (((int)beat & 1) == 0 ? 1f : -1f);
+            }
             // Tunnels and rows of roofs are narrow, so there the wind drops.
             bool narrow = false;
             foreach (var row in course.Rows)
                 if ((row.Kind == RowKind.Tunnel || row.Kind == RowKind.Deck) && s > row.S - row.HalfLength - speed && s < row.S + row.HalfLength + 3f) narrow = true;
             _open = Mathf.MoveTowards(_open, narrow ? 0f : 1f, dt * 3f);
-            Push = WindOf(Place) * Side * gust * gust * _open;
+            Push = WindOf(Place) * Side * gust * _open;
 
             MoveStrikes(dt, s, speed, time, span, course);
             return warned;

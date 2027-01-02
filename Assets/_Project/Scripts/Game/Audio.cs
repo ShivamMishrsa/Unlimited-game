@@ -142,7 +142,7 @@ namespace Slidventure.Game
             Set(_slide, ground && !tube ? loud * (0.16f + Mathf.Abs(sim.SideSpeed) * 0.022f) * (sim.OnIce ? 0.6f : 1f) : 0f, (sim.OnIce ? 1.35f : 0.75f) + fast * 0.45f, k);
             Set(_water, ground && tube ? loud * 0.4f : 0f, 0.85f + fast * 0.35f, k);
             // The wind gets louder before it pushes, and howls with every gust.
-            float windy = sim.Weather.Strength * Mathf.Clamp01(Weather.WindOf(sim.Weather.Place)), gust = Mathf.Abs(sim.Weather.Push) * 0.16f;
+            float windy = sim.Weather.Strength * (Weather.Quakes(sim.Weather.Place) ? 0f : 1f), gust = Mathf.Min(0.3f, Mathf.Abs(sim.Weather.Push) * 0.14f);
             Set(_wind, loud * Mathf.Max(sim.Gliding || sim.Flying ? 0.55f : 0.1f + fast * 0.16f, windy * (0.62f + gust)), Mathf.Lerp(0.8f + fast * 0.5f, 0.72f + gust, windy), k);
             Set(_rumble, loud * Mathf.Pow(sim.DangerCloseness, 1.3f) * (sim.DangerFrozen ? 0.2f : 0.9f), 0.9f + sim.DangerCloseness * 0.3f, k);
             Worldly(sim, loud, riding || paused, k, dt);

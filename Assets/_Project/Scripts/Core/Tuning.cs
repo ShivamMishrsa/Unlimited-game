@@ -111,6 +111,7 @@ namespace Slidventure.Core
 
         // Sharp bends push the rider to the outside
         public const float BendPush = 2.6f;
+        public const float FastPush = 1.45f;          // gusts push this much harder at top speed
         public const float BendWarning = 1f;          // seconds before the bend
 
         // Danger
