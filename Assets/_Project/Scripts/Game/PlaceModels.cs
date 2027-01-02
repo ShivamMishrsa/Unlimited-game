@@ -69,79 +69,6 @@ namespace Slidventure.Game
 
         static void WaterRing(LowPolyMesh m, float r) => m.Ring(new Vector3(0, 0.03f, 0), r, 0.1f, 10, 4, Foam);
 
-        public static LowPolyMesh RiverBlock(int variant)
-        {
-            var m = new LowPolyMesh();
-            switch (variant)
-            {
-                case 0:
-                    m.Ball(new Vector3(0, 0.75f, 0), new Vector3(0.85f, 1.45f, 0.75f), 1, StoneDark, 0.12f, Grass, 0.55f);
-                    WaterRing(m, 0.85f);
-                    break;
-                case 1:
-                    // A buoy.
-                    m.Cone(new Vector3(0, -0.1f, 0), 0.72f, 0.72f, 0.5f, 9, Models.Red, Models.White);
-                    m.Cone(new Vector3(0, 0.4f, 0), 0.55f, 0.4f, 0.55f, 9, Models.White);
-                    m.Cone(new Vector3(0, 0.95f, 0), 0.4f, 0.25f, 0.6f, 9, Models.Red);
-                    m.Cone(new Vector3(0, 1.55f, 0), 0.06f, 0.06f, 0.4f, 5, Models.WoodDark);
-                    m.Ball(new Vector3(0, 2.1f, 0), Vector3.one * 0.22f, 1, C(0xFFE066, 30));
-                    WaterRing(m, 0.8f);
-                    break;
-                case 2:
-                    // Crates on a small raft.
-                    m.Box(new Vector3(0, 0.06f, 0), new Vector3(1.5f, 0.16f, 1.3f), Models.WoodDark);
-                    m.Box(new Vector3(-0.05f, 0.65f, 0), new Vector3(1.15f, 1f, 1.05f), Models.Wood);
-                    m.Box(new Vector3(-0.05f, 0.65f, -0.54f), new Vector3(1.2f, 0.16f, 0.05f), Models.WoodLight);
-                    m.Place(new Vector3(0.08f, 1.65f, 0), new Vector3(0, 22, 0)).Box(Vector3.zero, new Vector3(0.95f, 0.95f, 0.9f), Models.WoodLight);
-                    m.Box(new Vector3(0, 0, -0.46f), new Vector3(1f, 0.14f, 0.05f), Models.Wood);
-                    m.Place(Vector3.zero);
-                    WaterRing(m, 0.95f);
-                    break;
-                default:
-                    // Old mooring posts.
-                    for (int i = 0; i < 3; i++)
-                    {
-                        float a = i * 2.1f + 0.5f;
-                        var p = new Vector3(Mathf.Cos(a) * 0.38f, -0.3f, Mathf.Sin(a) * 0.32f);
-                        m.Cone(p, 0.27f, 0.24f, 2.1f + i * 0.28f, 7, i == 1 ? Models.Wood : Models.WoodDark, Models.WoodLight);
-                    }
-                    m.Cone(new Vector3(0, 1.1f, 0), 0.7f, 0.7f, 0.16f, 9, Models.Yellow);
-                    WaterRing(m, 0.78f);
-                    break;
-            }
-            return m;
-        }
-
-        public static LowPolyMesh RiverBump(int variant)
-        {
-            var m = new LowPolyMesh();
-            switch (variant)
-            {
-                case 0:
-                    m.Place(new Vector3(-0.5f, 0.15f, 0), new Vector3(0, 0, -90));
-                    m.Cone(Vector3.zero, 0.32f, 0.32f, 1f, 8, Models.Wood, Models.WoodLight);
-                    m.Cone(new Vector3(0, 0.2f, 0), 0.345f, 0.345f, 0.09f, 8, StoneDark);
-                    m.Cone(new Vector3(0, 0.7f, 0), 0.345f, 0.345f, 0.09f, 8, StoneDark);
-                    m.Place(Vector3.zero);
-                    break;
-                case 1:
-                    m.Ball(new Vector3(0, 0.05f, 0), new Vector3(0.6f, 0.38f, 0.5f), 1, Stone, 0.12f, Grass, 0.75f);
-                    break;
-                case 2:
-                    m.Place(new Vector3(0, 0.12f, 0), new Vector3(10, 20, 6)).Box(Vector3.zero, new Vector3(0.95f, 0.5f, 0.85f), Models.WoodLight);
-                    m.Box(new Vector3(0, 0, -0.44f), new Vector3(1f, 0.12f, 0.05f), Models.Wood);
-                    m.Place(Vector3.zero);
-                    break;
-                default:
-                    m.Place(new Vector3(-0.6f, 0.08f, 0), new Vector3(0, 14, -90)).Cone(Vector3.zero, 0.25f, 0.2f, 1.2f, 7, Models.WoodDark, Models.WoodLight);
-                    m.Place(new Vector3(0.1f, 0.25f, 0), new Vector3(0, 0, 24)).Cone(Vector3.zero, 0.08f, 0.05f, 0.4f, 5, Models.WoodDark);
-                    m.Place(Vector3.zero);
-                    break;
-            }
-            m.Ring(new Vector3(0, 0.02f, 0), 0.68f, 0.07f, 10, 4, Foam);
-            return m;
-        }
-
         // ---- Canyon, on the ground ----
 
         public static LowPolyMesh CactusPlant()
@@ -193,40 +120,6 @@ namespace Slidventure.Game
             var cap = set != null ? set.Trim : Cream;
             for (int i = 0; i < sides; i++) m.Tri(last[i], peak, last[(i + 1) % sides], cap);
             return m.Smooth(0, 48f).Of(null);
-        }
-
-        public static LowPolyMesh CanyonBlock(int variant)
-        {
-            if (variant == 0) return CactusPlant();
-            if (variant == 1) return Spire(-0.2f, 2.1f, 0.72f, 3);
-            if (variant == 2) return new LowPolyMesh().Ball(new Vector3(0, 0.85f, 0), new Vector3(0.9f, 1.3f, 0.8f), 1, Clay, 0.13f, Cream, 0.55f);
-            // Barrels.
-            var m = new LowPolyMesh();
-            for (int i = 0; i < 3; i++)
-            {
-                var p = i < 2 ? new Vector3(-0.36f + i * 0.72f, 0, 0) : new Vector3(0, 1.08f, 0);
-                m.Cone(p, 0.32f, 0.38f, 0.54f, 9, i == 2 ? Models.Red : Models.Wood);
-                m.Cone(p + Vector3.up * 0.54f, 0.38f, 0.32f, 0.54f, 9, i == 2 ? Models.Red : Models.Wood, Models.WoodLight);
-                m.Cone(p + Vector3.up * 0.48f, 0.395f, 0.395f, 0.12f, 9, StoneDark);
-            }
-            return m;
-        }
-
-        public static LowPolyMesh CanyonBump(int variant)
-        {
-            var m = new LowPolyMesh();
-            if (variant == 0) m.Ball(new Vector3(0, 0.24f, 0), Vector3.one * 0.42f, 1, C(0xC79A5B), 0.2f);        // tumbleweed
-            else if (variant == 1) m.Ball(new Vector3(0, 0.05f, 0), new Vector3(0.6f, 0.42f, 0.5f), 1, ClayDark, 0.13f, Cream, 0.75f);
-            else if (variant == 2)
-            {
-                m.Cone(Vector3.zero, 0.52f, 0.42f, 0.4f, 9, Models.WoodDark, Models.WoodLight);
-            }
-            else
-            {
-                m.Ball(new Vector3(-0.25f, 0.05f, 0), new Vector3(0.4f, 0.38f, 0.4f), 1, Clay, 0.1f);
-                m.Ball(new Vector3(0.3f, 0.02f, 0.1f), new Vector3(0.34f, 0.28f, 0.36f), 1, ClayDark, 0.1f);
-            }
-            return m;
         }
 
         // ---- Canyon, in the air ----
@@ -464,62 +357,5 @@ namespace Slidventure.Game
         }
 
         // ---- Dangers ----
-
-        public static LowPolyMesh Wave(Color32 a, Color32 b, Color32 crest, Color32 inside, bool debris = false, Surface? skin = null)
-        {
-            var m = new LowPolyMesh();
-            // Side view of a breaking wave, stretched across the river. One unit high.
-            Vector2[] p = { new Vector2(-1.5f, -0.1f), new Vector2(-0.8f, 0.45f), new Vector2(-0.25f, 0.95f), new Vector2(0.35f, 1.05f), new Vector2(0.62f, 0.8f), new Vector2(0.2f, 0.72f), new Vector2(0.05f, 0.4f), new Vector2(0.3f, -0.1f) };
-            const int n = 18;
-            m.Skin = debris ? Surface.Water : skin;
-            int from = m.Verts.Count;
-            for (int i = 0; i < n; i++)
-            {
-                float xa = -2.9f + 5.8f * i / n, xb = -2.9f + 5.8f * (i + 1) / n;
-                float ha = 1f + 0.07f * Mathf.Sin(i * 0.95f) + 0.05f * Mathf.Sin(i * 2.3f), hb = 1f + 0.07f * Mathf.Sin((i + 1) * 0.95f) + 0.05f * Mathf.Sin((i + 1) * 2.3f);
-                float za = 0.13f * Mathf.Sin(i * 1.3f), zb = 0.13f * Mathf.Sin((i + 1) * 1.3f);
-                for (int k = 0; k + 1 < p.Length; k++)
-                {
-                    // From deep water up to the foam without hard steps.
-                    Color32 At(int e) => e == 3 || e == 4 ? crest : e > 4 ? inside : e == 2 ? Color32.Lerp(b, crest, 0.35f) : e == 1 ? b : a;
-                    m.Quad(new Vector3(xa, p[k].y * ha, p[k].x + za), new Vector3(xa, p[k + 1].y * ha, p[k + 1].x + za), new Vector3(xb, p[k + 1].y * hb, p[k + 1].x + zb), new Vector3(xb, p[k].y * hb, p[k].x + zb), At(k), At(k + 1));
-                }
-                float puff = 0.75f + 0.45f * Mathf.Abs(Mathf.Sin(i * 1.7f));
-                m.Ball(new Vector3((xa + xb) * 0.5f, 0.98f * ha, 0.42f + za), new Vector3(0.21f, 0.13f, 0.2f) * puff, 1, crest, 0.12f);
-                m.Ball(new Vector3((xa + xb) * 0.5f, 0.02f, 0.5f), new Vector3(0.24f, 0.15f, 0.32f) * puff, 1, crest, 0.1f);
-            }
-            m.Smooth(from, 80f);
-            m.Skin = null;
-            if (debris)
-            {
-                // Barrels, a crate, planks and a whole tree trunk.
-                for (int i = 0; i < 3; i++) m.Place(new Vector3(-1.9f + i * 1.75f, 0.86f, 0.05f + (i % 2) * 0.2f), new Vector3(70f + i * 30f, i * 50f, 30f)).Cone(new Vector3(0, -0.22f, 0), 0.17f, 0.17f, 0.44f, 10, i == 1 ? Models.C(0x3F6E8E) : Models.Wood, Models.WoodDark);
-                m.Place(new Vector3(0.7f, 0.9f, 0.1f), new Vector3(8f, 20f, 82f)).Cone(new Vector3(0, -0.8f, 0), 0.12f, 0.08f, 1.6f, 8, Models.WoodDark, Models.WoodLight);
-                for (int i = 0; i < 6; i++)
-                    m.Place(new Vector3(-2.3f + i * 0.92f, 0.75f + (i % 2) * 0.25f, -0.25f + (i % 3) * 0.2f), new Vector3(i * 40f, i * 25f, 20f - i * 9f)).Box(Vector3.zero, i % 2 == 0 ? new Vector3(0.38f, 0.34f, 0.34f) : new Vector3(0.75f, 0.09f, 0.18f), i % 3 == 0 ? Models.Red : Models.WoodLight);
-            }
-            m.Place(Vector3.zero);
-            return m;
-        }
-
-        public static LowPolyMesh Storm(Color32 light, Color32 dark, Color32 top)
-        {
-            var m = new LowPolyMesh();
-            var rng = new System.Random(12);
-            for (int i = 0; i < 15; i++)
-            {
-                float a = i / 15f * Mathf.PI * 2f, r = i % 3 == 0 ? 0.5f : 1.25f;
-                var at = new Vector3(Mathf.Cos(a) * r * 1.5f, 0.15f + 0.35f * (float)rng.NextDouble(), Mathf.Sin(a) * r * 0.6f);
-                m.Ball(at, new Vector3(0.75f, 0.55f, 0.6f), 1, i % 2 == 0 ? light : dark, 0.08f, top, 0.55f);
-            }
-            for (int i = 0; i < 4; i++)
-            {
-                float x = -1.5f + i, z = 0.3f - (i % 2) * 0.5f;
-                var c = C(0xFFF07A, 0);
-                Vector3 a = new Vector3(x, -0.1f, z), b = new Vector3(x + 0.22f, -0.1f, z), d = new Vector3(x - 0.05f, -0.75f, z), e = new Vector3(x + 0.12f, -0.6f, z), f = new Vector3(x + 0.05f, -1.35f, z);
-                m.Sheet(a, b, e, c); m.Sheet(a, e, d, c); m.Sheet(d, e + Vector3.right * 0.12f, f, c);
-            }
-            return m;
-        }
     }
 }

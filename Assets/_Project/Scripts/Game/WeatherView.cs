@@ -42,7 +42,7 @@ namespace Slidventure.Game
 
             for (int i = 0; i < _litter.Length; i++) _litter[i] = Litter((PlaceKind)i);
             for (int i = 0; i < _flyers.Length; i++) _flyers[i] = new Flyer { T = Part("Flyer", transform, null, _solid) };
-            var whirl = WorldModels.SandWhirl(false).ToMesh("Whirl");
+            var whirl = DangerModels.SandWhirl(false).ToMesh("Whirl");
             for (int i = 0; i < 2; i++) _whirls[i] = Part("Whirl", transform, whirl, _dust);
 
             _boltMesh = Bolt().ToMesh("Bolt");

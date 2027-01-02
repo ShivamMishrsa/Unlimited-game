@@ -103,12 +103,11 @@ namespace Slidventure.Game
             {
                 case ItemKind.Bump:
                     if (air) return place == PlaceKind.City ? WorldModels.SmallDrone() : PlaceModels.Bird(v % 2);
-                    if (snow) return v == 4 ? Models.IceHole() : Models.Bump(v % 4);
-                    return place == PlaceKind.Canyon ? PlaceModels.CanyonBump(v % 4) : WorldModels.Bump(place, v % 4);
+                    if (snow && v == 4) return Models.IceHole();
+                    return ObstacleModels.Bump(place, v % 4);
                 case ItemKind.Block:
                     if (air) return SceneryModels.Pillar(place, -40f, 13f, 0.88f, v % 4 + 1);
-                    if (snow) return v % 4 == 0 ? Models.PineTree() : v % 4 == 1 ? Models.Boulder() : v % 4 == 2 ? Models.Snowman() : Models.LogPile();
-                    return place == PlaceKind.Canyon ? PlaceModels.CanyonBlock(v % 4) : WorldModels.Block(place, place == PlaceKind.Volcano ? v : v % 4);
+                    return ObstacleModels.Block(place, place == PlaceKind.Volcano ? v : v % 4);
                 case ItemKind.LowBar: return air ? PlaceModels.Arch(set, place) : WorldModels.LowBar(place);
                 case ItemKind.Rail: return Models.Rail(v % 2);
                 case ItemKind.Deck: return WorldModels.Deck(v % 2);
@@ -119,7 +118,7 @@ namespace Slidventure.Game
                 case ItemKind.Power: return PowerIcons.Pickup((PowerKind)(v % Powers.Count));
                 case ItemKind.Wall: return PlaceModels.Wall(set);
                 case ItemKind.Gap: return Models.GapFlags();
-                case ItemKind.Moving: return air ? place == PlaceKind.City ? WorldModels.HoloScreen(v % 2) : PlaceModels.Balloon(v % 2) : WorldModels.Roller(place);
+                case ItemKind.Moving: return air ? place == PlaceKind.City ? WorldModels.HoloScreen(v % 2) : PlaceModels.Balloon(v % 2) : DangerModels.Roller(place);
                 case ItemKind.Ramp: return v == 1 ? Models.Ramp(Tuning.DeckHalfWidth, Tuning.RampLength, Tuning.DeckTop) : Models.Ramp(1.35f, Tuning.RampLength, Tuning.RampHeight);
                 case ItemKind.Launch: return PlaceModels.Launch((RideKind)(v % 3));
                 case ItemKind.Coin: return v > 0 ? Models.Gem() : Models.Coin();

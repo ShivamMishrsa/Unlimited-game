@@ -16,6 +16,8 @@ namespace Slidventure.Game
         /// <summary>Where the front of the danger is on the path, and how high.</summary>
         public float FrontS { get; private set; }
         public float FrontHeight { get; private set; }
+        /// <summary>The middle of its foot.</summary>
+        public Vector3 Centre { get; private set; }
         float _frozen;
         public float Radius { get; private set; }
         public Vector3 Contact { get; private set; }
@@ -25,24 +27,28 @@ namespace Slidventure.Game
             _material = new Material(shared);
             _dust = new Material(shared);
             _dust.EnableKeyword("_FADE");
-            Color32 C(int hex, byte lit = 255) => Models.C(hex, lit);
             // The big ball comes with an avalanche: lumps of snow that roll and jump beside it.
             var snow = new LowPolyMesh[13];
-            for (int i = 0; i < snow.Length; i++) snow[i] = i == 0 ? WorldModels.Snowball() : WorldModels.SnowLump(i);
+            for (int i = 0; i < snow.Length; i++) snow[i] = i == 0 ? DangerModels.Snowball() : DangerModels.SnowLump(i);
             Build(PlaceKind.Snow, snow);
-            Build(PlaceKind.Dunes, WorldModels.SandWhirl(false), WorldModels.SandWhirl(true), WorldModels.SandWhirl(false), WorldModels.SandWhirl(false));
-            Build(PlaceKind.Volcano, PlaceModels.Wave(C(0xE2461A, 40), C(0xFF6A1E, 20), WorldModels.LavaHot, C(0x7A2418), false, Surface.Lava));
-            Build(PlaceKind.Town, PlaceModels.Wave(C(0x6B5638), C(0x8A7450), C(0xE6DFCB), C(0x4E3F2A), true));
-            var elephant = WorldModels.Elephant();
+            Build(PlaceKind.Dunes, DangerModels.SandWhirl(false), DangerModels.SandWhirl(true), DangerModels.SandWhirl(false), DangerModels.SandWhirl(false));
+            Build(PlaceKind.Volcano, LavaWave());
+            Build(PlaceKind.Town, Flood());
+            var elephant = DangerModels.Elephant();
             Build(PlaceKind.Jungle, elephant, elephant, elephant, elephant, elephant);
             var ice = new LowPolyMesh[14];
-            for (int i = 0; i < ice.Length; i++) ice[i] = WorldModels.IceChunk(i);
+            for (int i = 0; i < ice.Length; i++) ice[i] = DangerModels.IceChunk(i);
             Build(PlaceKind.IceCave, ice);
-            Build(PlaceKind.Canyon, PlaceModels.Storm(C(0x4B4F68), C(0x3A3D55), C(0x7A7F9C)));
-            Build(PlaceKind.Sky, PlaceModels.Storm(C(0x7664B4), C(0x5C4C9A), C(0xC3B4F0)));
+            Build(PlaceKind.Canyon, Thunder(false));
+            Build(PlaceKind.Sky, Thunder(true));
             var rotor = WorldModels.Rotor();
-            Build(PlaceKind.City, WorldModels.Drone(), rotor, rotor, rotor, rotor);
+            Build(PlaceKind.City, DangerModels.Drone(), rotor, rotor, rotor, rotor);
         }
+
+        static Color32 C(int hex, byte lit = 255) => Models.C(hex, lit);
+        public static LowPolyMesh LavaWave() => DangerModels.Wave(C(0xE2461A, 40), C(0xFF6A1E, 20), WorldModels.LavaHot, C(0x7A2418), false);
+        public static LowPolyMesh Flood() => DangerModels.Wave(C(0x6B5638), C(0x8A7450), C(0xE6DFCB), C(0x4E3F2A), true);
+        public static LowPolyMesh Thunder(bool sky) => sky ? DangerModels.Storm(C(0x7664B4), C(0x5C4C9A), C(0xC3B4F0)) : DangerModels.Storm(C(0x4B4F68), C(0x3A3D55), C(0x7A7F9C));
 
         void Build(PlaceKind place, params LowPolyMesh[] models)
         {
@@ -126,6 +132,7 @@ namespace Slidventure.Game
             }
             FrontHeight = Mathf.Max(0f, height - 3f * _under);
             Contact = f.Point(_x, height + 0.2f);
+            Centre = _roots[(int)sim.Span.Place].position;
         }
 
         void SetGlow(Color color) { _material.SetColor("_Glow", color); _dust.SetColor("_Glow", color); }
@@ -169,12 +176,12 @@ namespace Slidventure.Game
                     break;
                 case PlaceKind.Jungle:
                     // Three elephants, out of step with each other.
-                    scale = size * 1.15f;
+                    scale = size * 1.02f;
                     x = _x * 0.7f;
                     for (int i = 0; i < parts.Length; i++)
                     {
                         float step = t * 9f + i * 2.1f;
-                        parts[i].localPosition = new Vector3((i - 2) * 1.2f, Mathf.Abs(Mathf.Sin(step)) * 0.16f - 0.06f, i % 2 == 1 ? -0.75f : 0.1f);
+                        parts[i].localPosition = new Vector3((i - 2) * 1.2f, Mathf.Abs(Mathf.Sin(step)) * 0.16f - 0.06f, i % 2 == 1 ? -0.75f : i == 2 ? -0.3f : 0.1f);
                         parts[i].localRotation = Quaternion.Euler(Mathf.Sin(step * 2f) * 7f, (2 - i) * 4f, Mathf.Sin(step) * 4f);
                         parts[i].localScale = Vector3.one * (i == 2 ? 1.05f : 0.92f);
                     }

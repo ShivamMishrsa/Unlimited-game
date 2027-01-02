@@ -72,7 +72,7 @@ namespace Slidventure.Game
             if (_part.StartsWith("look")) { StartCoroutine(Look()); return; }
             if (_part.StartsWith("wild")) { StartCoroutine(Wild()); return; }
             if (_part.StartsWith("sudden")) { StartCoroutine(SuddenOnes()); return; }
-            if (_part == "zoo") { StartCoroutine(ZooTour()); return; }
+            if (_part.StartsWith("zoo")) { StartCoroutine(ZooTour()); return; }
             if (_part == "change") { StartCoroutine(Changes()); return; }
             if (_part.StartsWith("weather")) { StartCoroutine(Storms()); return; }
             if (_part.StartsWith("danger")) { StartCoroutine(Dangers()); return; }
@@ -255,11 +255,29 @@ namespace Slidventure.Game
             var material = Resources.Load<Material>("LowPoly");
             yield return null; yield return null;
             var models = new List<(string Name, LowPolyMesh Model, float Size)>();
-            foreach (AnimalKind k in Enum.GetValues(typeof(AnimalKind))) models.Add((k.ToString(), AnimalModels.Of(k), k == AnimalKind.Whale ? 7f : k == AnimalKind.Camel || k == AnimalKind.PolarBear || k == AnimalKind.Crocodile ? 2.6f : 1.3f));
+            if (_part == "zoo-blocks")
+                foreach (PlaceKind p in Enum.GetValues(typeof(PlaceKind)))
+                {
+                    for (int v = 0; v < (p == PlaceKind.Volcano ? 5 : 4); v++) models.Add(($"{p}{v}", ObstacleModels.Block(p, v), 2.5f));
+                    for (int v = 0; v < 4; v++) models.Add(($"{p}-low{v}", ObstacleModels.Bump(p, v), 1.15f));
+                }
+            else if (_part == "zoo-dangers")
+            {
+                models.Add(("snowball", DangerModels.Snowball(), 2.2f)); for (int v = 0; v < 2; v++) models.Add(("lump", DangerModels.SnowLump(v), 2f));
+                models.Add(("whirl", DangerModels.SandWhirl(false), 2.6f)); models.Add(("whirl-in", DangerModels.SandWhirl(true), 2.6f));
+                models.Add(("lava", DangerView.LavaWave(), 3.6f)); models.Add(("flood", DangerView.Flood(), 3.6f)); models.Add(("elephant", DangerModels.Elephant(), 1.7f));
+                for (int v = 0; v < 3; v++) models.Add(("ice", DangerModels.IceChunk(v), 1.5f));
+                models.Add(("storm", DangerView.Thunder(false), 3f)); models.Add(("storm-sky", DangerView.Thunder(true), 3f)); models.Add(("drone", DangerModels.Drone(), 2.4f));
+                foreach (PlaceKind p in Enum.GetValues(typeof(PlaceKind))) models.Add(("roll", DangerModels.Roller(p), 2.2f));
+                models.Add(("bar", WorldModels.LowBar(PlaceKind.Snow), 7f)); models.Add(("vines", WorldModels.LowBar(PlaceKind.Jungle), 8f)); models.Add(("target", WorldModels.Target(), 2f)); models.Add(("sink", WorldModels.SinkingSand(), 2f));
+            }
+            else foreach (AnimalKind k in Enum.GetValues(typeof(AnimalKind))) models.Add((k.ToString(), AnimalModels.Of(k), k == AnimalKind.Whale ? 7f : k == AnimalKind.Camel || k == AnimalKind.PolarBear || k == AnimalKind.Crocodile ? 2.6f : 1.3f));
+            if (_part == "zoo") {
             models.Add(("village", SceneryModels.IglooVillage(), 6f)); models.Add(("igloo", SceneryModels.Igloo(), 4f)); models.Add(("frost", SceneryModels.FrostTree(), 3.4f)); models.Add(("acacia", SceneryModels.Acacia(), 3.4f));
             models.Add(("oasis", SceneryModels.Oasis(), 5f)); models.Add(("ember", SceneryModels.EmberTree(0), 3.4f)); models.Add(("crater", SceneryModels.Crater(), 8f)); models.Add(("obsidian", SceneryModels.Obsidian(0), 3.4f));
             models.Add(("far-goat", AnimalModels.Of(AnimalKind.Goat, true), 1.4f)); models.Add(("far-sheep", AnimalModels.Of(AnimalKind.Sheep, true), 1.4f)); models.Add(("street", SceneryModels.StreetTree(1), 3.6f)); models.Add(("banana", SceneryModels.Banana(), 2.8f)); models.Add(("bush", SceneryModels.FlowerBush(Models.C(0x2A6A34), Models.C(0x7CBC4E), Models.C(0xF0508C)), 1.4f)); models.Add(("mushroom", SceneryModels.GlowMushrooms(0), 2.2f));
             models.Add(("palm", SceneryModels.NeonPalm(0), 2.6f)); models.Add(("hoodoo", SceneryModels.Pillar(PlaceKind.Canyon, 0f, 9f, 0.88f, 1), 9f)); models.Add(("column", SceneryModels.Pillar(PlaceKind.Sky, 0f, 9f, 0.88f, 1), 9f)); models.Add(("pylon", SceneryModels.Pillar(PlaceKind.City, 0f, 9f, 0.88f, 1), 9f));
+            }
             var cam = Camera.main;
             foreach (var f in FindObjectsByType<ChaseCamera>(FindObjectsSortMode.None)) f.enabled = false;
             var go = new GameObject("Zoo"); var filter = go.AddComponent<MeshFilter>(); var draw = go.AddComponent<MeshRenderer>();
@@ -273,8 +291,8 @@ namespace Slidventure.Game
                 var mesh = model.ToMesh(name);
                 heavy += $" {name} {model.Triangles}"; most = Mathf.Max(most, model.Triangles);
                 filter.sharedMesh = mesh; Surfaces.Dress(draw, mesh, material);
-                bool animal = i <= (int)AnimalKind.NightDrone;
-                go.transform.SetPositionAndRotation(new Vector3(0, 500, 0), Quaternion.Euler(0, animal ? 145f : 25f, 0));
+                bool animal = _part == "zoo" && i <= (int)AnimalKind.NightDrone;
+                go.transform.SetPositionAndRotation(new Vector3(0, 500, 0), Quaternion.Euler(0, animal ? 145f : _part == "zoo-dangers" ? 160f : 25f, 0));
                 var middle = go.transform.position + Vector3.up * (size * 0.4f);
                 cam.transform.position = middle + new Vector3(0, size * 0.45f, -size * 1.5f);
                 cam.transform.LookAt(middle); cam.fieldOfView = 40f; cam.targetTexture = target;
@@ -283,7 +301,7 @@ namespace Slidventure.Game
                 sheet.ReadPixels(new Rect(0, 0, 300, 300), i % cols * 300, (rows - 1 - i / cols) * 300);
                 RenderTexture.active = null;
             }
-            File.WriteAllBytes(Path.Combine(_folder, "zoo.jpg"), sheet.EncodeToJPG(90));
+            File.WriteAllBytes(Path.Combine(_folder, _part + ".jpg"), sheet.EncodeToJPG(90));
             Log("triangles:" + heavy);
             Application.Quit();
         }
@@ -792,11 +810,11 @@ namespace Slidventure.Game
                 _game.StartRun();
                 while (_sim.S < 60f || (flies && !_sim.Gliding)) yield return null;
                 yield return new WaitForSeconds(1.2f);
-                for (int i = 0; !_sim.Over && i < 4; i++)
+                for (int i = 0; !_sim.Over && i < 20; i++)
                 {
                     PutBump();
                     yield return new WaitForSeconds(0.8f);
-                    if (!_sim.Over) yield return Shot($"40-{place}-hit{i}");
+                    if (!_sim.Over && i < 4) yield return Shot($"40-{place}-hit{i}");
                 }
                 yield return Over("40-" + place + "-caught");
             }
@@ -1320,7 +1338,7 @@ namespace Slidventure.Game
             System.Diagnostics.Process.GetCurrentProcess().Kill();
         }
 
-        void PutBump() => _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Bump, S = _sim.S + 3f, X = _sim.X, HalfWidth = 2f, HalfLength = 0.5f, Bottom = -9f, Top = 9f });
+        void PutBump() => _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Bump, Place = _sim.Span.Place, S = _sim.S + 3f, X = _sim.X, HalfWidth = 2f, HalfLength = 0.5f, Bottom = -9f, Top = 9f });
 
         IEnumerator Fail()
         {
