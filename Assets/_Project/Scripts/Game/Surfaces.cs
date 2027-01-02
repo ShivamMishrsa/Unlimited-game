@@ -48,6 +48,7 @@ namespace Slidventure.Game
         {
             _leaf = Resources.Load<Material>("Leaf");
             Shader.SetGlobalTexture("_SlideNoise", DrawNoise());
+            Shader.SetGlobalTexture("_SlideMaterials", Resources.Load<Texture2DArray>("Materials"));
             Shader.SetGlobalTexture("_SlideLeaves", DrawLeaves());
         }
 

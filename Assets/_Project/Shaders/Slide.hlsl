@@ -17,9 +17,14 @@ half4 _SlideStorm;      // x how strong, y lightning, z how wet, w cracks in the
 float4 _SlideRider, _SlideRiderWay; // where a ride floats, w how much wake; its way, w how fast it drifts to the side
 float4 _SlideWave;      // x how high, y time
 half4 _SlideShine;      // x how much of the mirror picture can be used, y how wet or polished the ground of this world is
+half4 _SlideMist;       // low mist in the light of this world, a how thick
+float4 _SlideMistPlane; // the slope below the rider: height over it is dot(xyz, place) + w
+half4 _SlideAura;       // light that hangs in the air around the big sight ahead
+float4 _SlideAhead;     // where that sight stands
 half4 _SlideDrift;      // dust that streams over the ground, a how much
 TEXTURE2D(_SlideNoise); SAMPLER(sampler_SlideNoise);
 TEXTURE2D(_SlideMirror); SAMPLER(sampler_SlideMirror); // the world upside down; alpha 0 where only sky is
+TEXTURE2D_ARRAY(_SlideMaterials); SAMPLER(sampler_SlideMaterials); // real surfaces from Tools/make_surfaces.py: rg slope, b height, a roughness
 // _SlideNoise: r soft lumps, g fine grain, ba slope of the lumps
 TEXTURE2D(_SlideLeaves); SAMPLER(sampler_SlideLeaves); // r shade, g where snow lies, a shape
 
@@ -89,6 +94,14 @@ half3 Around(half3 dir)
     return c + _MainLightColor.rgb * pow(saturate(dot(dir, (half3)_SlideSunDir.xyz)), 60.0h) * 1.4h;
 }
 
+// The sun, with shadows that fade out in the distance instead of ending at a line.
+Light SlideSun(float3 world)
+{
+    Light sun = GetMainLight(TransformWorldToShadowCoord(world));
+    sun.shadowAttenuation = lerp(sun.shadowAttenuation, 1.0h, GetMainLightShadowFade(world));
+    return sun;
+}
+
 half3 Haze(half3 col, float dist, half3 toEye)
 {
     // Clear colours with a little more depth in the shadows.
@@ -98,7 +111,20 @@ half3 Haze(half3 col, float dist, half3 toEye)
     col = max(0.0h, lerp(col, col * col * (3.0h - 2.0h * col), step(col, 1.0h) * 0.16h));
     half haze = saturate((dist - _SlideHazeRange.x) * _SlideHazeRange.y);
     half toSun = pow(saturate(dot(-toEye, (half3)_SlideSunDir.xyz)), 6.0h);
-    half3 far = _SlideHaze.rgb + _MainLightColor.rgb * toSun * 0.18h;
-    return lerp(col, far, haze * haze * _HazeAmount);
+    half ahead = saturate(dot(-toEye, (half3)_SlideAhead.xyz));
+    ahead *= ahead; ahead *= ahead; ahead *= ahead;
+    half3 glow = _MainLightColor.rgb * toSun * 0.18h + _SlideAura.rgb * ahead;
+    // Mist lies low over the slope and fills the valleys beside it. It moves slowly.
+    float3 world = _WorldSpaceCameraPos - (float3)toEye * dist;
+    half high = (half)clamp(dot(world, _SlideMistPlane.xyz) + _SlideMistPlane.w, -60, 60);
+    half thick = saturate(0.14h - high * 0.055h);
+    #if _MIST_MOVES
+        thick *= 0.45h + 1.1h * Noise(world.xz * 0.017 + float2(_Time.y * 0.012, _Time.y * 0.007)).r;
+    #endif
+    half way = saturate((dist - 12) * 0.0125);
+    col = lerp(col, _SlideMist.rgb + glow, saturate(thick * way * (2.0h - way)) * _SlideMist.a);
+    // Far things take the colour of the sky behind them, so they melt into it.
+    half3 far = lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, smoothstep(-0.03h, 0.15h, -toEye.y) * 0.75h) + glow;
+    return lerp(col, far, haze * haze * (1.5h - 0.5h * haze) * _HazeAmount);
 }
 #endif

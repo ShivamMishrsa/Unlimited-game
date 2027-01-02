@@ -23,6 +23,7 @@ Shader "Slidventure/LowPoly"
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_fragment _ _SLIDE_SIMPLE
             #pragma multi_compile_local_fragment _ _FADE
+            #define _MIST_MOVES !_SLIDE_SIMPLE
             #include "Slide.hlsl"
 
             struct Varyings
@@ -44,6 +45,16 @@ Shader "Slidventure/LowPoly"
                 o.skin = v.skin;
                 return o;
             }
+
+            // The pictures in _SlideMaterials.
+            #define M_ROCK 0
+            #define M_SNOW 1
+            #define M_SAND 2
+            #define M_GRASS 3
+            #define M_WOOD 4
+            #define M_ICE 5
+            #define M_GRAVEL 6
+            #define M_WOOL 7
 
             // A line grid with soft edges that fades out before it can flicker.
             half Lines(float2 at, float2 wide, float2 gap)
@@ -72,11 +83,13 @@ Shader "Slidventure/LowPoly"
                 // Slow phones read half as many pictures and get no small bumps.
                 #if _SLIDE_SIMPLE
                     #define SECOND(uv) half4(a.g, a.r, 0.5h, 0.5h)
+                    #define MATERIAL(uv, which) half4(0.5h, 0.5h, a.g, 0.8h)
                     near *= 0.5h;
                 #else
                     #define SECOND(uv) Noise(uv)
+                    #define MATERIAL(uv, which) SAMPLE_TEXTURE2D_ARRAY(_SlideMaterials, sampler_SlideMaterials, uv, which)
                 #endif
-                half deepShade = 1.0h;
+                half deepShade = 1.0h, rough = 0.0h;     // rough: 0 is a surface without a material picture
                 if (kind == RIVER)
                 {
                     float3 wave = RiverWave(t);
@@ -170,15 +183,22 @@ Shader "Slidventure/LowPoly"
                         half far = saturate(max(fwidth(g).x, fwidth(g).y) * 1.5);
                         base *= lerp(0.82h + 0.3h * pick, 0.97h, far) * (0.8h + 0.4h * Noise(at * 0.13).r);
                         base *= 1.0h - gap * (kind == ROOF ? 0.45h : 0.24h);
+                        half4 a = half4(0.5h, 0.5h, 0.5h, 0.5h), p = MATERIAL(at * 0.45 + pick * 0.6, M_GRAVEL);
+                        half2 bump = (p.rg - 0.5h) * near * (1.0h - far);
+                        n = normalize(n + half3(bump.x, bump.y, bump.x) * 0.8h);
+                        base *= 0.8h + 0.4h * p.b;
+                        rough = 0.35h + 0.5h * p.a;
                         if (kind == ROOF) base *= lerp(0.78h + 0.36h * (half)frac(g.y), 0.96h, far);
                     }
                 }
                 else if (kind == WOOD)
                 {
                     // Long grain with darker rings.
-                    half4 a = Noise(float2((t.x + t.z) * 0.9, t.y * 0.09)), b = SECOND(float2((t.x - t.z) * 2.3, t.y * 0.21));
-                    base *= 0.58h + 0.5h * a.r + 0.36h * b.g;
-                    n = normalize(n + (half3(a.b, 0, a.b) - 0.5h) * 0.5h * near);
+                    half4 a = Noise(float2((t.x + t.z) * 0.9, t.y * 0.09)), p = MATERIAL(float2(t.x + t.z, t.y * 0.7) * 0.9, M_WOOD);
+                    half2 bump = (p.rg - 0.5h) * 1.3h * near;
+                    base *= (0.66h + 0.5h * a.r) * (0.5h + 0.95h * p.b);
+                    n = normalize(n + half3(bump.x + (a.b - 0.5h) * 0.3h, bump.y, bump.x));
+                    rough = p.a;
                 }
                 else if (kind == LAVA)
                 {
@@ -186,16 +206,20 @@ Shader "Slidventure/LowPoly"
                     half4 a = Noise(float2(t.x * 0.23, t.z * 0.3 + t.y * 0.34 - _Time.y * 0.05)), b = SECOND(float2(t.x * 0.7, t.z * 0.8 + t.y * 0.9 - _Time.y * 0.09));
                     half crack = 1.0h - saturate(abs(a.r + (b.g - 0.5h) * 0.2h - 0.5h) * 4.6h);
                     crack = max(crack * crack, smoothstep(0.62h, 0.85h, a.r) * 0.8h);
-                    n = normalize(n + half3(a.b - 0.5h, 0, a.a - 0.5h));
-                    base = lerp(half3(0.05, 0.028, 0.03) * (0.6h + b.g), lerp(half3(0.9, 0.1, 0.01), half3(1, 0.62, 0.14), crack), crack);
+                    half4 p = MATERIAL(float2(t.x, t.z + t.y) * 0.4, M_GRAVEL);
+                    n = normalize(n + half3(a.b + p.r - 1.0h, 0, a.a + p.g - 1.0h));
+                    rough = 0.35h + 0.4h * p.a;
+                    base = lerp(half3(0.05, 0.028, 0.03) * (0.3h + b.g + 0.8h * p.b), lerp(half3(0.9, 0.1, 0.01), half3(1, 0.62, 0.14), crack), crack);
                     own = 1.0h - crack;
                 }
                 else if (kind == CLOTH || kind == FUR)
                 {
                     // Small folds or hairs, and a soft light edge like real wool.
                     float2 at = float2(t.x + t.z, t.y);
-                    half4 a = Noise(kind == FUR ? at * float2(2.6, 0.8) : at * 1.3), b = SECOND(kind == FUR ? at * float2(5.2, 1.5) : at * 5.0);
-                    half2 bump = (a.ba - 0.5h) * 0.5h + (b.ba - 0.5h) * 0.7h;
+                    half4 a = Noise(kind == FUR ? at * float2(2.6, 0.8) : at * 1.3), b = half4(0.5h, 0.5h, 0.5h, 0.5h);
+                    if (kind == FUR) b = SECOND(at * float2(5.2, 1.5));
+                    else { half4 p = MATERIAL(at * 1.7, M_WOOL); b = half4(p.a, p.b, p.rg); }
+                    half2 bump = (a.ba - 0.5h) * 0.5h + (b.ba - 0.5h) * 0.8h;
                     n = normalize(n + half3(bump.x, bump.y, -bump.x) * (kind == FUR ? 0.9h : 0.55h));
                     base *= kind == FUR ? 0.6h + 0.8h * b.g : 0.82h + 0.36h * b.g;
                     half rim = 1.0h - saturate(dot(n, eye));
@@ -217,14 +241,20 @@ Shader "Slidventure/LowPoly"
                     // Everything repeats after 5 or 10 metres, so the pieces of the slope fit together.
                     float2 side = float2(t.x * 0.8 + t.z, t.y);
                     half4 a = lerp(Noise(side * 0.1), Noise(t.xz * 0.1), up);
-                    half4 b = lerp(SECOND(side * 0.4 + 0.37), SECOND(t.xz * 0.4 + 0.37), up);
-                    half2 bump = (a.ba - 0.5h) + (b.ba - 0.5h) * near;
+                    bool flat = up > 0.5h;
+                    int which = kind == SNOW ? M_SNOW : kind == ICE ? M_ICE : kind == EARTH ? (base.g > base.r * 1.05h ? M_GRASS : M_SAND) : flat ? M_GRAVEL : M_ROCK;
+                    half4 b = MATERIAL((flat ? t.xz : side) * 0.4, which);
+                    // Where the surface turns from wall to ground, both pictures are weak, so no line shows.
+                    half turn = saturate(abs(up * 2.0h - 1.0h) * 1.6h + 0.15h);
+                    b = lerp(half4(0.5h, 0.5h, 0.5h, 0.8h), b, turn);
+                    rough = b.a;
+                    half2 bump = (a.ba - 0.5h) * 0.8h + (b.rg - 0.5h) * 1.5h * near;
                     half3 along = lerp(half3(bump.x, bump.y, bump.x), half3(bump.x, 0, bump.y), up);
-                    half lumps = a.r - 0.5h, grain = b.g - 0.5h;
+                    half lumps = a.r - 0.5h, grain = b.b - 0.5h;
                     if (kind == SNOW)
                     {
                         n = normalize(n + along * 0.42h);
-                        base *= 1.0h + lumps * 0.12h + grain * 0.08h * near;
+                        base *= 1.0h + lumps * 0.14h + grain * 0.22h;
                         // Single crystals flash in the sun.
                         half flash = Noise(t.xz * 1.6 + eye.xz * 0.35).g;
                         gloss = 0.1h + smoothstep(0.8h, 0.95h, flash) * near * 1.6h; shine = 14.0h;
@@ -234,14 +264,14 @@ Shader "Slidventure/LowPoly"
                         n = normalize(n + along * 0.22h);
                         base *= 0.86h + 0.34h * a.r;
                         // White cracks.
-                        half crack = 1.0h - saturate(abs(lumps + grain * 0.12h) * (22.0h - 13.0h * _SlideStorm.w));
+                        half crack = max(saturate(-grain * 2.6h), 1.0h - saturate(abs(lumps + grain * 0.12h) * (22.0h - 13.0h * _SlideStorm.w)));
                         base = lerp(base, lerp(half3(0.9, 0.97, 1), half3(0.01, 0.05, 0.16), _SlideStorm.w), crack * (0.45h + 0.45h * _SlideStorm.w));
-                        gloss = 0.8h; shine = 70.0h; mirror = 0.85h; least = 0.24h;
+                        gloss = 0.5h; shine = 90.0h; mirror = 0.95h * (1.0h - 0.75h * rough); least = 0.24h;
                     }
                     else if (kind == EARTH)
                     {
                         n = normalize(n + along * 0.5h);
-                        base *= 1.0h + lumps * 0.3h + grain * (0.16h + 0.3h * near);
+                        base *= (1.0h + lumps * 0.3h) * (1.0h + grain * (which == M_GRASS ? 1.3h : 0.55h));
                     }
                     else
                     {
@@ -256,8 +286,7 @@ Shader "Slidventure/LowPoly"
                             base *= 1.0h - (0.5h - thin) * 0.8h * wall;
                         }
                         n = normalize(n + along * 1.25h);
-                        base *= 0.98h + lumps * 1.0h + grain * 0.5h;
-                        gloss = 0.05h;
+                        base *= (0.98h + lumps * 0.8h) * (1.0h + grain * 1.1h);
                     }
                 }
 
@@ -281,7 +310,7 @@ Shader "Slidventure/LowPoly"
                     gloss = max(gloss, 0.55h * wet); shine = lerp(shine, 60.0h, wet); mirror = max(mirror, 0.85h * wet); least = max(least, 0.1h * wet);
                 }
 
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
+                Light sun = SlideSun(i.world);
                 half lit = saturate(dot(n, sun.direction)) * sun.shadowAttenuation;
                 half3 ambient = lerp(_SlideAmbientDown.rgb, _SlideAmbientUp.rgb, n.y * 0.5h + 0.5h);
                 half facing = saturate(dot(n, eye)), away = 1.0h - facing;
@@ -313,6 +342,16 @@ Shader "Slidventure/LowPoly"
                     if (kind == METAL) seen *= lerp(base * 2.9h, half3(1, 1, 1), away * away * away);
                     col = lerp(col, seen, saturate(least + (1.0h - least) * away * away * away) * mirror * (kind == WATER || kind == RIVER ? 1.0h : i.color.a));
                 }
+                #if !_SLIDE_SIMPLE
+                if (rough > 0.0h)
+                {
+                    // How real materials shine: small and bright when smooth, wide and dull when rough, more at flat angles.
+                    half3 mid = normalize(sun.direction + eye);
+                    half r2 = rough * rough * rough * rough + 0.002h, nh = saturate(dot(n, mid)), lh = saturate(dot(sun.direction, mid));
+                    half d = nh * nh * (r2 - 1.0h) + 1.00001h;
+                    col += sun.color * (lit * min(r2 / (d * d * max(0.1h, lh * lh) * (rough * rough * 4.0h + 2.0h)), 12.0h) * 0.05h * i.color.a);
+                }
+                #endif
                 if (gloss > 0.0h) col += sun.color * sun.shadowAttenuation * gloss * pow(saturate(dot(n, normalize(sun.direction + eye))), shine);
                 // Neon tubes (they carry their own "how lit" value) lose power now and then in the rain. Slow and soft, never a strobe.
                 if (_SlideStorm.z > 0.01h && abs(i.color.a * 255.0h - 10.0h) < 0.6h)
