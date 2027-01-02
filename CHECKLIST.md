@@ -141,6 +141,8 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [x] Luna costs 16,000 coins, about a week of playing; store pictures and videos remade (0.18.1)
 - [x] More eye-catching: a big sight on the horizon of each world, northern lights, rainbows, glowing coins and powers, a show behind every special ride, lines of air at high speed, clearer colours and a new icon; store pictures and videos remade (0.19.0)
 - [x] Better colours in all nine worlds: blue skies over warm ground, coloured shadows, far mountains in cooler colours, richer water, sand, grass and ice; store pictures and videos remade (0.19.1)
+- [x] Better light (beams, mist, slow change between worlds), real surfaces (rock, sand, snow, ice, wood), new obstacles and dangers, new particles, a livelier camera (0.20.0)
+- [ ] 0.20.0 tried on a phone: still smooth? No dizziness from the new camera? Obstacles easy to see through the light and mist?
 - [ ] 0.18.0 tried on a phone: storms strong enough but fair? Rivers smooth? No dizziness from the swaying?
 - [ ] 0.17.0 tried on a phone: hard but fair? Enough time to react? Alarm sound not annoying?
 - [x] Saving on the phone

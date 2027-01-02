@@ -573,7 +573,7 @@ namespace Slidventure.Game
                     case RunEventKind.SharpBend: if (_turned++ < 2) _hud.Say("Sharp turn!", new Color(1f, 0.82f, 0.2f)); break;
                     case RunEventKind.Mud: _effects.Burst(_rider.Feet, fwd * 0.6f, 14, 0.26f); _camera.Shake(0.4f); _hud.Say("Sinking sand!", new Color(1f, 0.8f, 0.45f)); break;
                     case RunEventKind.Bounce: _camera.Shake(0.45f); _camera.Land(1.4f); _effects.Burst(_rider.Feet, fwd * 0.7f, 8, 0.2f); break;
-                    case RunEventKind.Coin: _effects.Sparkle(body, fwd * 0.9f, 4, new Color(1f, 0.85f, 0.25f)); _effects.Pop(body, fwd, 1.5f, new Color(1f, 0.85f, 0.3f)); break;
+                    case RunEventKind.Coin: _effects.Sparkle(body, fwd * 0.9f, 4, new Color(1f, 0.85f, 0.25f)); _effects.Pop(body, fwd, 0.85f, new Color(1f, 0.85f, 0.3f, 0.4f)); break;
                     case RunEventKind.Orb: _effects.Sparkle(body, fwd * 0.9f, 22, new Color(1f, 0.55f, 0.15f)); _effects.Pop(body, fwd, 3.4f, new Color(1f, 0.6f, 0.2f)); _hud.Say("Boost!", new Color(1f, 0.62f, 0.2f)); break;
                     case RunEventKind.PowerUp:
                         var color = (Color)PowerIcons.ColorOf(e.Power);
