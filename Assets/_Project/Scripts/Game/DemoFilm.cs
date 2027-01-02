@@ -144,6 +144,74 @@ namespace Slidventure.Game
         }
 
         /// <summary>The rider from the front, for the icon and the wide picture of the store page.</summary>
+        /// <summary>The parts of the app icon: the rider alone on black and on white (that gives a clean edge), and the world behind.</summary>
+        IEnumerator IconParts()
+        {
+            Quality.Locked = true;
+            var hud = FindFirstObjectByType<Hud>();
+            hud.enabled = false;
+            var cam = Camera.main;
+            var rider = FindFirstObjectByType<RiderView>().transform;
+            var sun = FindFirstObjectByType<Light>();
+            _game.FixedPlace = PlaceKind.Dunes;
+            _game.Prepare();
+            yield return new WaitForSeconds(1f);
+            var head = rider.Find("Lean/Body/Head");
+            // A laugh instead of the small smile.
+            var laugh = new LowPolyMesh().Of(Surface.Plain);
+            laugh.Ball(new Vector3(0, 0.082f, 0.196f), new Vector3(0.088f, 0.058f, 0.036f), 3, Models.C(0x6E1420));
+            laugh.Ball(new Vector3(0, 0.112f, 0.207f), new Vector3(0.07f, 0.019f, 0.029f), 3, Models.C(0xFFFFFF, 120));
+            laugh.Ball(new Vector3(0, 0.05f, 0.204f), new Vector3(0.05f, 0.023f, 0.027f), 3, Models.C(0xFF6F7D));
+            var mouth = new GameObject("Laugh");
+            mouth.transform.SetParent(head, false);
+            mouth.AddComponent<MeshFilter>().sharedMesh = laugh.ToMesh("Laugh");
+            mouth.AddComponent<MeshRenderer>().sharedMaterial = head.GetComponent<MeshRenderer>().sharedMaterial;
+            while (Mathf.Repeat(Time.time, 4.6f) < 1.1f || Mathf.Repeat(Time.time, 4.6f) > 1.4f || Mathf.Repeat(Time.time, 3.1f) < 0.2f) yield return null;
+
+            const int Own = 30;
+            foreach (var t in rider.GetComponentsInChildren<Transform>()) t.gameObject.layer = Own;
+            int mask = cam.cullingMask;
+            var turn = sun.transform.rotation;
+            Vector3 f = rider.forward, r = rider.right, feet = rider.position;
+            (string, Vector3, Vector3, float)[] views =
+            {
+                ("a", new Vector3(0.9f, 1.25f, 2.7f), new Vector3(0.05f, 1.02f, 0f), 36f),
+                ("b", new Vector3(-0.9f, 0.95f, 2.5f), new Vector3(0f, 1f, 0f), 38f),
+                ("c", new Vector3(0.5f, 1.5f, 2.2f), new Vector3(0.05f, 1.02f, 0f), 42f),
+            };
+            foreach (var (name, from, to, angle) in views)
+            {
+                cam.transform.position = feet + f * from.z + r * from.x + Vector3.up * from.y;
+                cam.transform.LookAt(feet + f * to.z + r * to.x + Vector3.up * to.y);
+                cam.fieldOfView = angle;
+                // Light from the left above the camera.
+                sun.transform.rotation = cam.transform.rotation * Quaternion.Euler(34f, 38f, 0f);
+                Shader.SetGlobalVector("_SlideSunDir", -sun.transform.forward);
+                cam.cullingMask = 1 << Own;
+                cam.clearFlags = CameraClearFlags.SolidColor;
+                cam.backgroundColor = Color.black; Hidden(Path.Combine(_folder, $"icon-{name}-black.png"), 1024, 1024, false);
+                cam.backgroundColor = Color.white; Hidden(Path.Combine(_folder, $"icon-{name}-white.png"), 1024, 1024, false);
+            }
+            cam.cullingMask = mask & ~(1 << Own);
+            cam.clearFlags = CameraClearFlags.Skybox;
+            sun.transform.rotation = turn;
+            Shader.SetGlobalVector("_SlideSunDir", -sun.transform.forward);
+            foreach (var place in new[] { PlaceKind.Volcano, PlaceKind.Snow, PlaceKind.City, PlaceKind.Sky })
+            {
+                _game.FixedPlace = place;
+                _game.Prepare();
+                yield return new WaitForSeconds(0.5f);
+                f = rider.forward; r = rider.right; feet = rider.position;
+                var sight = GameObject.Find("Landmark").transform;
+                cam.transform.position = feet + Vector3.up * 7f;
+                cam.transform.LookAt(sight.position + Vector3.up * 62f);
+                cam.fieldOfView = 24f;
+                Hidden(Path.Combine(_folder, $"icon-back-{place}.png"), 1024, 1024, false);
+            }
+            Log("icon done");
+            Application.Quit();
+        }
+
         IEnumerator Posters()
         {
             Quality.Locked = true;

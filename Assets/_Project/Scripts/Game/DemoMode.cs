@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Slidventure.Game
 {
     /// <summary>
-    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|boost|big|extras|riders|skins|rides|menus|money|store|child|film-<world>|animals-<world>|storm-<world>|weather-<world>|look-<world>|power-<rider>|posters|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
+    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|boost|big|extras|riders|skins|rides|menus|money|store|child|film-<world>|animals-<world>|storm-<world>|weather-<world>|look-<world>|power-<rider>|posters|icon|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
     /// The parts do not depend on each other, so they can run at the same time.
     /// </summary>
     public sealed partial class DemoMode : MonoBehaviour
@@ -57,6 +57,7 @@ namespace Slidventure.Game
             if (_part.StartsWith("save")) { StartCoroutine(Saving()); return; }
             if (_part.StartsWith("film") || _part.StartsWith("animals-") || _part.StartsWith("power-") || _part.StartsWith("storm")) { StartCoroutine(Film()); return; }
             if (_part.StartsWith("scout-")) { StartCoroutine(Scout()); return; }
+            if (_part == "icon") { StartCoroutine(IconParts()); return; }
             if (_part == "posters") { StartCoroutine(Posters()); return; }
             if (_part == "money") { StartCoroutine(MoneyAds()); return; }
             if (_part == "store") { StartCoroutine(RealShop()); return; }
@@ -966,7 +967,7 @@ namespace Slidventure.Game
             UseTouch();
             var me = SaveData.Now;
             var beside = new Vector2(0.5f, 0.75f);
-            me.Coins = 26800; me.Tricks = 200;
+            me.Coins = Characters.Of(CharacterKind.Luna).Price + 1800; me.Tricks = 200;
             yield return new WaitForSeconds(0.6f);
             yield return TapOn("Shop");
             yield return Shot("62-shop-riders");
