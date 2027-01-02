@@ -73,7 +73,7 @@ Shader "Slidventure/Leaf"
                 half3 eye = (half3)(toEye / dist);
                 half snow = (1.0h - i.color.a) * smoothstep(0.35h, 0.65h, leaf.g);
                 half3 base = lerp(i.color.rgb * (0.35h + 0.95h * leaf.r), half3(0.9, 0.95, 1), snow);
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
+                Light sun = SlideSun(i.world);
                 half shade = lerp(0.35h, 1.0h, sun.shadowAttenuation);
                 half lit = saturate(dot(n, sun.direction) * 0.65h + 0.35h) * shade;
                 // The sun behind a tree lights up its edge.

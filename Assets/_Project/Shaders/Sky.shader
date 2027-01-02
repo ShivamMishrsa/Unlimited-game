@@ -15,7 +15,7 @@ Shader "Slidventure/Sky"
             half _SlideStars, _SlideClouds;
             half4 _SlideShow;       // x lights of the north, y rainbow
             float4 _SlideAhead;     // where the big sight of this world stands
-            half4 _SlideAmbientDown;
+            half4 _SlideAmbientDown, _SlideAura;
             TEXTURE2D(_SlideNoise); SAMPLER(sampler_SlideNoise);
             struct Varyings { float4 pos : SV_POSITION; float3 dir : TEXCOORD0; };
             Varyings vert(float4 pos : POSITION)
@@ -31,6 +31,10 @@ Shader "Slidventure/Sky"
                 half3 c = lerp(_SlideHaze.rgb, _SlideSkyMiddle.rgb, smoothstep(-0.03, 0.15, d.y));
                 c = lerp(c, _SlideSkyTop.rgb, smoothstep(0.1, 0.5, d.y));
                 float s = saturate(dot(d, _SlideSunDir.xyz));
+                // Light that hangs in the air ahead: the same as in the haze, so the land melts into the sky.
+                half aura = saturate(dot(d, _SlideAhead.xyz));
+                aura *= aura; aura *= aura; aura *= aura;
+                c += _SlideAura.rgb * aura;
                 c += _SlideDisc.rgb * (smoothstep(0.9975, 0.9985, s) + 0.35 * pow(s, 24));
                 if (_SlideStars > 0.01)
                 {

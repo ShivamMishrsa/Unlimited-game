@@ -34,6 +34,7 @@ namespace Slidventure.Game
         ChaseCamera _camera;
         Landmarks _sights;
         Halos _halos;
+        LightShafts _shafts;
         float _rush;
         Effects _effects;
         WeatherView _storm;
@@ -102,6 +103,7 @@ namespace Slidventure.Game
             _camera = new GameObject("Camera").AddComponent<ChaseCamera>(); _camera.Init(lowPoly);
             _sights = new GameObject("Landmarks").AddComponent<Landmarks>(); _sights.Init(lowPoly, halo);
             _halos = new GameObject("Halos").AddComponent<Halos>(); _halos.Init(Sim.Course, halo);
+            _shafts = new GameObject("Light shafts").AddComponent<LightShafts>(); _shafts.Init(Resources.Load<Material>("Shaft"));
             _mirror = new GameObject("Mirror").AddComponent<MirrorView>(); _mirror.Init(_camera.Camera);
             _contact = new GameObject("Contact shadows").AddComponent<ContactShadows>(); _contact.Init(Sim.Course);
             _mood = new Mood(_sun, _camera.FarMaterial);
@@ -445,7 +447,9 @@ namespace Slidventure.Game
             Timing.Mark("animals");
             _storm.Follow(Sim, _path, dt);
             _mood.Weather(Sim.Weather.Phase == WeatherPhase.Calm ? Sim.Span.Place : Sim.Weather.Place, Sim.Weather.Strength, _storm.Flash);
-            _mood.Follow(Sim.Course.SpanAt(s + 16f).Place, dt);
+            // The light of the next world is ahead of it, so most of the change is over at the border.
+            _mood.Follow(Sim.Course.SpanAt(s + Mathf.Clamp(Sim.Speed * 2.4f, 16f, 60f)).Place, dt);
+            _mood.Ground(_path.At(s + 12f), dt);
             Timing.Mark("weather, mood");
             _items.Follow(s, _state == State.Title ? Time.time : Sim.MoveTime);
             _bends.Follow(s);
@@ -465,6 +469,7 @@ namespace Slidventure.Game
             _rider.Show(Sim, _path.At(s), _state == State.Riding, _effects, _halos, dt);
             if (Sim.Flying && !Sim.Over) _halos.Light(_rider.Feet + Vector3.up * 0.6f, 2f, new Color(1f, 0.6f, 0.2f, 0.7f));
             _halos.Follow(Sim, _path, _camera.transform);
+            _shafts.Follow(_path, s, _camera.transform.position, -_sun.transform.forward, _mood.Beams, _mood.Sweep, _quality.Level >= 3 ? 5 : 11);
             Timing.Mark("camera, mirror");
             _hud.Follow(Sim, _state == State.Riding);
             Timing.Mark("hud");
