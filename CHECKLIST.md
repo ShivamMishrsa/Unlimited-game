@@ -144,6 +144,8 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [x] Better light (beams, mist, slow change between worlds), real surfaces (rock, sand, snow, ice, wood), new obstacles and dangers, new particles, a livelier camera (0.20.0)
 - [x] 0.20.0 tried on a phone (Realme 9): lags a little, most when one world changes to the next
 - [x] Less lag: everything prepared before the run, world changes built in small steps, cheaper far mountains and shadows, the phone starts at a picture level that fits its chip (0.20.1)
+- [x] New first screen: rider in front of the big sight of a new world every time, next goals, big RIDE button, and the danger rushes in when the ride starts (0.21.0)
+- [ ] 0.21.0 tried on a phone: first screen looks good, all buttons easy to press, the start with the danger is exciting and smooth?
 - [ ] 0.20.1 tried on a phone: smooth during the whole run and at world changes? Picture still good? No dizziness from the camera?
 - [ ] 0.18.0 tried on a phone: storms strong enough but fair? Rivers smooth? No dizziness from the swaying?
 - [ ] 0.17.0 tried on a phone: hard but fair? Enough time to react? Alarm sound not annoying?
