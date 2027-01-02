@@ -231,6 +231,7 @@ namespace Slidventure.Game
             {
                 float a = _rows[r], b = _rows[r + 1];
                 Ground g0 = _grounds[r], g1 = _grounds[r + 1], mid = At((a + b) * 0.5f);
+                float waves0 = Waves.Amount(_course, a), waves1 = Waves.Amount(_course, b);
                 bool wall = b - a < 0.05f && (g0.Hole != g1.Hole || g0.Open != g1.Open);
                 for (int c = 0; c < Faces; c++)
                 {
@@ -250,6 +251,7 @@ namespace Slidventure.Game
                         continue;
                     }
                     var kind = SurfaceOf(mid, c);
+                    if (kind == Surface.River) { AddRiver(r, c, s0, mid, waves0, waves1); _left[c] = -1; continue; }
                     if (_left[c] < 0 || _was[c] != kind) { _left[c] = GroundVertex(r, c, c, kind, s0, mid); _right[c] = GroundVertex(r, c + 1, c, kind, s0, mid); _was[c] = kind; }
                     int l = GroundVertex(r + 1, c, c, kind, s0, mid), k = GroundVertex(r + 1, c + 1, c, kind, s0, mid);
                     if (((c + (int)(a / RowStep)) & 1) == 0) { _build.Face(_left[c], l, k); _build.Face(_left[c], k, _right[c]); }
@@ -263,6 +265,36 @@ namespace Slidventure.Game
         /// <summary>One corner of the ground, on edge <paramref name="v"/>, as a part of strip <paramref name="c"/>.</summary>
         int GroundVertex(int r, int v, int c, Surface kind, float s0, in Ground cell)
         {
+            Corner(r, v, c, kind, cell, out var pos, out var normal, out var color);
+            return _build.Vertex(pos, normal, color, new Vector4(Cols[v], _heights[r][v], _rows[r] - s0, (float)kind));
+        }
+
+        const int Fine = 2;
+        readonly int[] _net = new int[(Fine + 1) * (Fine + 1)];
+
+        /// <summary>Water needs a finer net, or the waves would have corners.</summary>
+        void AddRiver(int r, int c, float s0, in Ground cell, float waves0, float waves1)
+        {
+            Corner(r, c, c, Surface.River, cell, out var p00, out var n00, out var c00); Corner(r, c + 1, c, Surface.River, cell, out var p01, out var n01, out var c01);
+            Corner(r + 1, c, c, Surface.River, cell, out var p10, out var n10, out var c10); Corner(r + 1, c + 1, c, Surface.River, cell, out var p11, out var n11, out var c11);
+            for (int i = 0; i <= Fine; i++)
+                for (int j = 0; j <= Fine; j++)
+                {
+                    float u = i / (float)Fine, v = j / (float)Fine;
+                    _net[i * (Fine + 1) + j] = _build.Vertex(Vector3.Lerp(Vector3.Lerp(p00, p01, v), Vector3.Lerp(p10, p11, v), u), Vector3.Lerp(Vector3.Lerp(n00, n01, v), Vector3.Lerp(n10, n11, v), u).normalized,
+                        Color32.Lerp(Color32.Lerp(c00, c01, v), Color32.Lerp(c10, c11, v), u),
+                        new Vector4(Mathf.Lerp(Cols[c], Cols[c + 1], v), Mathf.Lerp(waves0, waves1, u), Mathf.Lerp(_rows[r], _rows[r + 1], u) - s0, (float)Surface.River));
+                }
+            for (int i = 0; i < Fine; i++)
+                for (int j = 0; j < Fine; j++)
+                {
+                    int a = i * (Fine + 1) + j, b = a + Fine + 1;
+                    _build.Face(_net[a], _net[b], _net[b + 1]); _build.Face(_net[a], _net[b + 1], _net[a + 1]);
+                }
+        }
+
+        void Corner(int r, int v, int c, Surface kind, in Ground cell, out Vector3 pos, out Vector3 normal, out Color32 color)
+        {
             var g = _grounds[r];
             float s = _rows[r];
             float[] h = _heights[r];
@@ -270,13 +302,13 @@ namespace Slidventure.Game
             int v0 = Mathf.Max(0, v - 1), v1 = Mathf.Min(Faces, v + 1), r0 = _rows[r] - _rows[r - 1] > 0.05f ? r - 1 : r, r1 = _rows[r + 1] - _rows[r] > 0.05f ? r + 1 : r;
             float across = (h[v1] - h[v0]) / (Cols[v1] - Cols[v0]), along = r1 > r0 ? (_heights[r1][v] - _heights[r0][v]) / (_rows[r1] - _rows[r0]) : 0f;
             var f = _frames[r];
-            var normal = (f.Up - f.Right * across - f.Fwd * along).normalized;
+            normal = (f.Up - f.Right * across - f.Fwd * along).normalized;
 
             // Two neighbouring strips of the same kind share their colour at the edge between them.
-            var color = StripColor(g, cell, c, s, normal.y, h[v]);
+            color = StripColor(g, cell, c, s, normal.y, h[v]);
             int other = v == c ? c - 1 : c + 1;
             if (other >= 0 && other < Faces && SurfaceOf(cell, other) == kind && IsTrack(cell, c) == IsTrack(cell, other)) color = Color32.Lerp(color, StripColor(g, cell, other, s, normal.y, h[v]), 0.5f);
-            return _build.Vertex(f.Point(Cols[v], h[v]), normal, color, new Vector4(Cols[v], h[v], s - s0, (float)kind));
+            pos = f.Point(Cols[v], h[v]);
         }
 
         static bool IsTrack(in Ground g, int col) => col >= 5 && col <= 9 && !g.Open;
@@ -308,8 +340,8 @@ namespace Slidventure.Game
                 case PlaceKind.Dunes: return Surface.Earth;
                 // A river of lava on both sides, and streams that come down the slopes.
                 case PlaceKind.Volcano: return col == 4 || col == 10 || (Mathf.Abs(col - 7) > 3 && (((int)Mathf.Floor(g.S / 10f) * 7 + col * 5) & 7) == 0) ? Surface.Lava : Surface.Rock;
-                case PlaceKind.Town: return track ? Surface.Water : Mathf.Abs(col - 7) <= 5 ? Surface.Brick : Surface.Earth;
-                case PlaceKind.Jungle: return track ? Surface.Water : Surface.Earth;
+                case PlaceKind.Town: return track ? Surface.River : Mathf.Abs(col - 7) <= 5 ? Surface.Brick : Surface.Earth;
+                case PlaceKind.Jungle: return track ? Surface.River : Surface.Earth;
                 case PlaceKind.IceCave: return col >= 4 && col <= 10 ? Surface.Ice : Surface.Rock;
                 case PlaceKind.Canyon: return track ? Surface.Earth : g.Open && col >= 6 && col <= 8 ? Surface.Water : Surface.Strata;
                 case PlaceKind.Sky: return track || col == 4 || col == 10 ? Surface.Earth : g.Open || col < 3 || col > 11 ? Surface.Plain : Surface.Rock;

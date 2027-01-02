@@ -14,7 +14,7 @@ namespace Slidventure.Game
         const float Size = 0.4f;              // of the screen
         const float Far = 110f;
 
-        static readonly int Picture = Shader.PropertyToID("_SlideMirror"), Shine = Shader.PropertyToID("_SlideShine");
+        static readonly int Picture = Shader.PropertyToID("_SlideMirror"), Shine = Shader.PropertyToID("_SlideShine"), Wave = Shader.PropertyToID("_SlideWave");
 
         Camera _main, _cam;
         RenderTexture _target;
@@ -126,11 +126,14 @@ namespace Slidventure.Game
             {
                 cmd.SetInvertCulling(true);
                 cmd.SetGlobalVector(Shine, new Vector4(0f, _wet, 0f, 0f));
+                // Waves must not stick out of the mirror.
+                cmd.SetGlobalVector(Wave, new Vector4(0f, Time.time, 0f, 0f));
                 cmd.SetGlobalTexture(Picture, Texture2D.blackTexture);
             }
             else
             {
                 cmd.SetInvertCulling(false);
+                cmd.SetGlobalVector(Wave, Waves.Now);
                 cmd.SetGlobalVector(Shine, new Vector4(_target != null ? _strong : 0f, _wet, 0f, 0f));
                 cmd.SetGlobalTexture(Picture, _target != null ? (Texture)_target : Texture2D.blackTexture);
             }

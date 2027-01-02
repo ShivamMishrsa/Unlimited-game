@@ -76,7 +76,42 @@ Shader "Slidventure/LowPoly"
                 #else
                     #define SECOND(uv) Noise(uv)
                 #endif
-                if (kind == WATER)
+                half deepShade = 1.0h;
+                if (kind == RIVER)
+                {
+                    float3 wave = RiverWave(t);
+                    // Which way "across" and "along" the river are on the screen gives the slope of the wave in the world.
+                    float3 n0 = n, px = ddx(i.world), py = ddy(i.world), qx = cross(n0, px), qy = cross(py, n0);
+                    float2 ux = ddx(t.xz), uy = ddy(t.xz);
+                    float area = dot(px, qy);
+                    float3 steep = (qy * dot(ux, wave.yz) + qx * dot(uy, wave.yz)) / (abs(area) < 1e-9 ? 1e-9 : area);
+                    half calm = saturate(1.35h - dist * 0.012h);
+                    n = normalize(n0 - clamp(steep, -1.2, 1.2) * 1.5 * calm);
+                    half high = wave.x / max(0.001, _SlideWave.x), flow = saturate(t.y * 1.2h);
+
+                    half4 a = Noise(t.xz * float2(0.1, 0.075) - float2(0, _SlideWave.y * 0.11)), b = SECOND(t.zx * float2(0.2, 0.275) + float2(-_SlideWave.y * 0.16, _SlideWave.y * 0.02));
+                    half2 bump = (a.ba + b.ba - 1.0h) * (0.12h + 0.3h * near);
+                    n = normalize(n + half3(bump.x, 0, bump.y));
+                    // Dark and deep in the hollows; light shines through the crests.
+                    base *= lerp(0.72h + 0.4h * a.r, 0.5h + 0.55h * a.r + 0.38h * saturate(high + 0.55h), flow);
+                    base = lerp(base, base * half3(0.75, 1.25, 1.12) + half3(0.01, 0.05, 0.05), saturate(high * 1.3h) * flow);
+                    // Foam: on the crests, in streaks, and where the water meets the banks.
+                    half foam = smoothstep(0.62h, 0.84h, a.r * 0.5h + b.g * 0.5h + high * 0.22h) * 0.7h;
+                    half bank = smoothstep(4.5h, 5.5h, abs(t.x) + (b.g - 0.5h) * 1.5h + sin(t.z * 0.94248 - _SlideWave.y * 3.1) * 0.22);
+                    foam = max(foam, bank * (0.4h + 0.5h * b.r));
+                    // The wake behind the ride: two lines of foam that move apart, and churned water between them.
+                    float3 back = _SlideRider.xyz - i.world;
+                    float behind = dot(back, _SlideRiderWay.xyz), off = dot(-back, cross(float3(0, 1, 0), _SlideRiderWay.xyz)) + behind * _SlideRiderWay.w;
+                    half trail = _SlideRider.w * saturate(1.0h - behind / 15.0h) * smoothstep(-0.75h, 0.1h, behind);
+                    half arm = abs(abs(off) - 0.62h - max(0, behind) * 0.15h), wide = 0.13h + max(0, behind) * 0.035h;
+                    half line2 = smoothstep(wide, wide * 0.25h, arm + (b.g - 0.5h) * 0.25h);
+                    half churn = smoothstep(0.75h, 0.2h, abs(off)) * saturate(1.0h - behind / 6.0h) * smoothstep(0.35h, 0.65h, b.g);
+                    foam = max(foam, trail * max(line2, churn * 0.8h));
+                    base = lerp(base, half3(0.86, 0.95, 1), foam * saturate(0.35h + near));
+                    gloss = 1.5h * (1.0h - foam * 0.8h); shine = 150.0h; mirror = 0.95h * (1.0h - foam * 0.85h); least = 0.17h;
+                    deepShade = 0.55h;
+                }
+                else if (kind == WATER)
                 {
                     // Two sets of ripples that run downhill at different speeds.
                     half4 a = Noise(t.xz * float2(0.1, 0.075) - float2(0, _Time.y * 0.11)), b = SECOND(t.zx * float2(0.2, 0.275) + float2(-_Time.y * 0.16, _Time.y * 0.02));
@@ -227,7 +262,7 @@ Shader "Slidventure/LowPoly"
                 }
 
                 // Sand and snow stream over the ground.
-                if (_SlideDrift.a > 0.01h && kind != PLAIN && kind != CLOTH && kind != FUR && kind != WING)
+                if (_SlideDrift.a > 0.01h && kind != RIVER && kind != PLAIN && kind != CLOTH && kind != FUR && kind != WING)
                 {
                     float2 way = _SlideWind.xz / max(length(_SlideWind.xz), 0.001), at = i.world.xz;
                     float2 flow = float2(dot(at, way) * 0.03 - _Time.y * 0.42, dot(at, float2(-way.y, way.x)) * 0.17);
@@ -236,7 +271,7 @@ Shader "Slidventure/LowPoly"
                 }
                 // Rain makes everything that faces up dark and shiny.
                 half damp = max(_SlideStorm.z, _SlideShine.y);
-                if (damp > 0.01h && kind != WATER && kind != CLOTH && kind != FUR && kind != PLAIN && kind != METAL && kind != ICE)
+                if (damp > 0.01h && kind != RIVER && kind != WATER && kind != CLOTH && kind != FUR && kind != PLAIN && kind != METAL && kind != ICE)
                 {
                     // Puddles stay in the low places; a storm fills them up until everything is wet.
                     half pool = smoothstep(0.34h, 0.56h, Noise(i.world.xz * 0.045).r);
@@ -273,8 +308,10 @@ Shader "Slidventure/LowPoly"
                         seen = lerp(seen, real.rgb, real.a * _SlideShine.x * saturate(2.1h - dist * 0.03h));
                     }
                     #endif
+                    // A shadow on water also takes light from what is mirrored there.
+                    seen *= lerp(deepShade, 1.0h, sun.shadowAttenuation);
                     if (kind == METAL) seen *= lerp(base * 2.9h, half3(1, 1, 1), away * away * away);
-                    col = lerp(col, seen, saturate(least + (1.0h - least) * away * away * away) * mirror * (kind == WATER ? 1.0h : i.color.a));
+                    col = lerp(col, seen, saturate(least + (1.0h - least) * away * away * away) * mirror * (kind == WATER || kind == RIVER ? 1.0h : i.color.a));
                 }
                 if (gloss > 0.0h) col += sun.color * sun.shadowAttenuation * gloss * pow(saturate(dot(n, normalize(sun.direction + eye))), shine);
                 // Neon tubes (they carry their own "how lit" value) lose power now and then in the rain. Slow and soft, never a strobe.

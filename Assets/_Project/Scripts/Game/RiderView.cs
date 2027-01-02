@@ -20,7 +20,7 @@ namespace Slidventure.Game
         readonly int[] _skin = { -1, -1, -1 };
         readonly Transform[] _scarf = new Transform[4];
         TrailRenderer[] _tracks;
-        float _roll, _pitch, _tuck, _squash, _yaw, _endTime, _h, _sledOut, _tubeOut, _kiteOut, _tubeSpin;
+        float _roll, _pitch, _tuck, _squash, _yaw, _endTime, _h, _sledOut, _tubeOut, _kiteOut, _tubeSpin, _wild;
         PlaceKind _place;
         RideKind _ride;
         bool _glided;
@@ -226,7 +226,7 @@ namespace Slidventure.Game
             _kiteOut = 0f;
             _glided = false;
             SetTracks(ride, place);
-            _roll = _pitch = _tuck = _squash = _yaw = _h = 0f;
+            _roll = _pitch = _tuck = _squash = _yaw = _h = _wild = 0f;
             _endTime = -1f;
             _landed = false;
             _size = 1f;
@@ -318,7 +318,7 @@ namespace Slidventure.Game
             var frame = path.At(sim.S);
             if (sim.Ride != _ride || sim.Span.Place != _place) SetTracks(sim.Ride, sim.Span.Place);
             ShowRide(sim, dt);
-            if (sim.Over) { Tumble(sim, frame, dt); return; }
+            if (sim.Over) { _river = Crest = 0f; Shader.SetGlobalVector("_SlideRider", Vector4.zero); Tumble(sim, frame, dt); return; }
 
             // Getting onto a ramp from the side is a step in the rules, but should look smooth.
             _h = sim.Grounded && sim.H > _h ? Mathf.MoveTowards(_h, sim.H, dt * 9f + sim.Speed * dt * 0.3f) : sim.H;
@@ -326,7 +326,7 @@ namespace Slidventure.Game
             transform.SetPositionAndRotation(Feet, frame.Rotation);
 
             float blend = 1f - Mathf.Exp(-14f * dt);
-            _roll = Mathf.Lerp(_roll, -sim.SideSpeed * 2.9f + sim.BankTilt * 36f - sim.Weather.Push * (sim.Gliding ? 7f : 3f), blend);
+            _roll = Mathf.Lerp(_roll, -sim.SideSpeed * 2.9f + sim.BankTilt * 36f - sim.Weather.Push * RunSimulation.Hardness(sim.Speed) * (sim.Gliding ? 6.5f : 4.5f), blend);
             _yaw = Mathf.Lerp(_yaw, sim.SideSpeed * 2.6f, blend);
             float pitch = sim.Gliding ? Mathf.Clamp(-sim.VerticalSpeed * 3.4f, -28f, 32f) : sim.Grounded ? (sim.H > 0.05f && sim.OnRamp ? -13f : 0f) : Mathf.Clamp(-sim.VerticalSpeed * 2.2f, -20f, 24f);
             _pitch = Mathf.Lerp(_pitch, pitch, blend);
@@ -343,16 +343,31 @@ namespace Slidventure.Game
             _lean.localPosition = centre - spinRot * centre;
             _lean.localRotation = spinRot * Quaternion.Euler(_pitch, _yaw, _roll);
 
+            // The faster it goes, the more the ride dances from side to side, and a storm shakes it even more. Only to look at: the rules do not know.
+            float wild = Waiting || sim.InTrick || super ? 0f : sim.Fast * (sim.Grounded || sim.Gliding ? 1f : 0.4f), gale = Waiting ? 0f : sim.Weather.Strength * sim.Weather.Open;
+            _wild = Mathf.MoveTowards(_wild, wild, dt * 2f);
+            float swayX = Mathf.Sin(sim.Time * 4.3f) * 0.6f + Mathf.Sin(sim.Time * 7.1f) * 0.4f, swayY = Mathf.Sin(sim.Time * 6.2f + 1f);
+            float flutter = (Mathf.PerlinNoise(sim.Time * 7f, 3f) - 0.5f) * 2f * gale;
+            _lean.localPosition += new Vector3(swayX * 0.11f * _wild + flutter * 0.07f, 0, 0);
+            _lean.localRotation *= Quaternion.Euler(swayY * 1.6f * _wild, flutter * 4f, -swayX * 4.5f * _wild + flutter * 6f);
+
             bool afloat = sim.Grounded && sim.Ride == RideKind.Tube;
-            float bob = afloat ? Mathf.Sin(sim.Time * 7f) * 0.05f : sim.Grounded ? Mathf.Sin(sim.S * 0.9f) * 0.012f : 0f;
+            Float(sim, frame, afloat && !Waiting, dt);
+            float bob = afloat ? Mathf.Sin(sim.Time * 7f) * (_river > 0.01f ? 0.015f : 0.05f) : sim.Grounded ? Mathf.Sin(sim.S * 0.9f) * 0.012f : 0f;
             if (afloat) _lean.localPosition += new Vector3(0, bob, 0);
+            if (_river > 0f)
+            {
+                _lean.localPosition += new Vector3(0, _water, 0);
+                _lean.localRotation = Quaternion.Euler(_waterPitch, 0, _waterRoll) * _lean.localRotation;
+            }
             // Kneeling on the sled, sitting in the tube, hanging under the kite.
             var seat = new Vector3(0, 0.34f + (afloat ? 0f : bob) - _tuck * 0.02f, -0.18f - _tuck * 0.1f) * _sledOut
                 + new Vector3(0, 0.27f - _tuck * 0.03f, -0.12f) * _tubeOut + new Vector3(0, 0.28f, -0.12f) * _kiteOut;
             float share = Mathf.Max(0.01f, _sledOut + _tubeOut + _kiteOut);
             _body.localPosition = seat / share;
             float lie = (14f * _sledOut - 4f * _tubeOut + 34f * _kiteOut) / share;
-            _body.localRotation = Quaternion.Euler(lie + _tuck * 62f, 0, -_roll * 0.35f);
+            // The rider leans against the wind.
+            _body.localRotation = Quaternion.Euler(lie + _tuck * 62f, 0, -_roll * 0.35f + Mathf.Clamp(sim.Weather.Push * 3f, -8f, 8f));
             _body.localScale = new Vector3(1f + _squash * 0.1f, 1f - _squash * 0.16f, 1f + _squash * 0.1f);
             _head.localRotation = Quaternion.Euler(-10f - _tuck * 48f, _yaw * 0.6f, 0);
 
@@ -390,10 +405,36 @@ namespace Slidventure.Game
             for (int i = 0; i < _scarf.Length; i++)
             {
                 float wave = Mathf.Sin(sim.Time * 13f - i * 1.1f);
-                _scarf[i].localRotation = Quaternion.Euler(wave * 13f + (i == 0 ? 8f - _tuck * 60f : 0f) - _pitch * 0.3f, Mathf.Sin(sim.Time * 9f - i) * 9f - _yaw * 0.5f - (i == 0 ? 48f : 7f) * sim.Weather.Side * sim.Weather.Strength * (Weather.WindOf(sim.Weather.Place) > 0f ? 1f : 0f), 0);
+                _scarf[i].localRotation = Quaternion.Euler(wave * 13f + (i == 0 ? 8f - _tuck * 60f : 0f) - _pitch * 0.3f, Mathf.Sin(sim.Time * 9f - i) * 9f - _yaw * 0.5f - (i == 0 ? 48f : 7f) * sim.Weather.Side * sim.Weather.Strength * (Weather.Quakes(sim.Weather.Place) ? 0f : 1f), 0);
             }
-            foreach (var t in _tracks) t.emitting = !Waiting && (sim.Grounded || sim.Gliding);
+            foreach (var t in _tracks) t.emitting = !Waiting && _river < 0.05f && (sim.Grounded || sim.Gliding);      // on a river the water itself shows the wake
         }
+
+        /// <summary>The ride goes up and down with the river, tips over the crests and leaves a wake.</summary>
+        void Float(RunSimulation sim, in TrackFrame frame, bool afloat, float dt)
+        {
+            float k = afloat ? Waves.Amount(sim.Course, sim.S) : 0f;
+            _river = Mathf.MoveTowards(_river, k, dt * 6f);
+            const float half = 0.7f;
+            float front = Waves.Height(k, sim.X, sim.S + half), back = Waves.Height(k, sim.X, sim.S - half), left = Waves.Height(k, sim.X - half, sim.S), right = Waves.Height(k, sim.X + half, sim.S);
+            float soft = 1f - Mathf.Exp(-22f * dt), high = (front + back + left + right) * 0.25f + (k > 0f ? 0.03f : 0f), before = _water;
+            _water = Mathf.Lerp(_water, high, soft);
+            _waterPitch = Mathf.Lerp(_waterPitch, Mathf.Clamp(-Mathf.Atan2(front - back, half * 2f) * Mathf.Rad2Deg * 1.15f, -14f, 14f), soft);
+            _waterRoll = Mathf.Lerp(_waterRoll, Mathf.Clamp(Mathf.Atan2(right - left, half * 2f) * Mathf.Rad2Deg, -12f, 12f), soft);
+            // The moment a crest has been climbed.
+            float rise = _water - before;
+            Crest = afloat && _rise > 0f && rise <= 0f && _water > Waves.High * 0.25f ? Mathf.Clamp01(_water / Waves.High) : 0f;
+            _rise = rise;
+            _drift = Mathf.Lerp(_drift, sim.SideSpeed / Mathf.Max(5f, sim.Speed), 1f - Mathf.Exp(-5f * dt));
+            Shader.SetGlobalVector("_SlideRider", new Vector4(Feet.x, Feet.y, Feet.z, Mathf.Clamp01(_river * 1.25f)));
+            Shader.SetGlobalVector("_SlideRiderWay", new Vector4(frame.Fwd.x, frame.Fwd.y, frame.Fwd.z, _drift));
+        }
+
+        /// <summary>More than 0 in the frame in which the ride goes over the top of a wave.</summary>
+        public float Crest { get; private set; }
+        /// <summary>How high the river lifts the ride now.</summary>
+        public float Water => _river > 0f ? _water : 0f;
+        float _river, _water, _waterPitch, _waterRoll, _rise, _drift;
 
         /// <summary>One ride folds away while the next one pops out.</summary>
         void ShowRide(RunSimulation sim, float dt)

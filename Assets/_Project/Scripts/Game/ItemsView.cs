@@ -130,6 +130,8 @@ namespace Slidventure.Game
         /// <summary>The walls of the ice cave lift everything that lies on them.</summary>
         float Bank(TrackItem it, float x) => it.Place == PlaceKind.IceCave && it.Ride == RideKind.Tube ? CourseGenerator.Bank(x, _course.BankAmount(it.S)) : 0f;
 
+        static bool Swims(TrackItem it) => it.Ride != RideKind.Kite && Waves.IsRiver(it.Place) && (it.Kind == ItemKind.Coin || it.Kind == ItemKind.Bump || it.Kind == ItemKind.Moving || it.Kind == ItemKind.Orb);
+
         public void Follow(float s, float time)
         {
             _riderS = s;
@@ -149,11 +151,14 @@ namespace Slidventure.Game
                     _live.RemoveAt(_live.Count - 1);
                     continue;
                 }
+                // What swims on a river goes up and down with the waves.
+                float wave = Swims(it) ? Waves.At(_course, it.Kind == ItemKind.Moving ? v.LastX : it.X, it.S) : 0f;
+                if (wave != 0f && !v.Arriving && it.Kind != ItemKind.Moving) v.T.position = _path.At(it.S).Point(it.X, v.Height + wave);
                 if (it.Kind == ItemKind.Coin)
                 {
                     v.T.rotation = v.Rot * Quaternion.Euler(0, time * 170f + it.S * 14f, 0);
                     // Pulled by the magnet.
-                    if (it.X != v.LastX) { v.LastX = it.X; v.T.position = _path.At(it.S).Point(it.X, it.H + Bank(it, it.X)); }
+                    if (it.X != v.LastX) { v.LastX = it.X; v.T.position = _path.At(it.S).Point(it.X, it.H + Bank(it, it.X) + wave); }
                 }
                 else if (it.Kind == ItemKind.Power)
                 {
@@ -179,7 +184,7 @@ namespace Slidventure.Game
                     v.Roll -= (x - v.LastX) / 0.64f * Mathf.Rad2Deg;
                     v.LastX = x;
                     var f = _path.At(it.S);
-                    v.T.SetPositionAndRotation(f.Point(x, 0.64f + Bank(it, x) + 2.2f * Mathf.Abs(Mathf.Sin(way * 5f)) * way), f.Rotation * Quaternion.Euler(0, 0, v.Roll));
+                    v.T.SetPositionAndRotation(f.Point(x, 0.64f + Bank(it, x) + wave + 2.2f * Mathf.Abs(Mathf.Sin(way * 5f)) * way), f.Rotation * Quaternion.Euler(0, 0, v.Roll));
                 }
             }
 

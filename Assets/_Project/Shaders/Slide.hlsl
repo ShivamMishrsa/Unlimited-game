@@ -14,6 +14,8 @@ half4 _SlideAmbientUp, _SlideAmbientDown, _SlideSkyMiddle, _SlideSkyTop;
 float4 _SlideSunDir;
 float4 _SlideWind;      // xyz where it blows to, w how strong
 half4 _SlideStorm;      // x how strong, y lightning, z how wet, w cracks in the ice
+float4 _SlideRider, _SlideRiderWay; // where a ride floats, w how much wake; its way, w how fast it drifts to the side
+float4 _SlideWave;      // x how high, y time
 half4 _SlideShine;      // x how much of the mirror picture can be used, y how wet or polished the ground of this world is
 half4 _SlideDrift;      // dust that streams over the ground, a how much
 TEXTURE2D(_SlideNoise); SAMPLER(sampler_SlideNoise);
@@ -39,8 +41,22 @@ TEXTURE2D(_SlideLeaves); SAMPLER(sampler_SlideLeaves); // r shade, g where snow 
 #define FUR 15
 #define LAVA 16
 #define METAL 17
+#define RIVER 18     // water with waves; skin is (across, how much it may move, along, kind)
 
 struct Attributes { float4 pos : POSITION; float3 normal : NORMAL; half4 color : COLOR; float4 skin : TEXCOORD0; };
+
+// The same numbers as in Waves.cs. x: height, yz: how steep it is across and along.
+float3 RiverWave(float3 skin)
+{
+    const float part = 0.15707963;
+    float3 p = float3(5 * part * skin.z + 0.25 * skin.x - 2.6 * _SlideWave.y, 8 * part * skin.z - 0.6 * skin.x - 3.7 * _SlideWave.y, 3 * part * skin.z + 0.8 * skin.x - 1.9 * _SlideWave.y);
+    float3 s, c;
+    sincos(p, s, c);
+    const float3 big = float3(0.48, 0.24, 0.28);
+    float side = saturate((5.6 - abs(skin.x)) / 1.6);
+    float high = _SlideWave.x * skin.y * side * side * (3 - 2 * side);
+    return high * float3(dot(big, s), dot(big * float3(0.25, -0.6, 0.8), c), dot(big * part * float3(5, 8, 3), c));
+}
 
 float3 SlideWorld(Attributes v)
 {
@@ -50,6 +66,7 @@ float3 SlideWorld(Attributes v)
     float3 world = TransformObjectToWorld(v.pos.xyz);
     // Wings beat; the far end moves most.
     if (v.skin.w > 11.5 && v.skin.w < 12.5) world.y += sin(_Time.y * 9 + world.z * 0.7) * pow(abs(v.skin.x), 1.4) * 0.5;
+    if (v.skin.w > 17.5) world += TransformObjectToWorldNormal(v.normal) * RiverWave(v.skin.xyz).x;
     return world;
 }
 

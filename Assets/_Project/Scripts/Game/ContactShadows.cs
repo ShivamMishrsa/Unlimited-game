@@ -44,8 +44,10 @@ namespace Slidventure.Game
             float bank = _course.BankAmount(_s);
             if (bank > 0f) { float mid = CourseGenerator.Bank(x, bank); left += CourseGenerator.Bank(x - wide, bank) - mid; right += CourseGenerator.Bank(x + wide, bank) - mid; }
             int i = _n++ * 4;
-            _verts[i] = f.Point(x - wide, left + 0.03f) - f.Fwd * along; _verts[i + 1] = f.Point(x - wide, left + 0.03f) + f.Fwd * along;
-            _verts[i + 2] = f.Point(x + wide, right + 0.03f) + f.Fwd * along; _verts[i + 3] = f.Point(x + wide, right + 0.03f) - f.Fwd * along;
+            // On a river it lies on the waves.
+            float w = h < 0.3f ? Waves.Amount(_course, _s) : 0f, up = w > 0f ? 0.07f : 0.03f;
+            _verts[i] = f.Point(x - wide, left + up + Waves.Height(w, x - wide, _s - along)) - f.Fwd * along; _verts[i + 1] = f.Point(x - wide, left + up + Waves.Height(w, x - wide, _s + along)) + f.Fwd * along;
+            _verts[i + 2] = f.Point(x + wide, right + up + Waves.Height(w, x + wide, _s + along)) + f.Fwd * along; _verts[i + 3] = f.Point(x + wide, right + up + Waves.Height(w, x + wide, _s - along)) - f.Fwd * along;
             var c = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(dark) * 255f));
             _colors[i] = _colors[i + 1] = _colors[i + 2] = _colors[i + 3] = c;
         }

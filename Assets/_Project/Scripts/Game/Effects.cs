@@ -137,7 +137,7 @@ namespace Slidventure.Game
             var drops = _rain.emission; drops.rateOverTime = storm.Rain && _world.AirKind != AirKind.Rain ? 620f * k * many : 0f;
             if (k < 0.05f) return;
 
-            _streakDebt += dt * 13f * k * many * (Slidventure.Core.Weather.WindOf(place) > 0f ? 1f : 0f);
+            _streakDebt += dt * 13f * k * many * (Slidventure.Core.Weather.Quakes(place) ? 0f : 1f);
             for (; _streakDebt >= 1f; _streakDebt -= 1f)
             {
                 var at = rider + f.Fwd * Random.Range(7f, 34f) + f.Right * (-side * Random.Range(1f, 14f)) + f.Up * Random.Range(0.8f, 6.5f);
@@ -201,6 +201,17 @@ namespace Slidventure.Game
                 float k = Random.value < 0.5f ? -1f : 1f;
                 Vector3 v = fwd * (speed * 0.45f) + up * Random.Range(1f, 2.6f) - side * (sideSpeed * 0.35f) + side * (k * 1.1f);
                 Emit(_spray, pos + side * (0.28f * k) - fwd * 0.45f, v, 0.7f, 0.17f, 0.5f, _world.Spray);
+            }
+        }
+
+        /// <summary>The front of the ride hits a wave.</summary>
+        public void Splash(Vector3 pos, Vector3 fwd, Vector3 side, Vector3 up, float speed, float hard)
+        {
+            int n = Mathf.RoundToInt((Simple ? 5 : 11) * hard);
+            for (int i = 0; i < n; i++)
+            {
+                float k = Random.Range(-1f, 1f);
+                Emit(_spray, pos + fwd * 0.7f + side * (k * 0.7f) + up * 0.1f, fwd * (speed * Random.Range(0.75f, 1f)) + up * Random.Range(1.5f, 3.4f) + side * (k * 3.2f), 0.6f, Random.Range(0.07f, 0.15f), 0.55f, new Color(0.9f, 0.97f, 1f, 0.9f));
             }
         }
 

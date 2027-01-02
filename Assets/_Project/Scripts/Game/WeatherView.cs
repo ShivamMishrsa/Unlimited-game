@@ -185,7 +185,7 @@ namespace Slidventure.Game
             var f = path.At(sim.S);
             float k = w.Strength;
             bool simple = Shader.IsKeywordEnabled("_SLIDE_SIMPLE");
-            var wind = f.Right * (w.Side * k * Mathf.Clamp01(Weather.WindOf(_place) + 0.15f));
+            var wind = f.Right * (w.Side * k * (Weather.Quakes(_place) ? 0.15f : 1f));
             Shader.SetGlobalVector("_SlideWind", new Vector4(wind.x, wind.y, wind.z, k));
             var storm = Worlds.Of(_place).Storm;
             Wet = storm.Wet * k;
@@ -193,6 +193,7 @@ namespace Slidventure.Game
             var drift = storm.Drift.linear; drift.a = storm.Drift.a * k;
             Shader.SetGlobalColor("_SlideDrift", drift);
 
+            Waves.Follow(Waves.IsRiver(_place) ? k : 0f);
             Fly(sim, path, k, dt, simple ? 6 : _flyers.Length);
             Whirl(sim, path, k, dt);
             Lightning(sim, f, k, dt);

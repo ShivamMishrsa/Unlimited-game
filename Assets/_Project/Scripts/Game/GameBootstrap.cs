@@ -461,12 +461,13 @@ namespace Slidventure.Game
             var f = _path.At(s);
             _effects.Snowfall(_rider.Feet + f.Fwd * 14f - f.Right * (Sim.Weather.Side * Sim.Weather.Strength * 11f));
             _effects.Storm(Sim.Weather.Phase == WeatherPhase.Calm ? Sim.Span.Place : Sim.Weather.Place, Sim.Weather.Strength, Sim.Weather.Side, f, _rider.Feet, _state == State.Riding ? Sim.Speed : 0f, dt);
-            if (_state == State.Riding && Sim.Weather.Phase == WeatherPhase.Storm && Sim.Weather.Place == PlaceKind.IceCave) _camera.Shake(0.22f);
+            if (_state == State.Riding && Sim.Weather.Phase == WeatherPhase.Storm && Weather.Quakes(Sim.Weather.Place)) _camera.Shake(0.2f + 0.12f * Mathf.Abs(Sim.Weather.Push));
             if (_state == State.Riding && Sim.DangerCloseness > 0.02f && !Sim.DangerFrozen)
                 _effects.Front(Sim.Span.Place, _path.At(_danger.FrontS), _danger.FrontHeight, _danger.Radius, Sim.Speed, Sim.DangerCloseness, dt);
             if (_state == State.Riding)
             {
-                if (Sim.Grounded) _effects.Spray(_rider.Feet, f.Fwd, f.Right, f.Up, Sim.Speed, Sim.SideSpeed, dt);
+                if (_rider.Crest > 0f) _effects.Splash(_rider.Feet + f.Up * _rider.Water, f.Fwd, f.Right, f.Up, Sim.Speed, _rider.Crest);
+                if (Sim.Grounded) _effects.Spray(_rider.Feet + f.Up * _rider.Water, f.Fwd, f.Right, f.Up, Sim.Speed, Sim.SideSpeed, dt);
                 if (Sim.BigOn) _effects.Sparkle(_rider.Feet + f.Up * Random.Range(0.1f, 1.6f) + f.Right * Random.Range(-1f, 1f) - f.Fwd * 0.4f, f.Fwd * (Sim.Speed * 0.45f) + f.Up * 1.5f, 1, BigView.ColorOf(Sim.Kit.Big.Value));
                 if (Sim.InWind) _effects.Sparkle(_rider.Feet + f.Up * Random.Range(-1f, 3f) + f.Right * Random.Range(-3f, 3f) + f.Fwd * 16f, f.Fwd * (Sim.Speed * -0.6f), 1, Color.white);
                 if (Sim.Launching) { _effects.Sparkle(_rider.Feet + f.Up * 0.5f - f.Fwd * 0.8f, f.Fwd * (Sim.Speed * 0.15f) - f.Up * 2f, 3, new Color(1f, 0.85f, 0.3f)); _effects.Puff(_rider.Feet - f.Fwd * 1.2f, f.Fwd * (Sim.Speed * 0.1f), 0.9f, 0.7f, new Color(1f, 1f, 1f, 0.55f)); }
