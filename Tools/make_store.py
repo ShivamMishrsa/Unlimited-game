@@ -1,6 +1,6 @@
 """Makes the finished store pictures and films from the raw ones of the self-playing game.
 
-Raw pictures:  Slidventure.exe -batchmode -demo posters <shots>   and   -demo film-<world> <shots>   and   -demo storm-<world> <shots>   and   -demo animals-<world> <shots>   for all nine worlds,   and   -demo power-<rider> <shots>   for all eight riders
+Raw pictures:  Slidventure.exe -batchmode -demo posters <shots>   and   -demo film-<world> <shots>   and   -demo chase-<world> <shots>   and   -demo storm-<world> <shots>   and   -demo animals-<world> <shots>   for all nine worlds,   and   -demo power-<rider> <shots>   for all eight riders
 Finished ones: python make_store.py <shots> <out> [--name "Slidventure"] [--only pictures|films]
 
 Needs: pip install pillow numpy imageio-ffmpeg
@@ -22,7 +22,7 @@ WIDE = "wide-4"
 # Caption, world, picture number, colour behind it.
 SCREENS = [
     ("Get dragon wings!", "city", 34, (92, 60, 170)),
-    ("Outrun the avalanche!", "snow", 252, (74, 150, 232)),
+    ("Outrun the avalanche!", "chase-snow", 45, (74, 150, 232)),
     ("Race to the volcano!", "volcano", 40, (196, 72, 44)),
     ("Ride a unicorn!", "town", 62, (52, 128, 190)),
     ("Say hi to the penguins!", "animals-snow", 54, (52, 128, 214)),
@@ -35,7 +35,7 @@ SCREENS = [
 FILMS = {
     "worlds": [("city", 0, 40), ("volcano", 15, 40), ("sky", 38, 40), ("town", 45, 40), ("canyon", 0, 40), ("jungle", 15, 40), ("dunes", 62, 40), ("icecave", 135, 40), ("animals-snow", 25, 40)],
     "animals": [("animals-snow", 25, 44), ("animals-dunes", 12, 56), ("animals-jungle", 46, 42), ("sky", 138, 38), ("animals-jungle2", 74, 34), ("animals-canyon", 14, 34), ("animals-snow2", 14, 52)],
-    "danger": [("snow", 205, 75), ("dunes", 205, 75), ("volcano", 205, 75), ("jungle", 205, 75), ("city", 215, 60)],
+    "danger": [("chase-snow", 18, 62), ("chase-dunes", 25, 52), ("chase-volcano", 42, 54), ("chase-town", 30, 56), ("chase-jungle", 28, 56), ("chase-city", 40, 70)],
     "rides": [("town", 40, 90), ("snow", 100, 85), ("canyon", 0, 60), ("dunes", 130, 60), ("sky", 5, 65)],
     "storms": [("storm-dunes", 95, 75), ("storm-town", 160, 75), ("storm-volcano", 165, 70), ("storm-jungle", 110, 70), ("storm-canyon", 65, 75)],
     "powers": [("power-kai", 8, 48), ("power-bolt", 8, 48), ("power-luna", 10, 60), ("power-max", 10, 45), ("power-coco", 8, 45), ("power-zuri", 8, 45), ("power-yuki", 10, 40), ("power-pip", 15, 60)],
@@ -61,7 +61,7 @@ def text(img, words, centre, size, fill=WHITE, tilt=0, widest=None):
 
 
 def folder(shots, world):
-    return os.path.join(shots, world if world.startswith(("storm-", "power-", "animals-")) else "film-" + world)
+    return os.path.join(shots, world if world.startswith(("storm-", "power-", "animals-", "chase-")) else "film-" + world)
 
 
 def frame(shots, world, n):

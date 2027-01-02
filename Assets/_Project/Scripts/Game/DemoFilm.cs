@@ -21,7 +21,7 @@ namespace Slidventure.Game
             // To see what slow phones show.
             if (System.Environment.GetEnvironmentVariable("SLIDE_SIMPLE") == "1") Shader.EnableKeyword("_SLIDE_SIMPLE"); else Shader.DisableKeyword("_SLIDE_SIMPLE");
             var place = _game.FixedPlace.Value;
-            bool storm = _part.StartsWith("storm"), power = _part.StartsWith("power-"), animals = _part.StartsWith("animals-");
+            bool storm = _part.StartsWith("storm"), power = _part.StartsWith("power-"), animals = _part.StartsWith("animals-"), chase = _part.StartsWith("chase-");
             var hero = CharacterKind.Kai;
             if (power)
             {
@@ -50,9 +50,9 @@ namespace Slidventure.Game
             string at = System.Environment.GetEnvironmentVariable("SLIDE_AT_" + place.ToString().ToUpperInvariant());      // "seed,metres", found with "scout-<world>"
             _game.FixedSeed = !animals ? ShowySeed(place) : at != null ? int.Parse(at.Split(',')[0]) : 11;
             // The danger should come before the first storm hides the view.
-            float from = _part.StartsWith("film") && !Places.IsAir(place) ? 110f : !animals ? FilmFrom : at != null ? int.Parse(at.Split(',')[1]) : 22f;
+            float from = (chase || _part.StartsWith("film")) && !Places.IsAir(place) ? 110f : !animals ? FilmFrom : at != null ? int.Parse(at.Split(',')[1]) : 22f;
             _game.Prepare();
-            _game.Bot = new Explorer { DoTricks = true };
+            _game.Bot = new Explorer { DoTricks = !chase };
             _game.StartRun();
             // Quickly to where the ride is fast.
             Time.timeScale = 4f;
@@ -61,7 +61,7 @@ namespace Slidventure.Game
             yield return null;
             _game.Coach.Restart();
             Time.captureFramerate = Fps;
-            for (; frame < (power || animals ? 4 : 10) * Fps && !_sim.Over; frame++)
+            for (; frame < (power || animals ? 4 : chase ? 5 : 10) * Fps && !_sim.Over; frame++)
             {
                 if (power && frame == 0) _sim.Course.Items.Insert(0, new TrackItem { Kind = ItemKind.Coin, S = _sim.S + 0.5f, X = _sim.X, H = _sim.H + 0.75f, HalfWidth = 9f, HalfLength = 0.5f, Coins = BigPowers.Coins });
                 if (power && frame == 14)
@@ -70,10 +70,12 @@ namespace Slidventure.Game
                     // These two are at their best when there is something in the way.
                     if (_sim.Smashing) _game.Bot = new Ram();
                 }
+                // "chase-<world>": the danger comes up right behind the rider and stays there.
+                if (chase) typeof(RunSimulation).GetField("_dangerGoal", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).SetValue(_sim, Mathf.Lerp(8f, 3.4f, frame / 50f) + 0.5f * Mathf.Sin(frame * 0.09f));
                 // Nothing found on the way may hide the danger, which comes close in the second half.
                 _sim.Course.Items.RemoveAll(i => i.Kind == ItemKind.Power || (frame > 120 && i.Kind == ItemKind.Orb));
-                if (frame == 30 && !storm && !power && !animals) _sim.Give(place == PlaceKind.IceCave ? PowerKind.Giant : Places.IsAir(place) ? PowerKind.Magnet : PowerKind.DoubleScore);
-                if (!storm && !power && !animals && (frame == 150 || frame == 195) && place != PlaceKind.IceCave) PutBump();
+                if (frame == 30 && !storm && !power && !animals && !chase) _sim.Give(place == PlaceKind.IceCave ? PowerKind.Giant : Places.IsAir(place) ? PowerKind.Magnet : PowerKind.DoubleScore);
+                if (!storm && !power && !animals && !chase && (frame == 150 || frame == 195) && place != PlaceKind.IceCave) PutBump();
                 yield return null;
                 foreach (var loop in audio.Loops) sounds.AppendLine(string.Format(CultureInfo.InvariantCulture, "L {0} {1} {2:0.000}", frame, loop.clip.name, loop.volume));
                 Hidden(Path.Combine(folder, frame.ToString("0000") + ".jpg"), 1080, 1920);
