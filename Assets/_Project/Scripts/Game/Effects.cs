@@ -5,9 +5,9 @@ namespace Slidventure.Game
     /// <summary>Snowfall, spray from the sled and the snowball, bursts and sparkles.</summary>
     public sealed class Effects : MonoBehaviour
     {
-        ParticleSystem _snow, _spray, _danger, _burst, _spark, _puffs, _streaks, _rain;
+        ParticleSystem _snow, _spray, _danger, _burst, _spark, _puffs, _streaks, _rain, _fire, _rush;
         readonly ParticleSystem.Particle[] _buffer = new ParticleSystem.Particle[800];
-        float _sprayDebt, _dangerDebt, _frontDebt, _veilDebt, _streakDebt, _splashDebt;
+        float _sprayDebt, _dangerDebt, _frontDebt, _veilDebt, _streakDebt, _splashDebt, _rushDebt;
 
         public void Init(Material material)
         {
@@ -52,6 +52,22 @@ namespace Slidventure.Game
             _danger = Make("Snowball spray", material, 160, 0.9f);
             _burst = Make("Burst", material, 200, 1.6f);
             _spark = Make("Sparkle", material, 160, 0.5f);
+
+            // Flames: bright and yellow first, then red, then gone.
+            _fire = Make("Fire", material, 90, -0.15f);
+            var burn = _fire.colorOverLifetime; burn.enabled = true;
+            var hot = new Gradient();
+            hot.SetKeys(new[] { new GradientColorKey(new Color(1f, 0.95f, 0.62f), 0f), new GradientColorKey(new Color(1f, 0.68f, 0.16f), 0.3f), new GradientColorKey(new Color(0.95f, 0.22f, 0.06f), 1f) }, new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0.7f, 0.5f), new GradientAlphaKey(0f, 1f) });
+            burn.color = hot;
+
+            // Lines of air that rush past when it gets fast.
+            _rush = Make("Rush", material, 60, 0f);
+            var size = _rush.sizeOverLifetime; size.enabled = false;
+            var rr = _rush.GetComponent<ParticleSystemRenderer>(); rr.renderMode = ParticleSystemRenderMode.Stretch; rr.lengthScale = 1f; rr.velocityScale = 0.16f;
+            var come = _rush.colorOverLifetime; come.enabled = true;
+            var mild = new Gradient();
+            mild.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(1f, 0.8f), new GradientAlphaKey(0f, 1f) });
+            come.color = mild;
         }
 
         ParticleSystem Make(string label, Material material, int max, float gravity)
@@ -235,9 +251,28 @@ namespace Slidventure.Game
             for (int i = 0; i < count; i++) Emit(_spark, pos, velocity, 2.6f, 0.15f, 0.4f, color);
         }
 
+        /// <summary>One flame behind a ride.</summary>
+        public void Flame(Vector3 pos, Vector3 velocity, float size) => Emit(_fire, pos, velocity, 0.9f, size, 0.34f, Color.white);
+
+        /// <summary>One grain of something that glitters.</summary>
+        public void Glitter(Vector3 pos, Vector3 velocity, Color color) => Emit(_spark, pos, velocity, 1.3f, 0.14f, 0.6f, color);
+
+        /// <summary>White lines beside the slope. They stay away from the middle, where the player looks.</summary>
+        public void Rush(Vector3 rider, in Slidventure.Core.TrackFrame f, float speed, float k, float dt)
+        {
+            if (k <= 0.01f) { _rushDebt = 0f; return; }
+            _rushDebt += dt * 42f * k * (Simple ? 0.5f : 1f);
+            for (; _rushDebt >= 1f; _rushDebt -= 1f)
+            {
+                float a = Random.Range(-0.15f, 1.15f) * Mathf.PI, r = Random.Range(4.2f, 7.5f);
+                var at = rider + f.Fwd * Random.Range(16f, 30f) + f.Right * (Mathf.Cos(a) * r) + f.Up * (1.2f + Mathf.Max(0f, Mathf.Sin(a)) * r * 0.9f);
+                _rush.Emit(new ParticleSystem.EmitParams { position = at, velocity = f.Fwd * (-speed * 0.9f), startSize = Random.Range(0.025f, 0.05f), startLifetime = Random.Range(0.4f, 0.65f), startColor = new Color(1f, 1f, 1f, 0.5f * k) }, 1);
+            }
+        }
+
         public void Shift(Vector3 offset)
         {
-            foreach (var ps in new[] { _snow, _spray, _danger, _burst, _spark, _puffs, _rain })
+            foreach (var ps in new[] { _snow, _spray, _danger, _burst, _spark, _puffs, _rain, _fire, _rush })
             {
                 int n = ps.GetParticles(_buffer);
                 for (int i = 0; i < n; i++) _buffer[i].position += offset;
@@ -248,7 +283,7 @@ namespace Slidventure.Game
 
         public void ClearAll()
         {
-            foreach (var ps in new[] { _spray, _danger, _burst, _spark, _puffs, _streaks, _rain }) ps.Clear();
+            foreach (var ps in new[] { _spray, _danger, _burst, _spark, _puffs, _streaks, _rain, _fire, _rush }) ps.Clear();
         }
     }
 }

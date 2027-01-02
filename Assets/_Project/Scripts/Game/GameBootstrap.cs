@@ -33,6 +33,8 @@ namespace Slidventure.Game
         DangerView _danger;
         ChaseCamera _camera;
         Landmarks _sights;
+        Halos _halos;
+        float _rush;
         Effects _effects;
         WeatherView _storm;
         Hud _hud;
@@ -96,8 +98,10 @@ namespace Slidventure.Game
             _storm = Add<WeatherView>("Weather"); _storm.Init(lowPoly);
             _storm.Landed = OnStrike;
             _storm.Thunder = () => { if (_state == State.Riding) _audio.Play("thunder", 0.5f, Random.Range(0.75f, 1f)); };
+            var halo = Resources.Load<Material>("Halo");
             _camera = new GameObject("Camera").AddComponent<ChaseCamera>(); _camera.Init(lowPoly);
-            _sights = new GameObject("Landmarks").AddComponent<Landmarks>(); _sights.Init(lowPoly, Resources.Load<Material>("Halo"));
+            _sights = new GameObject("Landmarks").AddComponent<Landmarks>(); _sights.Init(lowPoly, halo);
+            _halos = new GameObject("Halos").AddComponent<Halos>(); _halos.Init(Sim.Course, halo);
             _mirror = new GameObject("Mirror").AddComponent<MirrorView>(); _mirror.Init(_camera.Camera);
             _contact = new GameObject("Contact shadows").AddComponent<ContactShadows>(); _contact.Init(Sim.Course);
             _mood = new Mood(_sun, _camera.FarMaterial);
@@ -458,6 +462,9 @@ namespace Slidventure.Game
             _sights.Follow(Sim.Course.SpanAt(s + 16f).Place, _path, s, _camera.transform.position, Sim.Weather.Strength, _state == State.Title, dt);
             _mirror.Follow(Sim, _path, _storm.Wet, dt);
             _contact.Follow(Sim, _path);
+            _rider.Show(Sim, _path.At(s), _state == State.Riding, _effects, _halos, dt);
+            if (Sim.Flying && !Sim.Over) _halos.Light(_rider.Feet + Vector3.up * 0.6f, 2f, new Color(1f, 0.6f, 0.2f, 0.7f));
+            _halos.Follow(Sim, _path, _camera.transform);
             Timing.Mark("camera, mirror");
             _hud.Follow(Sim, _state == State.Riding);
             Timing.Mark("hud");
@@ -470,6 +477,8 @@ namespace Slidventure.Game
                 _effects.Front(Sim.Span.Place, _path.At(_danger.FrontS), _danger.FrontHeight, _danger.Radius, Sim.Speed, Sim.DangerCloseness, dt);
             if (_state == State.Riding)
             {
+                _rush = Mathf.MoveTowards(_rush, Sim.Flying || Sim.Launching ? 1f : Sim.Fast * 0.8f, dt * 2f);
+                _effects.Rush(_rider.Feet, f, Sim.Speed, _rush, dt);
                 if (_rider.Crest > 0f) _effects.Splash(_rider.Feet + f.Up * _rider.Water, f.Fwd, f.Right, f.Up, Sim.Speed, _rider.Crest);
                 if (Sim.Grounded) _effects.Spray(_rider.Feet + f.Up * _rider.Water, f.Fwd, f.Right, f.Up, Sim.Speed, Sim.SideSpeed, dt);
                 if (Sim.BigOn) _effects.Sparkle(_rider.Feet + f.Up * Random.Range(0.1f, 1.6f) + f.Right * Random.Range(-1f, 1f) - f.Fwd * 0.4f, f.Fwd * (Sim.Speed * 0.45f) + f.Up * 1.5f, 1, BigView.ColorOf(Sim.Kit.Big.Value));

@@ -11,6 +11,7 @@ namespace Slidventure.Game
         float _size, _shieldOut, _magnetOut, _rocketOut, _cheer, _push, _goggleDown;
         bool _ghost;
         BigView _big;
+        RideShow _show;
         /// <summary>On the title screen the rider looks at the player and waves.</summary>
         public bool Waiting;
         /// <summary>Set by the shop: this ride is shown instead of the one of the run, and the rider turns around slowly.</summary>
@@ -57,6 +58,8 @@ namespace Slidventure.Game
 
             _big = Pivot("Big power", transform, Vector3.zero).gameObject.AddComponent<BigView>();
             _big.Init(material);
+            _show = Pivot("Ride show", _lean, Vector3.zero).gameObject.AddComponent<RideShow>();
+            _show.Init(trackMaterial);
 
             _tracks = new TrailRenderer[2];
             for (int i = 0; i < 2; i++)
@@ -249,12 +252,20 @@ namespace Slidventure.Game
             _lean.gameObject.SetActive(true);
         }
 
-        public void ClearTracks() { foreach (var t in _tracks) t.Clear(); }
+        public void ClearTracks() { foreach (var t in _tracks) t.Clear(); _show.Clear(); }
+
+        /// <summary>Ribbons, fire and glitter of a special ride.</summary>
+        public void Show(RunSimulation sim, in TrackFrame f, bool riding, Effects effects, Halos halos, float dt)
+        {
+            var ride = Preview ?? sim.Ride;
+            _show.Follow(ride, _skin[(int)ride], riding && !sim.Over, Waiting && Preview.HasValue, f, riding ? sim.Speed : 0f, effects, halos, dt);
+        }
 
         public void ShiftTracks(Vector3 offset)
         {
             foreach (var t in _tracks)
                 for (int i = 0; i < t.positionCount; i++) t.SetPosition(i, t.GetPosition(i) + offset);
+            _show.Shift(offset);
         }
 
         public void OnEvent(RunEventKind kind)

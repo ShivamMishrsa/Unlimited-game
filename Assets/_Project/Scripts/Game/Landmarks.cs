@@ -78,7 +78,7 @@ namespace Slidventure.Game
             else _up = _still ? 1f : Mathf.MoveTowards(_up, 1f, dt / 1.6f);
             if (_shown == place) _still = false;
 
-            float up = Mathf.SmoothStep(0f, 1f, _up), foot = place == PlaceKind.Sky ? Mathf.Sin(Time.time * 0.5f) * 2.5f : place == PlaceKind.Snow ? 16f : 0f;
+            float up = Mathf.SmoothStep(0f, 1f, _up), foot = place == PlaceKind.Sky ? Mathf.Sin(Time.time * 0.5f) * 2.5f : place == PlaceKind.Snow ? 4f : 0f;
             var turn = Quaternion.Euler(0f, _heading, 0f);
             Put(_front, turn, -108f + foot - (1f - up) * 110f);
             Put(_back, turn * Quaternion.Euler(0f, 180f, 0f), 62f + foot);
