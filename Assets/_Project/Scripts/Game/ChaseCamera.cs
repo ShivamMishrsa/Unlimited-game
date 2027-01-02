@@ -56,18 +56,22 @@ namespace Slidventure.Game
 
         /// <summary>1 while the shop is open: the rider is shown in the upper half of the screen. 2 leaves room for the kite.</summary>
         public float Stage;
+        const float HomeBack = 7f, HomeLens = 40f, HudHome = 800f;
         float _stage;
 
-        /// <param name="waiting">True on the title screen: the camera looks at the rider from the front.</param>
+        /// <summary>0 to 1 in the first seconds of a run: the danger shows itself right behind the rider.</summary>
+        public float Scare;
+
+        /// <param name="waiting">True on the title screen: the camera stands behind the rider, who has turned round, and the big sight is in the distance.</param>
         public void Follow(RunSimulation sim, TrackPath path, Vector3 riderFeet, float dt, bool waiting)
         {
-            _intro = waiting ? 1f : Mathf.MoveTowards(_intro, 0f, dt / 0.9f);
+            _intro = waiting ? 1f : Mathf.MoveTowards(_intro, 0f, dt / 0.8f);
             _x = Mathf.Lerp(_x, sim.X * Mathf.Lerp(0.9f, 1f, Mathf.Abs(sim.BankTilt)), 1f - Mathf.Exp(-14f * dt));
             _air = Mathf.MoveTowards(_air, sim.Gliding ? 1f : 0f, dt * 1.6f);
             float air = Mathf.SmoothStep(0f, 1f, _air);
             // On the kite the camera goes up and down with the rider, level with the sail and low enough for the bridges.
             _h = Mathf.Lerp(_h, Mathf.Max(0f, sim.H) * Mathf.Lerp(0.45f, 1f, air), 1f - Mathf.Exp(-Mathf.Lerp(7f, 10f, air) * dt));
-            _near = Mathf.Lerp(_near, sim.Over ? 0.85f : Mathf.SmoothStep(0f, 1f, sim.DangerCloseness * 1.7f), 1f - Mathf.Exp(-2.6f * dt));
+            _near = Mathf.Lerp(_near, sim.Over ? 0.85f : Mathf.Max(Scare * 0.75f, Mathf.SmoothStep(0f, 1f, sim.DangerCloseness * 1.7f)), 1f - Mathf.Exp(-(Scare > 0f ? 5f : 2.6f) * dt));
             _shake = Mathf.Max(0f, _shake - dt * 1.8f);
             float fast = Mathf.InverseLerp(Tuning.StartSpeed, Tuning.TopSpeed, sim.Speed);
 
@@ -116,19 +120,27 @@ namespace Slidventure.Game
                 look = Vector3.Lerp(look, middle, Mathf.SmoothStep(0f, 1f, _over / 0.9f) * 0.75f);
             }
 
+            float lens = 0f;
             if (_intro > 0f)
             {
-                float k = Mathf.SmoothStep(0f, 1f, _intro), sway = Mathf.Sin(Time.time * 0.45f) * 0.5f;
-                Vector3 frontPos = f.Point(2.3f + sway, 1.25f) + f.Fwd * 4.3f, frontLook = f.Point(0.15f, 1.35f);
+                float k = Mathf.SmoothStep(0f, 1f, _intro);
+                // Towards the big sight, which stands where the slope leads to.
+                var way = path.At(sim.S + 70f).Fwd;
+                var ahead0 = Quaternion.AngleAxis(Vector3.SignedAngle(Vector3.ProjectOnPlane(f.Fwd, Vector3.up), Vector3.ProjectOnPlane(way, Vector3.up), Vector3.up), f.Up) * f.Fwd;
+                Vector3 homePos = f.Point(Mathf.Sin(Time.time * 0.45f) * 0.25f, 0.75f) - ahead0 * HomeBack;
+                // The feet of the rider stand just above the goals and the buttons, on short and on long screens.
+                float high = 1080f / Mathf.Min(_cam.aspect, 0.5625f), feetAt = HudHome / high;
+                Vector3 toFeet = riderFeet - homePos;
+                float tip = Mathf.Atan((0.5f - feetAt) * 2f * Mathf.Tan(HomeLens * 0.5f * Mathf.Deg2Rad)) * Mathf.Rad2Deg;
+                Vector3 homeLook = homePos + Quaternion.AngleAxis(-tip, Vector3.Cross(Vector3.up, toFeet)) * toFeet;
+                // The shop comes closer and shows the rider above its card.
                 _stage = Mathf.Lerp(_stage, Stage, 1f - Mathf.Exp(-9f * dt));
                 float one = Mathf.Min(1f, _stage), two = Mathf.Max(0f, _stage - 1f);
-                frontPos = Vector3.Lerp(frontPos, f.Point(0.9f + two * 0.6f, 1.15f + two * 0.5f) + f.Fwd * (4.4f + two * 4.4f), one);
-                frontLook = Vector3.Lerp(frontLook, f.Point(0f, -0.45f - two * 0.65f), one);
-                float ang = k * Mathf.PI;
-                // Swing around the side of the rider rather than through the rider.
-                pos = Vector3.Lerp(pos, frontPos, k) + f.Right * (Mathf.Sin(ang) * 5f);
-                // The eye stays on the rider until the camera is nearly behind, or the start would show an empty slope.
-                look = Vector3.Lerp(look, Vector3.Lerp(f.Point(_x, 0.9f + _h), frontLook, k), Mathf.SmoothStep(0f, 1f, k / 0.3f));
+                homePos = Vector3.Lerp(homePos, f.Point(-0.9f - two * 0.6f, 1.15f + two * 0.5f) - f.Fwd * (4.4f + two * 4.4f), one);
+                homeLook = Vector3.Lerp(homeLook, f.Point(0f, -0.45f - two * 0.65f), one);
+                pos = Vector3.Lerp(pos, homePos, k);
+                look = Vector3.Lerp(look, homeLook, k);
+                lens = k * (1f - one);
             }
             _lean = Mathf.Lerp(_lean, sim.SideSpeed, 1f - Mathf.Exp(-9f * dt));
             _gust = Mathf.Lerp(_gust, sim.Over ? 0f : sim.Weather.Push * RunSimulation.Hardness(sim.Speed), 1f - Mathf.Exp(-6f * dt));
@@ -137,6 +149,7 @@ namespace Slidventure.Game
             transform.rotation = Quaternion.LookRotation(look - pos, Vector3.up) * Quaternion.Euler(shake * 14f) * Quaternion.Euler(0, 0, (-_lean * 0.24f - _gust * 0.55f - _turn * 4.2f + _roll) * (1f - _intro) + shake.x * 9f);
             _fov = Mathf.Lerp(_fov, Mathf.Lerp(60f, 72f, fast) + air * 5f + _lift * 2f, 1f - Mathf.Exp(-3f * dt));
             _cam.fieldOfView = Mathf.Min(82f, _fov + _push * 8f * calm - Mathf.SmoothStep(0f, 1f, _over / 2f) * 6f);
+            if (_intro > 0f) _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, HomeLens, lens);
             _mountains.position = pos;
         }
     }

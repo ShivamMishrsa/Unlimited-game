@@ -49,8 +49,8 @@ namespace Slidventure.Game
             _coinsNote = Words(card.transform, 38, Soft, 0, -1146, 940);
             TextButton("Restore purchases", card.transform, new Vector2(0, -1230), new Vector2(620, 116), Blue, 54, Tap.Restore);
 
-            _freeFace = TextButton("Free power-up", _title.transform, Vector2.zero, new Vector2(330, 120), Green, 44, Tap.FreePower);
-            Pin(_freeFace, Vector2.one, new Vector2(-44, -182));
+            _freeFace = TextButton("Free power-up", _title.transform, Vector2.zero, new Vector2(270, 116), Green, 38, Tap.FreePower);
+            Pin(_freeFace, Right, new Vector2(-30, 290));
             _freeButton = _freeFace.gameObject;
             _freeText = _freeFace.GetComponentInChildren<Text>();
 

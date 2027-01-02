@@ -14,6 +14,7 @@ namespace Slidventure.Game
         RideShow _show;
         /// <summary>On the title screen the rider looks at the player and waves.</summary>
         public bool Waiting;
+        float _facing;
         /// <summary>Set by the shop: this ride is shown instead of the one of the run, and the rider turns around slowly.</summary>
         public RideKind? Preview;
         float _turn;
@@ -233,7 +234,7 @@ namespace Slidventure.Game
             _endTime = -1f;
             _landed = false;
             _size = 1f;
-            _shieldOut = _magnetOut = _rocketOut = _cheer = _push = _goggleDown = 0f;
+            _shieldOut = _magnetOut = _rocketOut = _cheer = _push = _goggleDown = _facing = 0f;
             transform.localScale = Vector3.one;
             _lean.localPosition = Vector3.zero;
             _lean.localRotation = Quaternion.identity;
@@ -344,7 +345,9 @@ namespace Slidventure.Game
             // Getting onto a ramp from the side is a step in the rules, but should look smooth.
             _h = sim.Grounded && sim.H > _h ? Mathf.MoveTowards(_h, sim.H, dt * 9f + sim.Speed * dt * 0.3f) : sim.H;
             Feet = frame.Point(sim.X, _h);
-            transform.SetPositionAndRotation(Feet, frame.Rotation);
+            // On the title screen the rider looks back at the player, and spins round when the ride begins.
+            _facing = Waiting ? Mathf.Lerp(_facing, Preview.HasValue ? 180f : 158f, _facing < 90f ? 1f : 1f - Mathf.Exp(-9f * dt)) : Mathf.MoveTowards(_facing, 0f, dt * 380f);
+            transform.SetPositionAndRotation(Feet, _facing > 0f ? frame.Rotation * Quaternion.Euler(0f, _facing, 0f) : frame.Rotation);
 
             float blend = 1f - Mathf.Exp(-14f * dt);
             _roll = Mathf.Lerp(_roll, -sim.SideSpeed * 2.9f + sim.BankTilt * 36f - sim.Weather.Push * RunSimulation.Hardness(sim.Speed) * (sim.Gliding ? 6.5f : 4.5f), blend);
@@ -428,7 +431,7 @@ namespace Slidventure.Game
                 float wave = Mathf.Sin(sim.Time * 13f - i * 1.1f);
                 _scarf[i].localRotation = Quaternion.Euler(wave * 13f + (i == 0 ? 8f - _tuck * 60f : 0f) - _pitch * 0.3f, Mathf.Sin(sim.Time * 9f - i) * 9f - _yaw * 0.5f - (i == 0 ? 48f : 7f) * sim.Weather.Side * sim.Weather.Strength * (Weather.Quakes(sim.Weather.Place) ? 0f : 1f), 0);
             }
-            foreach (var t in _tracks) t.emitting = !Waiting && _river < 0.05f && (sim.Grounded || sim.Gliding);      // on a river the water itself shows the wake
+            foreach (var t in _tracks) t.emitting = !Waiting && _facing <= 0f && _river < 0.05f && (sim.Grounded || sim.Gliding);      // on a river the water itself shows the wake
         }
 
         /// <summary>The ride goes up and down with the river, tips over the crests and leaves a wake.</summary>

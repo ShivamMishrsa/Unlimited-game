@@ -128,6 +128,18 @@ namespace Slidventure.Game
                     l.Add(Disc(Dark, 0, 0, 0.27f, 16));
                     break;
                 case "pause": l.Add(Box(White, -0.5f, -0.62f, -0.14f, 0.62f)); l.Add(Box(White, 0.14f, -0.62f, 0.5f, 0.62f)); break;
+                case "play": l.Add(S(White, 0.8f, 0f, -0.55f, 0.82f, -0.55f, -0.82f)); break;
+                case "rider":
+                    l.Add(S(White, -0.8f, -0.85f, -0.72f, -0.4f, -0.4f, -0.08f, 0.4f, -0.08f, 0.72f, -0.4f, 0.8f, -0.85f));
+                    l.Add(Disc(White, 0f, 0.4f, 0.46f));
+                    l.Add(Box(Dark, -0.44f, 0.3f, 0.44f, 0.56f));
+                    break;
+                case "cup":
+                    l.Add(Disc(Gold, -0.52f, 0.42f, 0.32f)); l.Add(Disc(Gold, 0.52f, 0.42f, 0.32f));
+                    l.Add(Disc(Dark, -0.56f, 0.42f, 0.16f)); l.Add(Disc(Dark, 0.56f, 0.42f, 0.16f));
+                    l.Add(S(Gold, -0.56f, 0.86f, 0.56f, 0.86f, 0.5f, 0.1f, 0.14f, -0.24f, -0.14f, -0.24f, -0.5f, 0.1f));
+                    l.Add(Box(Gold, -0.1f, -0.6f, 0.1f, -0.2f)); l.Add(Box(Gold, -0.46f, -0.86f, 0.46f, -0.58f));
+                    break;
                 case "home":
                     l.Add(S(White, 0f, 0.8f, 0.85f, 0.02f, -0.85f, 0.02f));
                     l.Add(Box(White, -0.58f, -0.7f, 0.58f, 0.04f));
@@ -192,6 +204,7 @@ namespace Slidventure.Game
         }
 
         // Many screens use the same icon: it is drawn only once.
+        static readonly Color32 Gold = Models.C(0xFFCC29);
         static readonly Dictionary<string, Sprite> _made = new Dictionary<string, Sprite>();
         public static Sprite ToSprite(PowerKind kind) => _made.TryGetValue("power " + kind, out var s) && s != null ? s : _made["power " + kind] = ToSprite(Draw(kind));
         public static Sprite ButtonSprite(string name) => _made.TryGetValue(name, out var s) && s != null ? s : _made[name] = ToSprite(DrawButton(name));

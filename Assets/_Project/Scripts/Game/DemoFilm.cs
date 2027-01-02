@@ -85,6 +85,44 @@ namespace Slidventure.Game
             Application.Quit();
         }
 
+        /// <summary>"start-<world>": the first screen, the ride button, and the danger that rushes in, picture by picture with all sounds.</summary>
+        IEnumerator StartFilm()
+        {
+            Quality.Locked = true;
+            Shader.DisableKeyword("_SLIDE_SIMPLE");
+            var place = _game.FixedPlace.Value;
+            // A player who has been here for a while.
+            var me = SaveData.Now;
+            me.Owned = 255;
+            me.Runs = 20; me.Coins = 12450; me.BestScore = 18420; me.Set = 0;
+            me.MissionProgress[0] = 62; me.MissionProgress[1] = 4; me.MissionProgress[2] = 250;
+            me.Choose((CharacterKind)((int)place % Characters.Count));
+            foreach (BoosterKind kind in System.Enum.GetValues(typeof(BoosterKind))) me.ChooseBooster(kind, false);
+            _game.PlainKit = false;
+            _game.FixedSeed = ShowySeed(place);
+            string folder = Path.Combine(_folder, _part);
+            Directory.CreateDirectory(folder);
+            var sounds = new StringBuilder();
+            int frame = 0;
+            var audio = FindFirstObjectByType<Audio>();
+            audio.Heard = (name, volume, pitch) => sounds.AppendLine(string.Format(CultureInfo.InvariantCulture, "P {0} {1} {2:0.000} {3:0.000}", frame, name, volume, pitch));
+            _game.GoHomeForTest();
+            _game.Bot = new Explorer { DoTricks = false };
+            // The wave begins with the film.
+            while (Mathf.Repeat(Time.time, 4.6f) > 0.2f || Time.timeSinceLevelLoad < 1.5f) yield return null;
+            Time.captureFramerate = Fps;
+            for (; frame < 190 && !_sim.Over; frame++)
+            {
+                if (frame == 66) _game.StartRun();
+                yield return null;
+                foreach (var loop in audio.Loops) sounds.AppendLine(string.Format(CultureInfo.InvariantCulture, "L {0} {1} {2:0.000}", frame, loop.clip.name, loop.volume));
+                Hidden(Path.Combine(folder, frame.ToString("0000") + ".jpg"), 1080, 1920);
+            }
+            File.WriteAllText(Path.Combine(folder, "sounds.txt"), sounds.ToString());
+            Log($"{frame} pictures, {_sim.S:0} m, end {_sim.End}, hits {_sim.SmallHits}");
+            Application.Quit();
+        }
+
         /// <summary>Rides down many slopes quickly and tells where the animals look biggest.</summary>
         IEnumerator Scout()
         {
@@ -214,99 +252,28 @@ namespace Slidventure.Game
             Application.Quit();
         }
 
-        /// <summary>Pictures in the shape of a phone to design the first screen with: "riders" alone on black and on white,
-        /// "worlds" with the rider in front of every big sight, or a world name for the danger right behind the rider.</summary>
+        /// <summary>The first screen of a world, and the danger that rushes in after the ride button.</summary>
         IEnumerator Home(string what)
         {
-            const int W = 1080, H = 2340, Own = 30;
-            Quality.Locked = true;
-            FindFirstObjectByType<Hud>().enabled = false;
-            var cam = Camera.main;
-            var rider = FindFirstObjectByType<RiderView>().transform;
-            var me = SaveData.Now;
+            UseTouch();
             _game.PlainKit = false;
+            _game.FixedPlace = (PlaceKind)System.Enum.Parse(typeof(PlaceKind), what, true);
+            var me = SaveData.Now;
             me.Owned = 255;
-            yield return new WaitForSeconds(1f);
-            Vector3 f = Vector3.forward, r = Vector3.right, feet = Vector3.zero;
-            void Here() { f = rider.forward; r = rider.right; feet = rider.position; }
-            void Look(string name, Vector3 from, Vector3 to, float angle, int w, int h)
+            me.Choose((CharacterKind)((int)_game.FixedPlace.Value % 8));
+            _game.GoHomeForTest();
+            yield return new WaitForSeconds(1.3f);
+            yield return Shot("90-" + what + "-0");
+            yield return TapOn("Ride");
+            float began = Time.time;
+            _game.Bot = new AutoRider();
+            float[] at = { 0.3f, 0.7f, 1.1f, 1.6f, 2.4f, 3.4f };
+            for (int i = 0; i < at.Length; i++)
             {
-                cam.transform.position = feet + f * from.z + r * from.x + Vector3.up * from.y;
-                cam.transform.LookAt(feet + f * to.z + r * to.x + Vector3.up * to.y);
-                cam.fieldOfView = angle;
-                Hidden(Path.Combine(_folder, "home-" + name + ".png"), w, h, false);
+                while (Time.time < began + at[i]) yield return null;
+                yield return Shot("90-" + what + "-" + (i + 1));
             }
-            IEnumerator Wave() { while (Mathf.Repeat(Time.time, 4.6f) < 1.1f || Mathf.Repeat(Time.time, 4.6f) > 1.4f || Mathf.Repeat(Time.time, 3.1f) < 0.2f) yield return null; }
-
-            if (what == "riders")
-            {
-                var sun = FindFirstObjectByType<Light>();
-                int mask = cam.cullingMask;
-                foreach (CharacterKind who in System.Enum.GetValues(typeof(CharacterKind)))
-                {
-                    _game.FixedPlace = PlaceKind.Dunes;
-                    me.Choose(who);
-                    _game.Prepare();
-                    yield return new WaitForSeconds(0.5f);
-                    yield return Wave();
-                    Here();
-                    foreach (var t in rider.GetComponentsInChildren<Transform>()) t.gameObject.layer = Own;
-                    cam.cullingMask = 1 << Own;
-                    cam.clearFlags = CameraClearFlags.SolidColor;
-                    for (int side = -1; side <= 1; side++)
-                    {
-                        var from = new Vector3(side * 1.5f, 1.35f, side == 0 ? 4f : 3.7f);
-                        sun.transform.rotation = Quaternion.LookRotation(-(f * from.z + r * from.x)) * Quaternion.Euler(34f, 38f, 0f);
-                        Shader.SetGlobalVector("_SlideSunDir", -sun.transform.forward);
-                        cam.backgroundColor = Color.black; Look($"{who}{side + 1}-black", from, new Vector3(0f, 0.95f, 0f), 38f, 1000, 1000);
-                        cam.backgroundColor = Color.white; Look($"{who}{side + 1}-white", from, new Vector3(0f, 0.95f, 0f), 38f, 1000, 1000);
-                    }
-                    cam.cullingMask = mask;
-                    cam.clearFlags = CameraClearFlags.Skybox;
-                }
-            }
-            else if (what == "worlds")
-            {
-                foreach (PlaceKind place in System.Enum.GetValues(typeof(PlaceKind)))
-                {
-                    _game.FixedPlace = place;
-                    me.Choose((CharacterKind)((int)place % 8));
-                    _game.Prepare();
-                    yield return new WaitForSeconds(0.8f);
-                    yield return Wave();
-                    Here();
-                    var old = rider.rotation;
-                    var to = GameObject.Find("Landmark").transform.position - feet; to.y = 0f; to.Normalize();
-                    rider.gameObject.SetActive(false);
-                    f = to; r = Vector3.Cross(Vector3.up, f);
-                    Look(place + "-back", new Vector3(0f, 3.2f, -5f), new Vector3(0f, 2.2f, 20f), 52f, W, H);
-                    Look(place + "-far", new Vector3(0f, 9f, -5f), new Vector3(0f, 8f, 20f), 34f, W, H);
-                    rider.gameObject.SetActive(true);
-                    // Turned around, so the face and the big sight are in one picture.
-                    rider.rotation = Quaternion.LookRotation(Quaternion.AngleAxis(-22f, Vector3.up) * -to, Vector3.up);
-                    Look(place + "-hero", new Vector3(0f, 1.5f, -4.6f), new Vector3(0f, 1.75f, 0f), 52f, W, H);
-                    Look(place + "-low", new Vector3(0.5f, 0.75f, -4f), new Vector3(0.1f, 1.75f, 0f), 56f, W, H);
-                    rider.rotation = old;
-                }
-            }
-            else
-            {
-                _game.FixedPlace = (PlaceKind)System.Enum.Parse(typeof(PlaceKind), what, true);
-                _game.Bot = new AutoRider();
-                _game.Prepare();
-                yield return null;
-                _game.StartRun();
-                while (_sim.S < 100f) yield return null;
-                for (int i = 0; i < 2; i++) { PutBump(); yield return new WaitForSeconds(1f); }
-                for (int i = 0; i < 6; i++)
-                {
-                    yield return new WaitForSeconds(0.25f);
-                    Here();
-                    Look(what + "-chase" + i, new Vector3(-1.3f, 1f, 4.6f), new Vector3(0f, 1.7f, 0f), 54f, W, H);
-                    Look(what + "-side" + i, new Vector3(3.4f, 1.1f, 3.4f), new Vector3(0f, 1.7f, 0f), 54f, W, H);
-                }
-            }
-            Log("home done");
+            Log($"rode {_sim.S:0} m, hits {_sim.SmallHits}, end {_sim.End}, danger {_sim.DangerDistance:0.0}");
             Application.Quit();
         }
 

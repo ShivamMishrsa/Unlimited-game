@@ -11,7 +11,7 @@ using UnityEngine.InputSystem.LowLevel;
 namespace Slidventure.Game
 {
     /// <summary>
-    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|boost|big|extras|riders|skins|rides|menus|money|store|child|film-<world>|chase-<world>|animals-<world>|storm-<world>|weather-<world>|look-<world>|power-<rider>|posters|icon|home-riders|home-worlds|home-<world>|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
+    /// Test builds only. "-demo <world>|danger-<world>|special-<world>|fail|long|touch|powers|boost|big|extras|riders|skins|rides|menus|money|store|child|film-<world>|chase-<world>|animals-<world>|storm-<world>|weather-<world>|look-<world>|power-<rider>|posters|icon|home-<world>|start-<world>|save1|save2|save3|hints-snow|hints-jungle|hints-canyon folder", where <world> is a name from PlaceKind, plays by itself, saves screenshots and numbers, then quits.
     /// The parts do not depend on each other, so they can run at the same time.
     /// </summary>
     public sealed partial class DemoMode : MonoBehaviour
@@ -59,6 +59,7 @@ namespace Slidventure.Game
             if (_part.StartsWith("scout-")) { StartCoroutine(Scout()); return; }
             if (_part == "icon") { StartCoroutine(IconParts()); return; }
             if (_part == "posters") { StartCoroutine(Posters()); return; }
+            if (_part.StartsWith("start-")) { StartCoroutine(StartFilm()); return; }
             if (_part.StartsWith("home-")) { StartCoroutine(Home(_part.Substring(5))); return; }
             if (_part == "money") { StartCoroutine(MoneyAds()); return; }
             if (_part == "store") { StartCoroutine(RealShop()); return; }
@@ -472,7 +473,7 @@ namespace Slidventure.Game
             yield return new WaitForSeconds(1f);
             yield return Shot("08-title-wide");
 
-            yield return Stroke(low, low, 0.05f);
+            yield return TapOn("Ride");
             yield return new WaitForSeconds(0.3f);
             Log("tap starts the run: " + (_sim.S > 1f));
             _sim.Course.Items.Clear();
@@ -542,7 +543,7 @@ namespace Slidventure.Game
             yield return Stroke(beside, beside, 0.05f);
             Log("settings stay open and the game does not start: " + (_game.StateName == "Title" && GameObject.Find("Done") != null));
             yield return TapOn("Done");
-            yield return Stroke(low, low, 0.05f);
+            yield return TapOn("Ride");
             yield return new WaitForSeconds(0.3f);
             Log("starts again after settings: " + (_game.StateName == "Riding") + ", sounds played " + _game.SoundsPlayed);
             _sim.Course.Items.Clear();
@@ -996,7 +997,7 @@ namespace Slidventure.Game
             UseTouch();
             var me = SaveData.Now;
             _game.PlainKit = false;
-            yield return TapOn("Shop");
+            yield return TapOn("Riders");
             foreach (CharacterKind who in Enum.GetValues(typeof(CharacterKind)))
             {
                 yield return new WaitForSeconds(0.9f);
@@ -1026,7 +1027,7 @@ namespace Slidventure.Game
         {
             UseTouch();
             SaveData.Now.Coins = 123456;
-            yield return TapOn("Shop");
+            yield return TapOn("Riders");
             yield return TapOn("Rides");
             foreach (RideKind ride in Enum.GetValues(typeof(RideKind)))
             {
@@ -1073,7 +1074,7 @@ namespace Slidventure.Game
             var beside = new Vector2(0.5f, 0.75f);
             me.Coins = Characters.Of(CharacterKind.Luna).Price + 1800; me.Tricks = 200;
             yield return new WaitForSeconds(0.6f);
-            yield return TapOn("Shop");
+            yield return TapOn("Riders");
             yield return Shot("62-shop-riders");
             Log("shop opens: " + (_game.StateName == "Title"));
             yield return Stroke(beside, beside, 0.05f);
@@ -1268,7 +1269,7 @@ namespace Slidventure.Game
             var me = SaveData.Now;
             me.BirthYear = Year - 30;
             yield return new WaitForSeconds(1.2f);
-            yield return TapOn("Shop");
+            yield return TapOn("Riders");
             yield return Shot("65-riders");
             yield return TapOn("Coins tab");
             yield return Shot("65-coins");
@@ -1342,7 +1343,7 @@ namespace Slidventure.Game
             yield return TypeYear(Year - 8);
             yield return TapOn("Key Next");
             yield return new WaitForSeconds(1f);
-            yield return TapOn("Shop");
+            yield return TapOn("Riders");
             yield return Shot("66-shop");
             Log($"no coin page {!GameObject.Find("Tabs").transform.Find("Coins tab").gameObject.activeSelf}, real shop closed {!_game.Shop.Ready}");
             yield return TapOn("back");
@@ -1388,7 +1389,7 @@ namespace Slidventure.Game
             {
                 me.Coins += 235000;
                 me.Tricks = 200;
-                yield return TapOn("Shop");
+                yield return TapOn("Riders");
                 yield return TapOn("right");
                 yield return TapOn("Choose");
                 yield return TapOn("Rides");

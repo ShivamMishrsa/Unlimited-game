@@ -140,21 +140,7 @@ namespace Slidventure.Game
             Box("Shine", coin.transform, _dot, Sun, Mid, Mid, Vector2.zero, new Vector2(50, 50));
             _titleCoins = Label("Coins", _purse.transform, 62, Color.white, Right, new Vector2(-104, 0), new Vector2(210, 84), TextAnchor.MiddleRight, false);
 
-            // Title screen buttons, and the progress of the missions after a run.
-            string[] icons = { "shop", "list", "gift" }, words = { "Shop", "Missions", "Daily" };
-            Page[] pages = { Page.Riders, Page.Missions, Page.Daily };
-            for (int i = 0; i < 3; i++)
-            {
-                var page = pages[i];
-                var b = MakeButton(words[i], _title.transform, Bottom, new Vector2((i - 1) * 330f, 44), new Vector2(306, 190), Panel, Tap.Changed);
-                b.Try = () => { OpenPage(page); return true; };
-                Box("Icon", b.R, PowerIcons.ButtonSprite(icons[i]), Color.white, Mid, Mid, new Vector2(0, 28), new Vector2(92, 92));
-                Label("Text", b.R, 46, Color.white, Bottom, new Vector2(0, 10), new Vector2(300, 60), TextAnchor.MiddleCenter, false).text = words[i];
-                if (page != Page.Daily) continue;
-                var dot = Box("New", b.R, _dot, Hot, Vector2.one, Vector2.one, new Vector2(-6, -6), new Vector2(46, 46));
-                dot.rectTransform.pivot = Mid;
-                _dailyDot = dot.gameObject;
-            }
+            // The progress of the missions after a run.
             var strip = Box("Missions", _over.transform, _round, new Color(0.97f, 0.99f, 1f, 0.97f), OverPlace, OverPlace, new Vector2(0, -430), new Vector2(820, 330));
             strip.rectTransform.pivot = Top;
             for (int i = 0; i < _overRows.Length; i++) _overRows[i] = MakeRow(strip.transform, -16 - i * 102, 740, 38);
@@ -277,6 +263,7 @@ namespace Slidventure.Game
             _tabs.SetActive(shop);
             RefreshMoney();
             RefreshBoosters();
+            RefreshHome();
             if (!PageOpen) return;
 
             if (shop)

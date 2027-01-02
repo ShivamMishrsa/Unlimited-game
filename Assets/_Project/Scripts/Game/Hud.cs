@@ -16,7 +16,7 @@ namespace Slidventure.Game
         Sprite _round, _dot, _edge;
         RectTransform _safe;
         GameObject _play, _title, _over, _menu;
-        Text _score, _multiplier, _coins, _distance, _overHead, _overScore, _overBest, _overNote, _overStats, _again, _start;
+        Text _score, _multiplier, _coins, _distance, _overHead, _overScore, _overBest, _overNote, _overStats, _again;
         RectTransform _dangerBall, _multiplierChip, _overCard;
         Image _dangerFill, _frost;
         readonly Popup[] _popups = new Popup[4];
@@ -31,7 +31,7 @@ namespace Slidventure.Game
 
         // ---- Buttons ----
 
-        public enum Tap { None, Pause, Settings, Close, Resume, Restart, Home, Changed, Back, Bought, Refused, RideDaily, FreePower, Double, Extra, BuyReal, Restore, Privacy, Numbers }
+        public enum Tap { None, Pause, Settings, Close, Resume, Restart, Home, Changed, Back, Bought, Refused, RideDaily, FreePower, Double, Extra, Ride, BuyReal, Restore, Privacy, Numbers }
 
         sealed class Button { public RectTransform R; public Tap Does; public System.Action Go; public System.Func<bool> Try; public float Press; }
 
@@ -42,7 +42,7 @@ namespace Slidventure.Game
         readonly Timer[] _timers = new Timer[Powers.Count];
         GameObject _resume, _restart, _home, _close, _privacy, _version;
         int _versionTaps;
-        Text _menuHead, _count, _titleBest, _titleCoins;
+        Text _menuHead, _count, _titleCoins;
         RectTransform _menuCard;
         float _menuAge;
         public bool MenuOpen => _menu.activeSelf;
@@ -457,18 +457,6 @@ namespace Slidventure.Game
             _hand.anchoredPosition = tip;
         }
 
-        void BuildTitle()
-        {
-            _title = Group("Title", _safe).gameObject;
-            var name = Label("Name", _title.transform, 168, Color.white, new Vector2(0.5f, 0.86f), Vector2.zero, new Vector2(1000, 190));
-            name.text = Application.productName;
-            name.transform.localRotation = Quaternion.Euler(0, 0, 3f);
-            _start = Label("Start", _title.transform, 86, Sun, new Vector2(0.5f, 0.24f), Vector2.zero, new Vector2(900, 110));
-            _start.text = "Tap to ride";
-            IconButton("gear", _title.transform, new Vector2(0, 1), new Vector2(44, -44), 124, Tap.Settings);
-            _titleBest = Label("Best", _title.transform, 62, Color.white, new Vector2(0.5f, 0.175f), Vector2.zero, new Vector2(900, 80));
-        }
-
         static readonly Vector2 OverPlace = new Vector2(0.5f, 0.625f);
 
         void BuildOver()
@@ -496,7 +484,6 @@ namespace Slidventure.Game
         public void ShowTitle()
         {
             _play.SetActive(false); _over.SetActive(false);
-            _titleBest.text = SaveData.Now.BestScore > 0 ? "Best " + SaveData.Now.BestScore.ToString("N0") : "";
             // The very first ride starts with a bang.
             if (SaveData.Now.Runs == 0) SaveData.Now.ChooseBooster(BoosterKind.Rocket, true);
             OpenPage(Page.None);
@@ -602,8 +589,8 @@ namespace Slidventure.Game
 
             _chipPop = Mathf.Max(0f, _chipPop - Time.deltaTime * 3f);
             _multiplierChip.localScale = Vector3.one * (1f + _chipPop * 0.45f);
-            float pulse = 1f + 0.045f * Mathf.Sin(Time.time * 5f);
-            _start.transform.localScale = _again.transform.localScale = Vector3.one * pulse;
+            float pulse = 1f + 0.03f * Mathf.Sin(Time.time * 5f);
+            _again.transform.localScale = _rideLook.localScale = Vector3.one * pulse;
 
             foreach (var b in _buttons)
             {

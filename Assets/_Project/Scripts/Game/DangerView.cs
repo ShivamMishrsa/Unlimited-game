@@ -21,6 +21,8 @@ namespace Slidventure.Game
         float _frozen;
         public float Radius { get; private set; }
         public Vector3 Contact { get; private set; }
+        /// <summary>0 to 1: how far it is shown closer than it is. Only to look at, the rules do not know.</summary>
+        public float Scare;
 
         public void Init(Material shared)
         {
@@ -98,7 +100,7 @@ namespace Slidventure.Game
         {
             Radius = RadiusAt(sim.S);
             float speed = sim.Speed;
-            if (!sim.Over) _gap = sim.DangerDistance;
+            if (!sim.Over) _gap = Mathf.Lerp(sim.DangerDistance, Mathf.Min(sim.DangerDistance, 5.4f), Scare);
             else
             {
                 // It rolls on over the place of the crash, then slows down.

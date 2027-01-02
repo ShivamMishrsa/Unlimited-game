@@ -224,9 +224,16 @@ namespace Slidventure.Game
             LastRestartSeconds = Time.realtimeSinceStartup - began;
         }
 
+        float _scare = 9f;                    // seconds since the ride button; the danger shows itself once at the start
+        const float ScareEnd = 3.1f;
+        /// <summary>0 to 1: it rushes in right behind the rider, and is left behind. Only to look at: the rules know nothing of it.</summary>
+        float Scare => _scare >= ScareEnd || Sim.Over ? 0f : Mathf.SmoothStep(0f, 1f, (_scare - 0.3f) / 0.7f) * (1f - Mathf.SmoothStep(0f, 1f, (_scare - 1.7f) / (ScareEnd - 1.7f)));
+
         public void StartRun()
         {
             Bank();
+            if (_state == State.Title) _audio.Play("rumble", 0.7f);
+            _scare = _state == State.Title ? 0f : ScareEnd;
             _hud.SetRunCoins(0);
             if (_state != State.Title) { Prepare(); _camera.Restart(false); }
             _state = State.Riding;
@@ -234,6 +241,7 @@ namespace Slidventure.Game
             _hud.ShowPlay();
             _rider.Push();
             _audio.Play("ride", 0.8f);
+            if (_scare < ScareEnd && _daily < 0) _hud.Say("Outrun it!", new Color(1f, 0.82f, 0.2f));
             if (_daily >= 0) { _hud.Say("Daily challenge", new Color(1f, 0.82f, 0.2f)); return; }
             if (PlainKit) return;
             var power = SaveData.Now.UsePower();
@@ -301,6 +309,7 @@ namespace Slidventure.Game
             switch (tap)
             {
                 case Hud.Tap.Pause: Pause(); break;
+                case Hud.Tap.Ride: StartRun(); break;
                 case Hud.Tap.Settings: _hud.ShowMenu(true); break;
                 case Hud.Tap.Close: _hud.ShowMenu(false); break;
                 case Hud.Tap.Resume: Resume(); break;
@@ -365,6 +374,7 @@ namespace Slidventure.Game
                     if (Bot == null) Coach.Follow(Sim, dt);
                     _hud.ShowHint(Coach.Current, Sim.Ride);
                     _quality.Measure(Time.unscaledDeltaTime);
+                    _scare += dt;
                     dt *= Coach.TimeScale;
                     Timing.Begin();
                     Sim.Step(dt);
@@ -464,6 +474,8 @@ namespace Slidventure.Game
             Timing.Mark("rider");
             _audio.Follow(Sim, _state == State.Riding, false, dt);
             Timing.Mark("audio");
+            float scare = _danger.Scare = _state == State.Title ? 0f : Scare, close = Mathf.Max(Sim.DangerCloseness, scare * 0.8f);
+            _camera.Scare = _state == State.Title || _scare >= ScareEnd || Sim.Over ? 0f : Mathf.Max(scare, _scare < 1f ? Mathf.SmoothStep(0f, 1f, _scare / 0.5f) : 0f);
             _danger.Follow(Sim, _path, dt);
             Timing.Mark("danger");
             _camera.Follow(Sim, _path, _rider.Feet, dt, _state == State.Title);
@@ -482,10 +494,12 @@ namespace Slidventure.Game
             _effects.Snowfall(_rider.Feet + f.Fwd * 14f - f.Right * (Sim.Weather.Side * Sim.Weather.Strength * 11f));
             _effects.Storm(Sim.Weather.Phase == WeatherPhase.Calm ? Sim.Span.Place : Sim.Weather.Place, Sim.Weather.Strength, Sim.Weather.Side, f, _rider.Feet, _state == State.Riding ? Sim.Speed : 0f, dt);
             if (_state == State.Riding && Sim.Weather.Phase == WeatherPhase.Storm && Weather.Quakes(Sim.Weather.Place)) _camera.Shake(0.2f + 0.12f * Mathf.Abs(Sim.Weather.Push));
-            if (_state == State.Riding && Sim.DangerCloseness > 0.02f && !Sim.DangerFrozen)
-                _effects.Front(Sim.Span.Place, _path.At(_danger.FrontS), _danger.FrontHeight, _danger.Radius, Sim.Speed, Sim.DangerCloseness, dt);
-            if (_state == State.Riding && Sim.DangerCloseness > 0.02f && !Sim.DangerFrozen)
+            if (_state == State.Riding && close > 0.02f && !Sim.DangerFrozen)
+            {
+                _effects.Front(Sim.Span.Place, _path.At(_danger.FrontS), _danger.FrontHeight, _danger.Radius, Sim.Speed, close, dt);
                 _effects.Shroud(Sim.Span.Place, _path.At(_danger.FrontS), _danger.Centre, _danger.Radius, Sim.Speed, dt);
+                if (scare > 0.5f) _camera.Shake(0.22f);
+            }
             if (_state == State.Riding)
             {
                 _rush = Mathf.MoveTowards(_rush, Sim.Flying || Sim.Launching ? 1f : Sim.Fast * 0.8f, dt * 2f);
@@ -496,7 +510,7 @@ namespace Slidventure.Game
                 if (Sim.InWind) _effects.Sparkle(_rider.Feet + f.Up * Random.Range(-1f, 3f) + f.Right * Random.Range(-3f, 3f) + f.Fwd * 16f, f.Fwd * (Sim.Speed * -0.6f), 1, Color.white);
                 if (Sim.Launching) { _effects.Sparkle(_rider.Feet + f.Up * 0.5f - f.Fwd * 0.8f, f.Fwd * (Sim.Speed * 0.15f) - f.Up * 2f, 3, new Color(1f, 0.85f, 0.3f)); _effects.Puff(_rider.Feet - f.Fwd * 1.2f, f.Fwd * (Sim.Speed * 0.1f), 0.9f, 0.7f, new Color(1f, 1f, 1f, 0.55f)); }
                 if (Sim.Flying) _effects.Sparkle(_rider.Feet + f.Up * 0.7f - f.Fwd * 0.5f, f.Fwd * (Sim.Speed * 0.3f) - f.Up * 3f, 2, new Color(1f, 0.62f, 0.15f));
-                if (Sim.DangerCloseness > 0.02f) _effects.SnowballSpray(_danger.Contact + f.Fwd * _danger.Radius * 0.7f, f.Fwd, f.Right, _danger.Radius, Sim.Speed, dt);
+                if (close > 0.02f) _effects.SnowballSpray(_danger.Contact + f.Fwd * _danger.Radius * 0.7f, f.Fwd, f.Right, _danger.Radius, Sim.Speed, dt);
             }
         }
 

@@ -16,8 +16,8 @@ namespace Slidventure.Game
         sealed class Sight { public Task<(LowPolyMesh Solid, HaloMesh Light)> Made; public Mesh Solid, Light; }
 
         readonly Sight[] _sights = new Sight[Worlds.All.Length];
-        Transform _front, _back;
-        readonly MeshFilter[] _solid = new MeshFilter[2], _light = new MeshFilter[2];
+        Transform _front;
+        MeshFilter _solid, _light;
         Material _stone, _glow;
         PlaceKind? _shown;
         float _up, _heading;
@@ -26,8 +26,10 @@ namespace Slidventure.Game
         public void Init(Material material, Material halo)
         {
             _stone = new Material(Resources.Load<Material>("Far")); _glow = new Material(halo);
-            _front = Group("Landmark", 0);
-            _back = Group("Landmark behind", 1);
+            _front = new GameObject("Landmark").transform;
+            _front.SetParent(transform, false);
+            _solid = Part("Solid", _stone);
+            _light = Part("Light", _glow);
             // Made beside the game, so the start and a new world never wait for them.
             for (int i = 0; i < _sights.Length; i++)
             {
@@ -36,29 +38,21 @@ namespace Slidventure.Game
             }
         }
 
-        Transform Group(string label, int i)
+        MeshFilter Part(string name, Material m)
         {
-            var at = new GameObject(label).transform;
-            at.SetParent(transform, false);
-            _solid[i] = Part("Solid", _stone);
-            _light[i] = Part("Light", _glow);
-            return at;
-            MeshFilter Part(string name, Material m)
-            {
-                var go = new GameObject(name);
-                go.transform.SetParent(at, false);
-                var r = go.AddComponent<MeshRenderer>();
-                r.sharedMaterial = m;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                r.receiveShadows = false;
-                return go.AddComponent<MeshFilter>();
-            }
+            var go = new GameObject(name);
+            go.transform.SetParent(_front, false);
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return go.AddComponent<MeshFilter>();
         }
 
         public void Restart() => _still = true;
 
         /// <param name="storm">0 to 1: it can hardly be seen in a storm.</param>
-        /// <param name="title">The camera looks back up the slope, so the sight has to stand there.</param>
+        /// <param name="title">There is time to get the sights of the other worlds ready.</param>
         public void Follow(PlaceKind place, TrackPath path, float s, Vector3 eye, float storm, bool title, float dt)
         {
             // The others are finished one by one while the title is shown, so a new world finds its sight ready.
@@ -73,7 +67,7 @@ namespace Slidventure.Game
                 {
                     _shown = place;
                     var sight = _sights[(int)place];
-                    for (int i = 0; i < 2; i++) { _solid[i].sharedMesh = sight.Solid; _light[i].sharedMesh = sight.Light; }
+                    _solid.sharedMesh = sight.Solid; _light.sharedMesh = sight.Light;
                     if (_still) _up = 1f;
                 }
             }
@@ -82,18 +76,11 @@ namespace Slidventure.Game
 
             float up = Mathf.SmoothStep(0f, 1f, _up), foot = place == PlaceKind.Sky ? Mathf.Sin(Time.time * 0.5f) * 2.5f : place == PlaceKind.Snow ? 4f : 0f;
             var turn = Quaternion.Euler(0f, _heading, 0f);
-            Put(_front, turn, -108f + foot - (1f - up) * 110f);
-            Put(_back, turn * Quaternion.Euler(0f, 180f, 0f), 62f + foot);
-            if (_back.gameObject.activeSelf != title) _back.gameObject.SetActive(title);
+            _front.SetPositionAndRotation(eye + turn * new Vector3(0f, 0f, Far) + Vector3.up * (-108f + foot - (1f - up) * 110f), turn);
+            _front.localScale = Vector3.one * Size;
             _stone.SetFloat(HazeAmount, Mathf.Lerp(1f, Mathf.Lerp(0.2f, 0.93f, storm), up));
             _glow.SetFloat(Power, up * (1f - 0.8f * storm));
             Shader.SetGlobalVector(Ahead, turn * Vector3.forward);
-
-            void Put(Transform what, Quaternion to, float high)
-            {
-                what.SetPositionAndRotation(eye + to * new Vector3(0f, 0f, Far) + Vector3.up * high, to);
-                what.localScale = Vector3.one * Size;
-            }
         }
 
         /// <summary>The mesh is made ready in the picture before it is needed.</summary>
