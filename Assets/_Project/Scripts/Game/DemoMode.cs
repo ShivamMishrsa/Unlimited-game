@@ -73,6 +73,7 @@ namespace Slidventure.Game
             if (_part.StartsWith("wild")) { StartCoroutine(Wild()); return; }
             if (_part.StartsWith("sudden")) { StartCoroutine(SuddenOnes()); return; }
             if (_part.StartsWith("zoo")) { StartCoroutine(ZooTour()); return; }
+            if (_part.StartsWith("cost-")) { StartCoroutine(Costs()); return; }
             if (_part == "change") { StartCoroutine(Changes()); return; }
             if (_part.StartsWith("weather")) { StartCoroutine(Storms()); return; }
             if (_part.StartsWith("danger")) { StartCoroutine(Dangers()); return; }
@@ -306,6 +307,88 @@ namespace Slidventure.Game
             Application.Quit();
         }
 
+        /// <summary>What every part of a picture costs: the same moment drawn again and again, with one part left out each time.</summary>
+        IEnumerator Costs()
+        {
+            Quality.Locked = true;
+            Application.targetFrameRate = -1;
+            _game.Prepare();
+            _game.Bot = new AutoRider();
+            _game.StartRun();
+            yield return new WaitForSeconds(9f);
+            bool storm = Environment.GetEnvironmentVariable("SLIDE_STORM") == "1";
+            while (storm && !_sim.Over && _sim.Weather.Strength < 0.95f) yield return null;
+            var cam = Camera.main; var mirror = FindFirstObjectByType<MirrorView>();
+            var one = new Texture2D(1, 1, TextureFormat.RGB24, false);
+            var clock = new System.Diagnostics.Stopwatch();
+            var draws = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Draw Calls Count");
+            var tris = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Triangles Count");
+            yield return null; yield return null;
+            Log($"{_sim.S:0} m, draws {draws.LastValue}, triangles {tris.LastValue}");
+            var all = FindObjectsByType<Renderer>(FindObjectsSortMode.None);
+            float Draw(int w, int h, int msaa)
+            {
+                var target = RenderTexture.GetTemporary(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB, msaa);
+                cam.targetTexture = target;
+                var took = new List<double>();
+                for (int i = 0; i < 36; i++)
+                {
+                    clock.Restart();
+                    mirror.DrawNow(); cam.Render();
+                    RenderTexture.active = target; one.ReadPixels(new Rect(0, 0, 1, 1), 0, 0); RenderTexture.active = null;
+                    if (i > 5) took.Add(clock.Elapsed.TotalMilliseconds);
+                }
+                cam.targetTexture = null; RenderTexture.ReleaseTemporary(target);
+                took.Sort();
+                return (float)took[took.Count / 4];
+            }
+            // Four times as many dots as a phone has, so the card is the slow part here too.
+            float Full() => Draw(2160, 4680, 1);
+            Full();      // wakes the card up
+            string chips = "first level";
+            foreach (string chip in new[] { "Adreno (TM) 610", "Adreno (TM) 619", "Adreno (TM) 642L", "Adreno (TM) 660", "Adreno (TM) 710", "Adreno (TM) 740", "Adreno (TM) 830", "Adreno (TM) 506", "Mali-G52 MC2", "Mali-G57", "Mali-G68 MC4", "Mali-G610", "Mali-G78", "Mali-G715-Immortalis MC11", "Mali-T830", "PowerVR Rogue GE8320", "Samsung Xclipse 920", "Apple A15 GPU" }) chips += $" | {chip}: {Quality.LevelFor(chip)}";
+            Log(chips);
+            for (int level = 0; level < 6; level++)
+            {
+                _game.SetQuality(level);
+                yield return null; yield return null; yield return null; yield return null; yield return null;
+                long corners = tris.LastValue, calls = draws.LastValue;
+                float tiny = Draw(108, 234, 1), full = Full();
+                Log($"level {level}: processor and corners {tiny:0.00} ms, dots {full - tiny:0.00} ms, with smooth edges {Draw(2160, 4680, level < 3 ? 4 : 2) - tiny:0.00} ms, draws {calls}, triangles {corners}");
+            }
+            foreach (int level in new[] { 0, 3 })
+            {
+                _game.SetQuality(level);
+                yield return null;
+                float whole = Full();
+                string text = $"level {level}, whole {whole:0.00}; without";
+                var groups = new SortedDictionary<string, List<Renderer>>();
+                foreach (var r in all)
+                {
+                    if (r == null || !r.enabled || !r.gameObject.activeInHierarchy || r.gameObject.layer == 5) continue;
+                    var top = r.transform; while (top.parent != null && top.parent.name != "World") top = top.parent;
+                    string name = top.name == "Effects" ? "fx" : top.name == "Landmarks" ? "sight " + r.name : top.name;
+                    if (!groups.TryGetValue(name, out var list)) groups[name] = list = new List<Renderer>();
+                    list.Add(r);
+                }
+                foreach (var g in groups)
+                {
+                    foreach (var r in g.Value) r.enabled = false;
+                    long corners = 0; foreach (var r in g.Value) if (r.TryGetComponent<MeshFilter>(out var mf) && mf.sharedMesh != null) for (int k = 0; k < mf.sharedMesh.subMeshCount; k++) corners += mf.sharedMesh.GetIndexCount(k) / 3;
+                    text += $" | {g.Key} ({g.Value.Count}, {corners / 1000}k) {whole - Full():0.00}";
+                    foreach (var r in g.Value) r.enabled = true;
+                }
+                foreach (var r in all) if (r != null) r.forceRenderingOff = true;
+                text += $" | nothing at all {Full():0.00}";
+                foreach (var r in all) if (r != null) r.forceRenderingOff = false;
+                var sky = cam.clearFlags; cam.clearFlags = CameraClearFlags.SolidColor; text += $" | sky {whole - Full():0.00}"; cam.clearFlags = sky;
+                var sun = RenderSettings.sun; var was = sun.shadows; sun.shadows = LightShadows.None; text += $" | shadows {whole - Full():0.00}"; sun.shadows = LightShadows.Hard; text += $" | soft edges of shadows {whole - Full():0.00}"; sun.shadows = was;
+                Log(text);
+                yield return null;
+            }
+            Application.Quit();
+        }
+
         /// <summary>From world to world: how long the frames around every change take. Only worth something with real drawing.</summary>
         IEnumerator Changes()
         {
@@ -316,6 +399,7 @@ namespace Slidventure.Game
             yield return new WaitForSeconds(2f);
             Timing.On = true;
             Time.timeScale = 3f;
+            if (float.TryParse(Environment.GetEnvironmentVariable("SLIDE_SHIFT"), out float near0)) GameBootstrap.ShiftDistance = near0;
             Span span = _sim.Span;
             var all = new List<float>(); var near = new List<float>();
             float since = 99f, worst = 0f; string worsts = "";
@@ -336,6 +420,7 @@ namespace Slidventure.Game
             all.Sort(); near.Sort();
             Log($"{_sim.S:0} m, end {_sim.End}, {all.Count} frames, median {all[all.Count / 2]:0.0} ms, 99% {all[all.Count * 99 / 100]:0.0}, worst {all[all.Count - 1]:0.0} {all[all.Count - 2]:0.0} {all[all.Count - 3]:0.0}; near a change 95% {near[near.Count * 95 / 100]:0.0}, garbage {GC.CollectionCount(0) - gc}");
             Log("worst after each change" + worsts);
+            Log("slow steps: " + string.Join(", ", Timing.Slow));
             foreach (var step in Timing.Steps) Log($"{step.Key}: mean {step.Value.Sum / step.Value.Count:0.00} ms, worst {step.Value.Worst:0.00} at {step.Value.At:0} m");
             Application.Quit();
         }
