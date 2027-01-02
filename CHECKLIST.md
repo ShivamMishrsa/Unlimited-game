@@ -139,7 +139,7 @@ For each world: art, danger, obstacles, special feature, sound, gentle opening. 
 - [x] Every storm moves the rider, harder at high speed; the ride sways when it is fast (0.18.0)
 - [x] 3D rivers: waves, reflections, shadows, foam and wake (0.18.0)
 - [x] Luna costs 16,000 coins, about a week of playing; store pictures and videos remade (0.18.1)
-- [x] More eye-catching: a big sight on the horizon of each world, northern lights, rainbows, glowing coins and powers, a show behind every special ride, lines of air at high speed, clearer colours and a new icon (0.19.0)
+- [x] More eye-catching: a big sight on the horizon of each world, northern lights, rainbows, glowing coins and powers, a show behind every special ride, lines of air at high speed, clearer colours and a new icon; store pictures and videos remade (0.19.0)
 - [ ] 0.18.0 tried on a phone: storms strong enough but fair? Rivers smooth? No dizziness from the swaying?
 - [ ] 0.17.0 tried on a phone: hard but fair? Enough time to react? Alarm sound not annoying?
 - [x] Saving on the phone

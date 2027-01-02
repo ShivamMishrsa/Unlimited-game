@@ -21,22 +21,22 @@ ICON = os.path.join(ROOT, "Docs/Store/icon-1024.png")
 WIDE = "wide-4"
 # Caption, world, picture number, colour behind it.
 SCREENS = [
-    ("Outrun the avalanche!", "snow", 234, (74, 150, 232)),
-    ("Ride the wild waves!", "jungle", 186, (40, 140, 96)),
-    ("Call the lightning!", "power-bolt", 42, (222, 84, 66)),
+    ("Get dragon wings!", "city", 34, (92, 60, 170)),
+    ("Outrun the avalanche!", "snow", 252, (74, 150, 232)),
+    ("Race to the volcano!", "volcano", 40, (196, 72, 44)),
+    ("Ride a unicorn!", "town", 62, (52, 128, 190)),
     ("Say hi to the penguins!", "animals-snow", 54, (52, 128, 214)),
     ("Survive the sandstorm!", "storm-dunes", 112, (206, 128, 52)),
-    ("Turn on the hero shield!", "power-kai", 45, (196, 72, 44)),
     ("Ride a shark!", "icecave", 205, (52, 92, 190)),
-    ("Get dragon wings!", "city", 30, (92, 60, 170)),
+    ("Call the lightning!", "power-bolt", 42, (222, 84, 66)),
 ]
 # World ("storm-" before it: its storm; "power-" and a rider: the big power), first picture, how many.
 # The animals were recorded with SLIDE_AT_SNOW=14,188 (snow2: 4,112), DUNES=9,135, JUNGLE=6,100 (jungle2: 9,82), CANYON=9,250.
 FILMS = {
-    "worlds": [("animals-snow", 25, 40), ("canyon", 0, 40), ("volcano", 120, 40), ("jungle", 160, 40), ("city", 0, 40), ("animals-dunes", 20, 40), ("town", 150, 40), ("icecave", 135, 40), ("sky", 12, 40)],
+    "worlds": [("city", 0, 40), ("volcano", 15, 40), ("sky", 38, 40), ("town", 45, 40), ("canyon", 0, 40), ("jungle", 15, 40), ("dunes", 62, 40), ("icecave", 135, 40), ("animals-snow", 25, 40)],
     "animals": [("animals-snow", 25, 44), ("animals-dunes", 12, 56), ("animals-jungle", 46, 42), ("sky", 138, 38), ("animals-jungle2", 74, 34), ("animals-canyon", 14, 34), ("animals-snow2", 14, 52)],
     "danger": [("snow", 205, 75), ("dunes", 205, 75), ("volcano", 205, 75), ("jungle", 205, 75), ("city", 215, 60)],
-    "rides": [("town", 90, 90), ("snow", 120, 85), ("canyon", 0, 60), ("dunes", 130, 60), ("sky", 5, 65)],
+    "rides": [("town", 40, 90), ("snow", 100, 85), ("canyon", 0, 60), ("dunes", 130, 60), ("sky", 5, 65)],
     "storms": [("storm-dunes", 95, 75), ("storm-town", 160, 75), ("storm-volcano", 165, 70), ("storm-jungle", 110, 70), ("storm-canyon", 65, 75)],
     "powers": [("power-kai", 8, 48), ("power-bolt", 8, 48), ("power-luna", 10, 60), ("power-max", 10, 45), ("power-coco", 8, 45), ("power-zuri", 8, 45), ("power-yuki", 10, 40), ("power-pip", 15, 60)],
 }
